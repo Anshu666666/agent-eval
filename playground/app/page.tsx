@@ -37,22 +37,21 @@ import {
   InputGroupTextarea,
 } from "@/components/ui/input-group";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { PlanPanel } from "@/components/ai-elements/plan-panel";
 import { TraceTimeline } from "@/components/ai-elements/subagent-step";
 import { SuggestionBar } from "@/components/ai-elements/suggestion-bar";
 import { DataExplorer } from "@/components/ai-elements/data-explorer";
-import { ReplaySidebar } from "@/components/ai-elements/replay-sidebar";
 import { EvalsPanel } from "@/components/ai-elements/evals-panel";
 import { MarkdownAnswer } from "@/components/ai-elements/markdown-answer";
 import {
@@ -69,20 +68,10 @@ import {
   BookmarkCheckIcon,
   BotIcon,
   CheckIcon,
-  ChevronDownIcon,
   ClockIcon,
   CopyIcon,
-  DatabaseIcon,
-  FlaskConicalIcon,
-  GripHorizontalIcon,
-  GripVerticalIcon,
   MoonIcon,
-  PanelLeftCloseIcon,
-  PanelLeftOpenIcon,
-  PlusIcon,
   SendIcon,
-  SlidersHorizontalIcon,
-  SparklesIcon,
   SquareIcon,
   SunIcon,
   UserIcon,
@@ -152,58 +141,16 @@ export default function PlaygroundPage() {
     enable_clarification: true,
     enable_memory: true,
   });
-  const [ablationOpen, setAblationOpen] = useState(true);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const [activeTab, setActiveTab] = useState("chat");
   const [activeThreadId, setActiveThreadId] = useState<string | undefined>(undefined);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [customClarifications, setCustomClarifications] = useState<Record<string, string>>({});
 
-  // Resizable sidebar & chat window state
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [sidebarWidth, setSidebarWidth] = useState(310);
-  const [ablationHeight, setAblationHeight] = useState(88);
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const activeTurnIdRef = useRef<string | null>(null);
-
-  const startHeightResize = (
-    e: React.MouseEvent,
-    startH: number,
-    setH: (val: number) => void,
-    minH: number,
-    maxH: number
-  ) => {
-    e.preventDefault();
-    const startY = e.clientY;
-    const onMove = (moveEvent: MouseEvent) => {
-      const next = Math.max(minH, Math.min(maxH, startH + (moveEvent.clientY - startY)));
-      setH(next);
-    };
-    const onUp = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-  };
-
-  const startResize = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startW = sidebarWidth;
-    const onMove = (moveEvent: MouseEvent) => {
-      const next = Math.max(220, Math.min(540, startW + (moveEvent.clientX - startX)));
-      setSidebarWidth(next);
-    };
-    const onUp = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-  };
 
   const stopRun = () => {
     if (abortRef.current) {
@@ -509,192 +456,78 @@ export default function PlaygroundPage() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-background text-foreground">
-      {/* Header */}
-      <header className="border-b px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 bg-card/80 backdrop-blur">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-            <BotIcon className="size-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-semibold tracking-tight">
-                Olist Analytics Agent
-              </h1>
-              <Badge variant="secondary" className="text-[10px] font-mono">
-                agent-v1
-              </Badge>
-              {activeThreadId && (
-                <Badge variant="outline" className="text-[10px] font-mono">
-                  {activeThreadId}
-                </Badge>
-              )}
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              DeepAgents • Persistent SQLite Memory • Parallel Subagents & Tools
-            </p>
-          </div>
-        </div>
+    <SidebarProvider
+      style={{ "--sidebar-width": "17.5rem" } as React.CSSProperties}
+      className="h-screen overflow-hidden"
+    >
+      <AppSidebar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        onNewThread={startNewThread}
+        onReplay={handleReplay}
+        onResumeThread={handleResumeThread}
+        activeThreadId={activeThreadId}
+        flags={flags}
+        onToggleFlag={toggleFlag}
+        isStreaming={isStreaming}
+      />
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <ModelSelector
-            models={models}
-            modelName={modelName}
-            onModelChange={setModelName}
-            effort={effort}
-            onEffortChange={handleEffortChange}
-            disabled={isStreaming}
-          />
-          <ContextMeter
-            turns={turns}
-            contextLength={selectedModel?.context_length}
-            modelLabel={selectedModel?.label || modelName}
-          />
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={toggleTheme}
-            title="Toggle Dark / Light Theme"
-          >
-            {isDark ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
-          </Button>
-        </div>
-      </header>
-
-      {/* Main Tabs */}
-      <Tabs defaultValue="chat" className="flex-1 flex flex-col min-h-0 p-4 gap-3">
-        <div className="flex items-center justify-between gap-2">
+      <SidebarInset className="h-screen min-h-0 flex flex-col overflow-hidden bg-background text-foreground">
+        {/* Header */}
+        <header className="border-b px-4 py-2 flex flex-wrap items-center justify-between gap-3 bg-card/60 backdrop-blur shrink-0">
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="xs"
-              className="h-8 gap-1 text-xs"
-              onClick={() => setSidebarOpen((v) => !v)}
-              title={sidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}
-            >
-              {sidebarOpen ? (
-                <PanelLeftCloseIcon className="size-3.5" />
-              ) : (
-                <PanelLeftOpenIcon className="size-3.5" />
-              )}
-            </Button>
-            <TabsList className="w-fit">
-              <TabsTrigger value="chat" className="gap-1.5 text-xs">
-                <SparklesIcon className="size-3.5" />
-                Chat & Live Trace
-              </TabsTrigger>
-              <TabsTrigger value="data" className="gap-1.5 text-xs">
-                <DatabaseIcon className="size-3.5" />
-                Data Explorer (9 Tables)
-              </TabsTrigger>
-              <TabsTrigger value="evals" className="gap-1.5 text-xs">
-                <FlaskConicalIcon className="size-3.5" />
-                Evals & Test Results
-              </TabsTrigger>
-            </TabsList>
+            <SidebarTrigger className="-ml-1" />
+            <Separator orientation="vertical" className="h-4" />
+            <h1 className="text-sm font-semibold tracking-tight">
+              Olist Analytics Agent
+            </h1>
+            <Badge variant="secondary" className="text-[10px] font-mono">
+              agent-v1
+            </Badge>
+            {activeThreadId && (
+              <Badge variant="outline" className="text-[10px] font-mono">
+                {activeThreadId}
+              </Badge>
+            )}
           </div>
 
-          <Button
-            variant="outline"
-            size="xs"
-            className="h-8 text-xs gap-1"
-            onClick={startNewThread}
-            disabled={isStreaming}
-          >
-            <PlusIcon className="size-3.5" />
-            New Conversation
-          </Button>
-        </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <ModelSelector
+              models={models}
+              modelName={modelName}
+              onModelChange={setModelName}
+              effort={effort}
+              onEffortChange={handleEffortChange}
+              disabled={isStreaming}
+            />
+            <ContextMeter
+              turns={turns}
+              contextLength={selectedModel?.context_length}
+              modelLabel={selectedModel?.label || modelName}
+            />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={toggleTheme}
+              title="Toggle Dark / Light Theme"
+            >
+              {isDark ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
+            </Button>
+          </div>
+        </header>
 
-        {/* CHAT TAB (Resizable Split Pane) */}
-        <TabsContent
-          value="chat"
-          ref={containerRef}
-          className="flex-1 min-h-0 flex flex-col lg:flex-row gap-0 mt-0 overflow-hidden"
+        {/* Main Views */}
+        <Tabs
+          value={activeTab}
+          onValueChange={setActiveTab}
+          className="flex-1 flex flex-col min-h-0 p-3 gap-0"
         >
-          {/* Left Resizable Sidebar */}
-          {sidebarOpen && (
-            <>
-              <div
-                style={{ width: `${sidebarWidth}px` }}
-                className="shrink-0 hidden lg:flex flex-col gap-3 overflow-auto pr-2"
-              >
-                <Collapsible open={ablationOpen} onOpenChange={setAblationOpen}>
-                  <Card className="overflow-hidden">
-                    <CardHeader className="py-2.5 px-3">
-                      <CollapsibleTrigger className="flex items-center gap-1.5 text-xs font-medium hover:text-primary transition-colors cursor-pointer w-full text-left">
-                        <ChevronDownIcon
-                          className={`size-3.5 transition-transform ${
-                            ablationOpen ? "" : "-rotate-90"
-                          }`}
-                        />
-                        <SlidersHorizontalIcon className="size-3.5 text-primary" />
-                        <span>Ablation Toggles</span>
-                      </CollapsibleTrigger>
-                    </CardHeader>
-                    <CollapsibleContent>
-                      <CardContent className="px-3 pb-2 pt-0">
-                        <div
-                          style={{ height: `${ablationHeight}px` }}
-                          className="overflow-y-auto pr-1 flex flex-col gap-2.5 text-xs"
-                        >
-                          {(
-                            [
-                              ["enable_critic", "Critic Subagent"],
-                              ["enable_semantic_layer", "Semantic Layer (YAML)"],
-                            ] as const
-                          ).map(([key, label]) => (
-                            <div key={key} className="flex items-center justify-between">
-                              <span>{label}</span>
-                              <Switch
-                                checked={flags[key]}
-                                onCheckedChange={() => toggleFlag(key)}
-                                disabled={isStreaming}
-                              />
-                            </div>
-                          ))}
-                          <p className="text-[11px] text-muted-foreground pt-0.5">
-                            Clarification & SQLite memory stay always enabled.
-                          </p>
-                        </div>
-                      </CardContent>
-                      <div
-                        onMouseDown={(e) =>
-                          startHeightResize(e, ablationHeight, setAblationHeight, 80, 360)
-                        }
-                        title="Drag to resize Ablation Toggles height"
-                        className="h-3 w-full cursor-row-resize flex items-center justify-center group border-t border-border/40 hover:bg-muted/40 transition-colors"
-                      >
-                        <div className="w-12 h-1 rounded-full bg-border group-hover:bg-primary/70 transition-colors flex items-center justify-center">
-                          <GripHorizontalIcon className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100" />
-                        </div>
-                      </div>
-                    </CollapsibleContent>
-                  </Card>
-                </Collapsible>
-
-                <ReplaySidebar
-                  onReplay={handleReplay}
-                  onResumeThread={handleResumeThread}
-                  activeThreadId={activeThreadId}
-                />
-              </div>
-
-              {/* Draggable Resizer Handle */}
-              <div
-                onMouseDown={startResize}
-                title="Drag to resize chat window"
-                className="hidden lg:flex w-3 shrink-0 cursor-col-resize items-center justify-center group"
-              >
-                <div className="h-12 w-1 rounded-full bg-border group-hover:bg-primary/70 transition-colors flex items-center justify-center">
-                  <GripVerticalIcon className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100" />
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Right Resizable Chat + Trace Window */}
-          <div className="flex-1 min-w-0 flex flex-col min-h-0 rounded-xl border bg-card/60 overflow-hidden resize-y">
+          <TabsContent
+            value="chat"
+            className="flex-1 min-h-0 flex flex-col mt-0 overflow-hidden"
+          >
+            {/* Chat + Trace Window */}
+            <div className="flex-1 min-w-0 flex flex-col min-h-0 rounded-xl border bg-card/40 overflow-hidden">
             <div className="flex-1 min-h-0 p-4">
               <MessageScrollerProvider autoScroll>
                 <MessageScroller>
@@ -1037,6 +870,7 @@ export default function PlaygroundPage() {
           <EvalsPanel />
         </TabsContent>
       </Tabs>
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

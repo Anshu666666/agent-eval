@@ -606,10 +606,10 @@ export function TraceTimeline({
         </Trace>
       )}
 
-      {/* AI Elements Chain of Thought (compact, text-first, borderless) */}
+      {/* AI Elements Chain of Thought (minimized by default, live status in header) */}
       {stepEvents.length > 0 && (
         <Trace className="py-0.5">
-          <TraceCollapsible defaultOpen>
+          <TraceCollapsible>
             <TraceCollapsibleTrigger>
               <TraceLine status={isRunning ? "running" : undefined}>
                 <TraceIcon>

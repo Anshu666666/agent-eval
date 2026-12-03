@@ -25,6 +25,7 @@ Translate the analytical question and schema brief into accurate, efficient, rea
 ## Output Format
 Return:
 - The exact SQL query (or queries) executed
+- The `csv_path` saved in the thread virtual filesystem (e.g. `/results/sql_xxxxxxxx.csv`) returned by `run_sql`
 - The resulting table (columns, row count, rows)
 - Any caveats (e.g., truncated at 200 rows, null handling).
 """

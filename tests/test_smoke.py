@@ -309,3 +309,138 @@ def test_clarification_answered_event_emitted_on_resume(tmp_path):
     t2_fin = [e for e in t2_events if e.event_type == "run_finished"][-1]
     assert t2_fin.payload["interrupted"] is False
     assert "SP Q3 2018" in t2_fin.payload["answer"]
+
+
+def test_sql_csv_persists_in_thread_vfs_for_plotter(tmp_path):
+    """run_sql writes CSV into StateBackend `files` channel, persisting across subagents and turns."""
+
+    class VfsMockModel(BaseChatModel):
+        role: str
+
+        @property
+        def _llm_type(self) -> str:
+            return "vfs-mock"
+
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            last = messages[-1]
+            if self.role == "orchestrator":
+                if isinstance(last, ToolMessage):
+                    content_str = str(last.content)
+                    if "CSV_SAVED:" in content_str and "plot_file" not in content_str:
+                        csv_path = content_str.split("CSV_SAVED:")[1].strip().splitlines()[0]
+                        msg = AIMessage(
+                            content="",
+                            tool_calls=[
+                                {
+                                    "name": "task",
+                                    "args": {
+                                        "subagent_type": "plotter",
+                                        "description": f"Plot using {csv_path}",
+                                    },
+                                    "id": "tc_vfs_plot",
+                                }
+                            ],
+                        )
+                    else:
+                        msg = AIMessage(content="Chart generated from VFS CSV.")
+                else:
+                    msg = AIMessage(
+                        content="",
+                        tool_calls=[
+                            {
+                                "name": "task",
+                                "args": {
+                                    "subagent_type": "sql_writer",
+                                    "description": "Count orders",
+                                },
+                                "id": "tc_vfs_sql",
+                            }
+                        ],
+                    )
+            elif self.role == "sql_writer":
+                if isinstance(last, ToolMessage):
+                    data = json.loads(str(last.content))
+                    msg = AIMessage(content=f"CSV_SAVED:{data['csv_path']}")
+                else:
+                    msg = AIMessage(
+                        content="",
+                        tool_calls=[
+                            {
+                                "name": "run_sql",
+                                "args": {"sql": "SELECT 'delivered' AS status, COUNT(*) AS cnt FROM orders"},
+                                "id": "tc_run_sql_vfs",
+                            }
+                        ],
+                    )
+            else:  # plotter
+                if isinstance(last, ToolMessage):
+                    msg = AIMessage(content=str(last.content))
+                else:
+                    # Extract csv_path directly from the task description
+                    text = str(last.content)
+                    csv_path = next(w for w in text.split() if w.startswith("/results/"))
+                    msg = AIMessage(
+                        content="",
+                        tool_calls=[
+                            {
+                                "name": "create_plotly_chart",
+                                "args": {
+                                    "csv_path": csv_path,
+                                    "title": "Orders by Status",
+                                    "python_code": "fig = px.bar(df, x='status', y='cnt', title='Orders by Status')",
+                                },
+                                "id": "tc_make_plot_vfs",
+                            }
+                        ],
+                    )
+            return ChatResult(generations=[ChatGeneration(message=msg)])
+
+    cfg = AgentConfig(
+        traces_dir=tmp_path / "traces",
+        logs_dir=tmp_path / "logs",
+        checkpoint_db_path=tmp_path / "ckpt.db",
+        memory_db_path=tmp_path / "mem.db",
+        enable_memory=False,
+    )
+    db_tools = make_db_tools(cfg)
+    plot_tools = make_plot_tools(cfg)
+    checkpointer = MemorySaver()
+    store = InMemoryStore()
+    agent = create_deep_agent(
+        model=VfsMockModel(role="orchestrator"),
+        tools=[db_tools["describe_schema"]],
+        subagents=[
+            {**build_sql_writer_subagent(db_tools), "model": VfsMockModel(role="sql_writer")},
+            {**build_plotter_subagent(plot_tools), "model": VfsMockModel(role="plotter")},
+        ],
+        checkpointer=checkpointer,
+        context_schema=RunContext,
+    )
+
+    events = list(
+        stream_agent(
+            "Plot orders",
+            cfg,
+            thread_id="thr_vfs_test",
+            agent_bundle=(agent, checkpointer, store),
+            run_id="run_vfs_1",
+        )
+    )
+
+    sql_evs = [e for e in events if e.event_type == "sql_executed"]
+    plot_evs = [e for e in events if e.event_type == "plot_generated"]
+    assert len(sql_evs) == 1
+    csv_path = sql_evs[0].payload.get("csv_path")
+    assert csv_path and csv_path.startswith("/results/sql_") and csv_path.endswith(".csv")
+
+    assert len(plot_evs) == 1
+    html = plot_evs[0].payload["html"]
+    assert "#0b0f19" in html
+    assert "#e2e8f0" in html
+
+    # Verify the CSV file remains in the checkpointed parent thread state across turns
+    snap = agent.get_state({"configurable": {"thread_id": "thr_vfs_test"}})
+    assert csv_path in snap.values.get("files", {})

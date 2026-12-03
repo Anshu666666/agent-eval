@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import io
 import json
 import math
 import os
@@ -14,6 +15,8 @@ from typing import Any
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+from deepagents.backends.state import StateBackend
+from deepagents.backends.utils import file_data_to_string
 from langchain.tools import tool
 from plotly.subplots import make_subplots
 
@@ -91,14 +94,48 @@ def make_plot_tools(config: AgentConfig) -> dict[str, Any]:
     plots_dir = config.traces_dir / "plots"
 
     @tool
-    def create_plotly_chart(python_code: str, title: str = "Interactive Chart") -> str:
+    def create_plotly_chart(
+        python_code: str,
+        title: str = "Interactive Chart",
+        csv_path: str | None = None,
+    ) -> str:
         """Execute validated Python Plotly code to build an interactive HTML chart.
-        Pre-loaded symbols: px (plotly.express), go (plotly.graph_objects),
-        make_subplots, pd (pandas), json, math, statistics.
+        Pass `csv_path` (e.g. '/results/sql_xxxxxxxx.csv' from run_sql) to auto-load
+        that CSV into `df` (pandas DataFrame), or call `read_csv(path)` inside code.
+        Pre-loaded symbols: px, go, make_subplots, pd, json, math, statistics,
+        read_csv, VFS_FILES, and `df` (when csv_path is given).
         The script MUST assign a plotly.graph_objects.Figure to `fig`."""
         ok, msg = validate_plotly_code(python_code)
         if not ok:
             return json.dumps({"ok": False, "error": msg})
+
+        vfs_files: dict[str, str] = {}
+        try:
+            raw_files = StateBackend()._read_files()
+            vfs_files = {
+                path: file_data_to_string(fd)
+                for path, fd in raw_files.items()
+                if fd is not None
+            }
+        except RuntimeError:
+            vfs_files = {}
+
+        def _read_csv(path: str) -> pd.DataFrame:
+            norm = path if path.startswith("/") else f"/{path}"
+            text = vfs_files.get(norm)
+            if text is None:
+                avail = sorted(k for k in vfs_files if k.endswith(".csv"))
+                raise FileNotFoundError(
+                    f"CSV '{norm}' not found in thread virtual filesystem. Available CSVs: {avail}"
+                )
+            return pd.read_csv(io.StringIO(text))
+
+        preloaded_df: pd.DataFrame | None = None
+        if csv_path:
+            try:
+                preloaded_df = _read_csv(csv_path)
+            except Exception as exc:
+                return json.dumps({"ok": False, "error": str(exc)})
 
         def _safe_import(
             name: str,
@@ -147,7 +184,11 @@ def make_plot_tools(config: AgentConfig) -> dict[str, Any]:
             "json": json,
             "math": math,
             "statistics": statistics,
+            "read_csv": _read_csv,
+            "VFS_FILES": vfs_files,
         }
+        if preloaded_df is not None:
+            env["df"] = preloaded_df
         try:
             exec(compile(msg, "<plotly_chart>", "exec"), env, env)  # noqa: S102
         except Exception as exc:
@@ -161,10 +202,29 @@ def make_plot_tools(config: AgentConfig) -> dict[str, Any]:
 
         fig.update_layout(
             template="plotly_dark",
-            paper_bgcolor="rgba(15, 18, 28, 0.0)",
-            plot_bgcolor="rgba(22, 27, 38, 0.55)",
+            paper_bgcolor="#0b0f19",
+            plot_bgcolor="#111827",
             font={"family": "Plus Jakarta Sans, system-ui, sans-serif", "color": "#e2e8f0"},
-            margin={"l": 52, "r": 24, "t": 54, "b": 48},
+            title={"font": {"color": "#f8fafc"}},
+            legend={
+                "font": {"color": "#e2e8f0"},
+                "bgcolor": "rgba(17, 24, 39, 0.75)",
+                "bordercolor": "rgba(148, 163, 184, 0.2)",
+                "borderwidth": 1,
+            },
+            margin={"l": 56, "r": 40, "t": 54, "b": 48},
+        )
+        fig.update_xaxes(
+            gridcolor="rgba(148, 163, 184, 0.16)",
+            zerolinecolor="rgba(148, 163, 184, 0.28)",
+            tickfont={"color": "#cbd5e1"},
+            title_font={"color": "#e2e8f0"},
+        )
+        fig.update_yaxes(
+            gridcolor="rgba(148, 163, 184, 0.16)",
+            zerolinecolor="rgba(148, 163, 184, 0.28)",
+            tickfont={"color": "#cbd5e1"},
+            title_font={"color": "#e2e8f0"},
         )
 
         plots_dir.mkdir(parents=True, exist_ok=True)
@@ -173,6 +233,11 @@ def make_plot_tools(config: AgentConfig) -> dict[str, Any]:
             full_html=True,
             include_plotlyjs=plotly_js_url,
             config={"responsive": True, "displaylogo": False},
+        )
+        html = html.replace(
+            "<head>",
+            "<head><style>html,body{height:100%;margin:0;background:#0b0f19;color:#e2e8f0;color-scheme:dark;}</style>",
+            1,
         )
         (plots_dir / plot_id).write_text(html, encoding="utf-8")
 

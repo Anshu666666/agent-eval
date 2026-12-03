@@ -38,11 +38,21 @@ export function PlotlyChartCard({
   };
 
   return (
-    <Card className="border-primary/25 bg-card/70 overflow-hidden w-full">
-      <CardHeader className="py-2 px-3 flex flex-row items-center justify-between gap-2 border-b border-border/50">
+    <Card
+      className={`border-primary/25 bg-[#0b0f19] overflow-hidden transition-all duration-200 ${
+        expanded ? "w-full" : "w-full max-w-md"
+      }`}
+    >
+      <CardHeader
+        onClick={() => setExpanded((v) => !v)}
+        title={expanded ? "Click to shrink chart preview" : "Click to enlarge chart to full width & height"}
+        className="py-2 px-3 flex flex-row items-center justify-between gap-2 border-b border-border/40 cursor-pointer hover:bg-muted/20 transition-colors select-none"
+      >
         <div className="flex items-center gap-2 min-w-0">
           <BarChart3Icon className="size-3.5 text-primary shrink-0" />
-          <CardTitle className="text-xs font-medium truncate">{title}</CardTitle>
+          <CardTitle className="text-xs font-medium truncate text-foreground">
+            {title}
+          </CardTitle>
           {callerTag && (
             <Badge
               variant="outline"
@@ -52,18 +62,28 @@ export function PlotlyChartCard({
             </Badge>
           )}
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div
+          className="flex items-center gap-1 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="xs"
+            className="h-6 px-1.5 text-[10px] gap-1 text-muted-foreground hover:text-foreground"
             onClick={() => setExpanded((v) => !v)}
-            title={expanded ? "Compact height" : "Expand height"}
+            title={expanded ? "Shrink chart" : "Enlarge chart"}
           >
             {expanded ? (
-              <Minimize2Icon className="size-3.5" />
+              <>
+                <Minimize2Icon className="size-3" />
+                <span>Shrink</span>
+              </>
             ) : (
-              <Maximize2Icon className="size-3.5" />
+              <>
+                <Maximize2Icon className="size-3" />
+                <span>Enlarge</span>
+              </>
             )}
           </Button>
           <Button
@@ -77,14 +97,14 @@ export function PlotlyChartCard({
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="p-0">
+      <CardContent className="p-0 bg-[#0b0f19]">
         <iframe
           title={title}
           sandbox="allow-scripts"
           srcDoc={html || undefined}
           src={!html && plotFile ? `${API_BASE}/api/plots/${encodeURIComponent(plotFile)}` : undefined}
-          className="w-full border-0 bg-transparent block"
-          style={{ height: expanded ? "540px" : "390px" }}
+          className="w-full border-0 bg-[#0b0f19] block"
+          style={{ height: expanded ? "min(68vh, 640px)" : "250px" }}
         />
       </CardContent>
     </Card>

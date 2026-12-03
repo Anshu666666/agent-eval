@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import re
 import time
+import uuid
 from typing import Any
 
 import duckdb
+from deepagents.backends.state import StateBackend
 from langchain.tools import tool
 
 from agent.config import AgentConfig
@@ -114,7 +118,8 @@ def make_db_tools(config: AgentConfig) -> dict[str, Any]:
     @tool
     def run_sql(sql: str) -> str:
         """Execute a read-only SELECT query against the connected DuckDB database.
-        Enforces read-only AST validation and caps returned rows."""
+        Enforces read-only AST validation, caps returned rows, and writes a CSV copy
+        into the thread virtual filesystem (/results/sql_<id>.csv)."""
         ok, msg = validate_read_only_sql(sql)
         if not ok:
             return json.dumps({"ok": False, "sql": sql, "error": msg})
@@ -127,18 +132,39 @@ def make_db_tools(config: AgentConfig) -> dict[str, Any]:
             fetched = cur.fetchmany(config.max_sql_rows + 1)
             truncated = len(fetched) > config.max_sql_rows
             rows = fetched[: config.max_sql_rows]
+            serialized_rows = [[_serialize_val(v) for v in row] for row in rows]
             elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
-            return json.dumps(
-                {
-                    "ok": True,
-                    "sql": sql,
-                    "columns": columns,
-                    "rows": [[_serialize_val(v) for v in row] for row in rows],
-                    "row_count": len(rows),
-                    "truncated": truncated,
-                    "elapsed_ms": elapsed_ms,
-                }
-            )
+
+            csv_buf = io.StringIO()
+            writer = csv.writer(csv_buf)
+            if columns:
+                writer.writerow(columns)
+            for srow in serialized_rows:
+                writer.writerow(srow)
+            csv_text = csv_buf.getvalue()
+
+            csv_path: str | None = None
+            candidate_path = f"/results/sql_{uuid.uuid4().hex[:8]}.csv"
+            try:
+                write_res = StateBackend().write(candidate_path, csv_text)
+                if not getattr(write_res, "error", None):
+                    csv_path = candidate_path
+            except RuntimeError:
+                # Direct unit-test invocations run outside a LangGraph graph context.
+                csv_path = None
+
+            payload: dict[str, Any] = {
+                "ok": True,
+                "sql": sql,
+                "columns": columns,
+                "rows": serialized_rows,
+                "row_count": len(serialized_rows),
+                "truncated": truncated,
+                "elapsed_ms": elapsed_ms,
+            }
+            if csv_path:
+                payload["csv_path"] = csv_path
+            return json.dumps(payload)
         except Exception as exc:
             elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
             return json.dumps(

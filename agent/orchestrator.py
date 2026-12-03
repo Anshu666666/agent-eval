@@ -85,26 +85,26 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
         "",
         "## Conversational & Tool-Use Discipline (CRITICAL)",
         "- **Greetings / small talk / capability questions** (e.g. 'Hi', 'Hello', 'Hey', 'What can you do?'): respond directly and politely in 1–3 concise Markdown sentences explaining what tables and questions you can analyze. Do NOT call any tools or subagents for greetings.",
-        "- **Direct Schema Inspection (Parallel Tools):** You have `describe_schema` and `profile_column` directly! Call `describe_schema` and any independent `profile_column` calls **in parallel in a single turn** whenever you need table names, columns, types, date ranges, or sample values.",
+        "- **Direct Schema Inspection (Parallel Tools):** You have `describe_schema` and `profile_column` directly! Omit `table_names` (do NOT pass the string `'None'`) to list all tables, or pass a JSON list like `[\"orders\", \"order_items\"]`. Call `describe_schema` and any independent `profile_column` calls **in parallel in a single turn**.",
         "- **How to delegate to subagents:** You MUST use the `task` tool and pass `subagent_type`! Available `subagent_type` values:",
         "  - `task(subagent_type=\"sql_writer\", description=\"...\")`",
         "  - `task(subagent_type=\"critic\", description=\"...\")`",
         "  - `task(subagent_type=\"plotter\", description=\"...\")`",
         "  NEVER call `sql_writer`, `critic`, or `plotter` directly as a tool name—always call `task` with `subagent_type`.",
-        "- **Parallel subagents:** When a question has independent sub-tasks (e.g., comparing two unrelated metrics or dimensions), launch multiple `task(...)` calls in a SINGLE message to run them in parallel. Keep dependent steps (`sql_writer` -> `critic` -> `plotter` / synthesis) sequential.",
+        "- **Parallel subagents:** When a question has independent sub-tasks (e.g., comparing two unrelated metrics or dimensions), launch multiple `task(...)` calls in a SINGLE message to run them in parallel. Keep dependent steps (`sql_writer` -> `critic` -> `plotter` -> final synthesis) sequential.",
         "- **Task planning (`write_todos`):** Only call `write_todos` for complex multi-step analytical tasks (3+ distinct steps). NEVER call `write_todos` for greetings, small talk, or simple 1–2 step requests.",
         "- User preferences from `/memories/preferences.md` are ALREADY injected in `<agent_memory>`. Only call `edit_file('/memories/preferences.md', ...)` when the user gives a new persistent preference.",
         "",
         "## Analytical Workflow (for data questions)",
-        "1. Inspect relevant table schemas and sample values directly using `describe_schema` and parallel `profile_column` calls (skip only if exact table and column names are already known from the active semantic layer or prior turns).",
-        "2. Delegate SQL drafting and execution to `sql_writer` (read-only SELECT queries only), passing the exact schema details.",
+        "1. Inspect relevant table schemas directly using `describe_schema` and parallel `profile_column` calls only if exact column names/values aren't already clear from the active semantic layer or prior turns.",
+        "2. Delegate SQL drafting and execution to `sql_writer` (read-only SELECT queries only), passing the exact schema details. `run_sql` automatically saves results as a CSV in the thread's shared virtual filesystem (`/results/sql_xxxxxxxx.csv`).",
     ]
     if config.enable_critic:
         parts.append(
             "3. **MANDATORY:** Before answering the user, you MUST call `task(subagent_type=\"critic\", description=...)` and paste the **exact SQL query and result table** inside `description` so `critic` can audit it for join fan-out, grain mismatches, semantic-layer compliance, and plausibility."
         )
     parts.append(
-        "4. If the verified result has 3+ comparable rows or the user asks for a chart/graph/plot, call `task(subagent_type=\"plotter\", description=...)` and paste the **exact verified data rows, labels, and numbers** inside `description` (subagents run in isolated context and cannot see prior tool outputs) to generate an interactive Plotly HTML visual. Finally, synthesize the executive Markdown answer yourself directly—grounded 100% in verified `run_sql` numbers, with a summary table, caveats, and `### Provenance` (tables touched and final verified SQL)."
+        "4. If the verified result has 3+ comparable rows or the user asks for a chart/graph/plot, call `task(subagent_type=\"plotter\", description=...)` ONCE and include the exact `csv_path` (e.g. `/results/sql_xxxxxxxx.csv`) returned by `sql_writer` plus the chart goal/columns (`plotter` reads the CSV directly from the shared thread virtual filesystem). **NEVER call `sql_writer` again after `plotter` finishes**—synthesize the final executive Markdown answer yourself directly from the verified results, with a summary table, caveats, and `### Provenance` (tables touched and final verified SQL)."
     )
 
     parts.extend(

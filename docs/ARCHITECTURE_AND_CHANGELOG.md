@@ -60,12 +60,14 @@ DeepAgents Orchestrator (`agent/orchestrator.py`)
 | `plotter` | `agent/subagents/plotter.py` | `create_plotly_chart` | Generates interactive Plotly HTML visuals from verified data rows passed by the orchestrator using an AST-validated Python sandbox (`validate_plotly_code`). |
 
 ### 2.3 Tools, Guardrails & Concurrency
-- **Read-Only SQL Guardrails (`agent/guardrails.py`, `agent/tools/db_tools.py`)**:
+- **Read-Only SQL Guardrails & Thread VFS CSV Persistence (`agent/guardrails.py`, `agent/tools/db_tools.py`)**:
   - AST/statement validation (`validate_read_only_sql`) blocks non-`SELECT` / destructive SQL and multi-statement injection.
   - Every query runs on a short-lived `duckdb.connect(..., read_only=True)` connection, capping rows at `max_sql_rows=200`.
+  - `run_sql` writes a CSV copy (`/results/sql_<id>.csv`) into DeepAgents' thread virtual filesystem (`StateBackend` `files` state channel) while still returning the JSON result + `csv_path` to the caller. Because `SubAgentMiddleware` merges changed `files` keys back into parent orchestrator state (`SqliteSaver`), CSV outputs persist for the entire thread conversation and flow automatically into subsequent subagent invocations (`plotter`).
 - **AST-Sandboxed Plotting (`agent/tools/plot_tools.py`)**:
   - `validate_plotly_code` permits only `plotly`, `plotly.express`, `plotly.graph_objects`, `plotly.subplots`, `pandas`, `math`, `statistics`, and `json`; blocks OS/file/dunder primitives (`open`, `os`, `sys`, `subprocess`, `__*__`).
-  - Saves standalone HTML artifacts to `traces/plots/plot_<id>.html` referencing locally served `/api/assets/plotly.min.js`.
+  - `create_plotly_chart` reads the thread's `StateBackend` virtual filesystem, exposes `read_csv(path)` and `VFS_FILES`, and automatically pre-loads `df` (`pandas.DataFrame`) when `csv_path` is passed.
+  - Enforces opaque dark styling (`paper_bgcolor="#0b0f19"`, `plot_bgcolor="#111827"`, `#e2e8f0` labels, dark HTML `<body>` style) and saves standalone HTML artifacts to `traces/plots/plot_<id>.html` referencing locally served `/api/assets/plotly.min.js`.
 - **Parallel Tool Execution Limits**:
   - `ToolNode._func` in `langgraph/prebuilt/tool_node.py` runs sync tool batches using `get_executor_for_config(config)` -> `ContextThreadPoolExecutor(max_workers=config.get("max_concurrency"))`.
   - When `max_concurrency` is unset (`None`), Python's `ThreadPoolExecutor` defaults to `min(32, (os.cpu_count() or 1) + 4)` worker threads per turn (`16` concurrent tool calls on a 12-CPU Windows host; capped by the LLM's single-turn tool-call output / `max_tokens=4096`).
@@ -82,17 +84,17 @@ DeepAgents Orchestrator (`agent/orchestrator.py`)
   - `traces/<run_id>.jsonl`, `traces/tables/<run_id>_<n>.json`, `traces/plots/plot_<id>.html`, `logs/<run_id>.log`.
 
 ### 2.5 Frontend Playground (`playground/`)
-- **Framework**: Next.js 16.5 (Turbopack) + Tailwind CSS + shadcn/ui AI Elements (`MessageScroller`, `Message`, `Bubble`, `Trace`, `Questionnaire`, `InputGroup`, `Select`, `Switch`, `Collapsible`).
+- **Framework**: Next.js 16.5 (Turbopack) + Tailwind CSS + shadcn/ui `Sidebar` (`AppSidebar` with `collapsible="icon"`, `SidebarProvider`, `SidebarInset`, `SidebarTrigger`, `SidebarRail`, `Ctrl+B`) + shadcn/ui AI Elements (`MessageScroller`, `Message`, `Bubble`, `Trace`, `Questionnaire`, `InputGroup`, `Select`, `Switch`, `Collapsible`).
 - **Key Features Implemented**:
-  - Resizable split layout (draggable sidebar width divider + resizable chat pane + height-resizable sidebar sections).
+  - Collapsible icon-rail `AppSidebar` (`app-sidebar.tsx`) housing workspace navigation, ablation switches, saved SQLite conversations, and trace replay.
   - Live **ContextMeter** powered by OpenRouter's live `context_length` (`/api/models`) and real `token_usage` metadata from runs.
-  - **Borderless, Low-Clutter Trace Timeline** (`subagent-step.tsx`):
+  - **Borderless, Minimized-by-Default Trace Timeline** (`subagent-step.tsx`):
+    - Both Chain of Thought and all nested subagent dropdowns start minimized by default.
     - Minimized Chain of Thought header continuously displays live active status (`Running <caller>: <tool>`, `Running <subagent>...`, `Thinking (orchestrator)...`, or `Awaiting clarification`).
-    - All subagent dropdowns start minimized by default.
     - Deduplicates `run_sql` tool rows once paired with `sql_executed` and renders each query as a 1-line collapsed dropdown.
     - Persists `clarification_requested` (**Clarification Asked**) and `clarification_answered` (**Clarification Recorded**) across live resume turns and reloaded SQLite threads.
     - Collapses CoT entries exceeding 100 chars and strips outer borders/grid boxes from Reasoning, CoT, Plan, Answer (`Bubble variant="ghost"`), File Tree, and Terminal logs.
-  - Inline **PlotlyChartCard** iframe viewer with expand/collapse height and HTML download, plus a chart-triggering suggested query in `SuggestionBar`.
+  - Compact click-to-enlarge **PlotlyChartCard** iframe viewer (`max-w-md` x `250px` expanding to full chat width x `min(68vh, 640px)`) with dark `#0b0f19` canvas and HTML download, plus a chart-triggering suggested query in `SuggestionBar`.
 
 ---
 
@@ -111,11 +113,13 @@ DeepAgents Orchestrator (`agent/orchestrator.py`)
 5. **Interactive Plotting (`plotter` + `create_plotly_chart`)**:
    - Added AST-sandboxed Plotly chart generation, local `/api/assets/plotly.min.js` hosting, inline `PlotlyChartCard`, and a chart-generating suggested prompt.
 6. **Clean UX & Persistent Clarifications**:
-   - Added live OpenRouter `context_length` to `ContextMeter`, removed hardcoded plan fallbacks, added live status pills to minimized Chain of Thought, persisted clarification ask/reply events end-to-end, set **Balanced** as the default mode, removed toggles for always-on Clarification & SQLite Memory, minimized subagent dropdowns by default, eliminated duplicate `run_sql` clutter and nested grid boxes, strengthened `critic` parallel tool batching, and initialized Git at the repository root.
+   - Added live OpenRouter `context_length` to `ContextMeter`, removed hardcoded plan fallbacks, added live status pills to minimized Chain of Thought, persisted clarification ask/reply events end-to-end, set **Balanced** as the default mode, removed toggles for always-on Clarification & SQLite Memory, minimized Chain of Thought and subagent dropdowns by default, eliminated duplicate `run_sql` clutter and nested grid boxes, strengthened `critic` parallel tool batching, and replaced the manual left pane with shadcn `Sidebar` (`collapsible="icon"`).
+7. **Thread-Persistent CSV Artifacts & Dark Plotly Fix**:
+   - Modified `run_sql` to write CSV copies into DeepAgents' thread `StateBackend` (`/results/sql_<id>.csv`), enhanced `create_plotly_chart` with `csv_path` auto-loading (`df`) and `read_csv()`, updated orchestrator/plotter prompts to eliminate redundant back-and-forth turns, fixed the transparent-paper white-background Plotly contrast bug with opaque `#0b0f19` dark styling, and made charts compact click-to-enlarge cards.
 
 ---
 
 ## 4. Verification Status
 
-- Backend unit & smoke suite: `.\venv\Scripts\pytest.exe tests\test_smoke.py -v` (7 test cases covering read-only SQL guardrails, DuckDB execution, agent compilation, dataset-agnostic prompts when semantic layer is disabled, Plotly AST guardrails + HTML rendering, concurrent subagent tool attribution, and clarification resume event emission).
+- Backend unit & smoke suite: `.\venv\Scripts\pytest.exe tests\test_smoke.py -v` (8 test cases covering read-only SQL guardrails, DuckDB execution, agent compilation, dataset-agnostic prompts when semantic layer is disabled, Plotly AST guardrails + HTML rendering, concurrent subagent tool attribution, clarification resume event emission, and thread-persistent VFS CSV passing to `plotter`).
 - Frontend production build: `cd playground; npm run build` (TypeScript + Next.js static prerender).
