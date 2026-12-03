@@ -89,7 +89,7 @@ export function MarkdownAnswer({ content }: { content: string }) {
   const tableMap = new Map(catalog.map((t) => [t.name.toLowerCase(), t]));
 
   return (
-    <div className="prose-sm max-w-none text-sm leading-relaxed text-foreground space-y-3">
+    <div className="prose-sm max-w-full min-w-0 overflow-x-hidden text-sm leading-relaxed text-foreground space-y-3">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{

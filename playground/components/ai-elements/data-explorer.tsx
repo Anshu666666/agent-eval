@@ -69,9 +69,9 @@ export function DataExplorer() {
   const currentMeta = tables.find((t) => t.name === selected);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 h-full">
-      <Card className="md:col-span-1">
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+    <div className="max-w-6xl mx-auto w-full grid grid-cols-1 md:grid-cols-4 gap-3 sm:gap-4 h-full min-h-0">
+      <Card className="md:col-span-1 flex flex-col min-h-0">
+        <CardHeader className="pb-2 sm:pb-3 flex flex-row items-center justify-between">
           <CardTitle className="text-sm flex items-center gap-2">
             <DatabaseIcon className="size-4 text-primary" />
             Olist Tables ({tables.length})
@@ -86,15 +86,15 @@ export function DataExplorer() {
             <RefreshCwIcon className="size-3.5" />
           </Button>
         </CardHeader>
-        <CardContent className="flex flex-col gap-1.5">
+        <CardContent className="flex flex-row md:flex-col gap-1.5 overflow-x-auto md:overflow-y-auto pb-3 md:pb-4">
           {tables.map((t) => (
             <button
               key={t.name}
               onClick={() => setSelected(t.name)}
-              className={`flex items-center justify-between rounded-md px-2.5 py-2 text-left text-xs transition-colors ${
+              className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 md:py-2 text-left text-xs transition-colors shrink-0 ${
                 selected === t.name
                   ? "bg-primary text-primary-foreground"
-                  : "hover:bg-muted text-foreground"
+                  : "hover:bg-muted text-foreground border md:border-0"
               }`}
             >
               <span className="font-mono flex items-center gap-1.5 truncate">
@@ -103,7 +103,7 @@ export function DataExplorer() {
               </span>
               <Badge
                 variant={selected === t.name ? "secondary" : "outline"}
-                className="text-[10px] tabular-nums"
+                className="text-[10px] tabular-nums hidden sm:inline-flex"
               >
                 {t.row_count.toLocaleString()}
               </Badge>

@@ -114,7 +114,7 @@ export function EvalsPanel() {
   const passRate = suite.total > 0 ? Math.round((suite.passed / suite.total) * 100) : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="max-w-5xl mx-auto w-full space-y-4">
       {/* AI Elements Test Results Pattern */}
       <Card>
         <CardHeader className="pb-3">
@@ -223,7 +223,8 @@ export function EvalsPanel() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
+          <div className="rounded-md border overflow-x-auto">
+            <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Question Tier</TableHead>
@@ -235,13 +236,13 @@ export function EvalsPanel() {
             <TableBody>
               {TIERS.map((row) => (
                 <TableRow key={row.tier}>
-                  <TableCell className="font-medium text-xs">{row.tier}</TableCell>
-                  <TableCell className="text-xs">{row.scoring}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
+                  <TableCell className="font-medium text-xs whitespace-nowrap">{row.tier}</TableCell>
+                  <TableCell className="text-xs min-w-[200px]">{row.scoring}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground min-w-[180px]">
                     {row.goldMethod}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-[10px] gap-1">
+                    <Badge variant="outline" className="text-[10px] gap-1 whitespace-nowrap">
                       <CheckCircle2Icon className="size-3 text-emerald-400" />
                       {row.status}
                     </Badge>
@@ -249,7 +250,8 @@ export function EvalsPanel() {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+            </Table>
+          </div>
         </CardContent>
       </Card>
     </div>

@@ -45,18 +45,18 @@ export function ModelSelector({
   const currentLabel = current?.label || modelName;
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="flex items-center gap-1.5">
-        <CpuIcon className="size-3.5 text-primary" />
+    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+      <div className="flex items-center gap-1.5 w-full sm:w-auto min-w-0">
+        <CpuIcon className="size-3.5 text-primary shrink-0" />
         <Select
           value={modelName}
           onValueChange={(v) => v && onModelChange(v)}
           disabled={disabled}
         >
-          <SelectTrigger className="w-[260px] h-8 text-xs">
+          <SelectTrigger className="w-full sm:w-[220px] md:w-[260px] h-8 text-xs min-w-0">
             <SelectValue>{currentLabel}</SelectValue>
           </SelectTrigger>
-          <SelectContent className="min-w-[310px]">
+          <SelectContent className="min-w-[260px] sm:min-w-[310px] max-w-[92vw]">
             {list.map((m) => {
               const ctxShort = formatContextShort(m.context_length);
               return (
@@ -81,14 +81,14 @@ export function ModelSelector({
         </Select>
       </div>
 
-      <div className="flex items-center gap-1.5">
-        <BrainIcon className="size-3.5 text-primary" />
+      <div className="flex items-center gap-1.5 flex-1 sm:flex-initial min-w-0">
+        <BrainIcon className="size-3.5 text-primary shrink-0" />
         <Select
           value={effort}
           onValueChange={(v) => v && onEffortChange(v as EffortLevel)}
           disabled={disabled}
         >
-          <SelectTrigger className="w-[185px] h-8 text-xs">
+          <SelectTrigger className="w-full sm:w-[175px] h-8 text-xs min-w-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

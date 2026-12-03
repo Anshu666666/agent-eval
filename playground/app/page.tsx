@@ -458,7 +458,7 @@ export default function PlaygroundPage() {
   return (
     <SidebarProvider
       style={{ "--sidebar-width": "17.5rem" } as React.CSSProperties}
-      className="h-screen overflow-hidden"
+      className="h-dvh overflow-hidden"
     >
       <AppSidebar
         activeTab={activeTab}
@@ -472,26 +472,44 @@ export default function PlaygroundPage() {
         isStreaming={isStreaming}
       />
 
-      <SidebarInset className="h-screen min-h-0 flex flex-col overflow-hidden bg-background text-foreground">
-        {/* Header */}
-        <header className="border-b px-4 py-2 flex flex-wrap items-center justify-between gap-3 bg-card/60 backdrop-blur shrink-0">
-          <div className="flex items-center gap-2">
-            <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="h-4" />
-            <h1 className="text-sm font-semibold tracking-tight">
-              Olist Analytics Agent
-            </h1>
-            <Badge variant="secondary" className="text-[10px] font-mono">
-              agent-v1
-            </Badge>
-            {activeThreadId && (
-              <Badge variant="outline" className="text-[10px] font-mono">
-                {activeThreadId}
+      <SidebarInset className="h-dvh min-h-0 flex flex-col overflow-hidden bg-background text-foreground">
+        {/* Responsive Header */}
+        <header className="border-b px-3 sm:px-4 py-2 flex flex-col md:flex-row md:items-center md:justify-between gap-2 bg-card/60 backdrop-blur shrink-0">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <SidebarTrigger className="-ml-1 shrink-0" />
+              <Separator orientation="vertical" className="h-4 shrink-0" />
+              <h1 className="text-sm font-semibold tracking-tight truncate">
+                Olist Analytics Agent
+              </h1>
+              <Badge variant="secondary" className="hidden sm:inline-flex text-[10px] font-mono shrink-0">
+                agent-v1
               </Badge>
-            )}
+              {activeThreadId && (
+                <Badge variant="outline" className="hidden lg:inline-flex text-[10px] font-mono shrink-0">
+                  {activeThreadId}
+                </Badge>
+              )}
+            </div>
+
+            <div className="flex md:hidden items-center gap-1.5 shrink-0">
+              <ContextMeter
+                turns={turns}
+                contextLength={selectedModel?.context_length}
+                modelLabel={selectedModel?.label || modelName}
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={toggleTheme}
+                title="Toggle Dark / Light Theme"
+              >
+                {isDark ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
+              </Button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
             <ModelSelector
               models={models}
               modelName={modelName}
@@ -500,19 +518,21 @@ export default function PlaygroundPage() {
               onEffortChange={handleEffortChange}
               disabled={isStreaming}
             />
-            <ContextMeter
-              turns={turns}
-              contextLength={selectedModel?.context_length}
-              modelLabel={selectedModel?.label || modelName}
-            />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={toggleTheme}
-              title="Toggle Dark / Light Theme"
-            >
-              {isDark ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
-            </Button>
+            <div className="hidden md:flex items-center gap-2 shrink-0">
+              <ContextMeter
+                turns={turns}
+                contextLength={selectedModel?.context_length}
+                modelLabel={selectedModel?.label || modelName}
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={toggleTheme}
+                title="Toggle Dark / Light Theme"
+              >
+                {isDark ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
+              </Button>
+            </div>
           </div>
         </header>
 
@@ -520,19 +540,19 @@ export default function PlaygroundPage() {
         <Tabs
           value={activeTab}
           onValueChange={setActiveTab}
-          className="flex-1 flex flex-col min-h-0 p-3 gap-0"
+          className="flex-1 flex flex-col min-h-0 gap-0"
         >
           <TabsContent
             value="chat"
             className="flex-1 min-h-0 flex flex-col mt-0 overflow-hidden"
           >
-            {/* Chat + Trace Window */}
-            <div className="flex-1 min-w-0 flex flex-col min-h-0 rounded-xl border bg-card/40 overflow-hidden">
-            <div className="flex-1 min-h-0 p-4">
+            {/* Chat + Trace Window (centered comfortable reading width) */}
+            <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
+            <div className="flex-1 min-h-0">
               <MessageScrollerProvider autoScroll>
                 <MessageScroller>
                   <MessageScrollerViewport>
-                    <MessageScrollerContent>
+                    <MessageScrollerContent className="w-full max-w-3xl lg:max-w-4xl mx-auto px-3 sm:px-6 py-4">
                       {turns.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-12 text-center gap-4">
                           <div className="rounded-full bg-primary/10 border border-primary/20 p-3.5">
@@ -543,7 +563,7 @@ export default function PlaygroundPage() {
                               Ask a business question or resume a saved conversation
                             </h2>
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                              Conversations and user preferences persist locally in SQLite. Drag the sidebar divider to resize the chat window.
+                              Conversations, SQL CSV artifacts, and user preferences persist locally. Toggle the sidebar with the top-left button or <kbd className="font-mono text-[10px]">Ctrl+B</kbd>.
                             </p>
                           </div>
                           <SuggestionBar
@@ -798,12 +818,14 @@ export default function PlaygroundPage() {
               </MessageScrollerProvider>
             </div>
 
-            {/* Prompt Input Footer using shadcn InputGroup */}
-            <div className="border-t p-3 bg-muted/20 flex flex-col gap-2">
+            {/* Prompt Input Footer using shadcn InputGroup (aligned to centered column) */}
+            <div className="border-t border-border/50 bg-background/80 backdrop-blur py-2.5 shrink-0">
+              <div className="w-full max-w-3xl lg:max-w-4xl mx-auto px-3 sm:px-6 flex flex-col gap-2">
               {turns.length > 0 && (
                 <SuggestionBar
                   onSelect={(p) => runQuestion(p)}
                   disabled={isStreaming}
+                  compact
                 />
               )}
               <form
@@ -827,8 +849,11 @@ export default function PlaygroundPage() {
                     disabled={isStreaming}
                   />
                   <InputGroupAddon align="block-end" className="justify-between">
-                    <InputGroupText className="text-[11px]">
+                    <InputGroupText className="text-[11px] hidden sm:inline">
                       Enter to send • Shift+Enter for newline
+                    </InputGroupText>
+                    <InputGroupText className="text-[11px] sm:hidden">
+                      Enter to send
                     </InputGroupText>
                     {isStreaming ? (
                       <InputGroupButton
@@ -856,17 +881,18 @@ export default function PlaygroundPage() {
                   </InputGroupAddon>
                 </InputGroup>
               </form>
+              </div>
             </div>
           </div>
         </TabsContent>
 
         {/* DATA EXPLORER TAB */}
-        <TabsContent value="data" className="flex-1 min-h-0 mt-0">
+        <TabsContent value="data" className="flex-1 min-h-0 mt-0 p-2 sm:p-4 overflow-auto">
           <DataExplorer />
         </TabsContent>
 
         {/* EVALS TAB */}
-        <TabsContent value="evals" className="flex-1 min-h-0 mt-0 overflow-auto">
+        <TabsContent value="evals" className="flex-1 min-h-0 mt-0 p-2 sm:p-4 overflow-auto">
           <EvalsPanel />
         </TabsContent>
       </Tabs>

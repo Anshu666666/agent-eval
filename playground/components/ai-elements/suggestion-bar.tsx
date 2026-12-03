@@ -39,12 +39,20 @@ const SUGGESTIONS = [
 export function SuggestionBar({
   onSelect,
   disabled,
+  compact = false,
 }: {
   onSelect: (prompt: string) => void;
   disabled?: boolean;
+  compact?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div
+      className={
+        compact
+          ? "flex flex-nowrap overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap gap-1.5 sm:gap-2"
+          : "flex flex-wrap justify-center gap-2"
+      }
+    >
       {SUGGESTIONS.map((s) => (
         <Button
           key={s.label}
@@ -52,11 +60,13 @@ export function SuggestionBar({
           size="sm"
           disabled={disabled}
           onClick={() => onSelect(s.prompt)}
-          className="h-auto py-1.5 px-3 text-xs flex items-center gap-1.5"
+          className="h-auto py-1.5 px-2.5 sm:px-3 text-xs flex items-center gap-1.5 shrink-0"
         >
-          <SparklesIcon className="size-3 text-primary" />
+          <SparklesIcon className="size-3 text-primary shrink-0" />
           <span>{s.label}</span>
-          <span className="text-[10px] text-muted-foreground">({s.tag})</span>
+          <span className="hidden sm:inline text-[10px] text-muted-foreground">
+            ({s.tag})
+          </span>
         </Button>
       ))}
     </div>

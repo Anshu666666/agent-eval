@@ -86,7 +86,7 @@ export function ContextMeter({
           </Button>
         }
       />
-      <PopoverContent className="w-76 text-xs space-y-3" align="end">
+      <PopoverContent className="w-64 sm:w-76 max-w-[92vw] text-xs space-y-3" align="end">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between font-medium gap-2">
             <span className="truncate">{modelLabel || "Model Context"}</span>
