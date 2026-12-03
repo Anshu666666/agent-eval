@@ -388,9 +388,9 @@ def test_sql_csv_persists_in_thread_vfs_for_plotter(tmp_path):
                             {
                                 "name": "create_plotly_chart",
                                 "args": {
-                                    "csv_path": csv_path,
+                                    "csv_path": "None",
                                     "title": "Orders by Status",
-                                    "python_code": "fig = px.bar(df, x='status', y='cnt', title='Orders by Status')",
+                                    "python_code": f"import pandas as pd\ndf2 = pd.read_csv('{csv_path}')\nfig = px.bar(df2, x='status', y='cnt', title='Orders by Status')",
                                 },
                                 "id": "tc_make_plot_vfs",
                             }
@@ -435,6 +435,10 @@ def test_sql_csv_persists_in_thread_vfs_for_plotter(tmp_path):
     assert len(sql_evs) == 1
     csv_path = sql_evs[0].payload.get("csv_path")
     assert csv_path and csv_path.startswith("/results/sql_") and csv_path.endswith(".csv")
+
+    # Verify describe_schema("None") & create_plotly_chart(csv_path="None") + pd.read_csv(vfs_path)
+    schema_none = json.loads(db_tools["describe_schema"].invoke({"table_names": "None"}))
+    assert "orders" in schema_none
 
     assert len(plot_evs) == 1
     html = plot_evs[0].payload["html"]

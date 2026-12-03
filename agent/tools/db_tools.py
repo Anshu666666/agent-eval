@@ -35,13 +35,21 @@ def make_db_tools(config: AgentConfig) -> dict[str, Any]:
         return duckdb.connect(str(config.db_path), read_only=True)
 
     @tool
-    def describe_schema(table_names: list[str] | None = None) -> str:
+    def describe_schema(table_names: list[str] | str | None = None) -> str:
         """Return table schemas, column types, and row counts for tables in the DuckDB database.
-        If table_names is None, lists all tables with row counts and column names."""
+        Omit `table_names` (or pass []) to list all tables with row counts and column names."""
+        if isinstance(table_names, str):
+            cleaned = table_names.strip()
+            if cleaned.lower() in {"", "none", "null", "all"}:
+                parsed_names: list[str] | None = None
+            else:
+                parsed_names = [t.strip() for t in cleaned.split(",") if t.strip()]
+        else:
+            parsed_names = table_names
         con = _connect_ro()
         try:
             all_tables = [r[0] for r in con.execute("SHOW TABLES").fetchall()]
-            targets = all_tables if not table_names else [t for t in table_names if t in all_tables]
+            targets = all_tables if not parsed_names else [t for t in parsed_names if t in all_tables]
             if not targets:
                 return json.dumps({"error": f"No matching tables. Available: {all_tables}"})
 

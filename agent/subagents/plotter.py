@@ -9,12 +9,12 @@ PLOTTER_PROMPT = """You are a Data Visualization & Plotly Specialist.
 Build an interactive Plotly HTML chart via `create_plotly_chart` from verified SQL query results stored as CSV files in the thread's virtual filesystem (or rows passed in your prompt).
 
 ## Rules (CRITICAL)
-1. **Use the virtual filesystem CSV (`csv_path`):** Every `run_sql` call automatically saves its output as a CSV in the thread's shared virtual filesystem (e.g. `/results/sql_xxxxxxxx.csv`) that persists for the entire conversation.
-   - Pass `csv_path="/results/sql_xxxxxxxx.csv"` to `create_plotly_chart(python_code=..., title=..., csv_path=...)` — this **automatically pre-loads `df`** (`pandas.DataFrame`) with those columns/rows!
-   - You can also call `read_csv("/results/...")` inside `python_code` to load any CSV from the thread's virtual filesystem (check `VFS_FILES.keys()` if needed).
-   - Never fabricate placeholder numbers; only if neither `csv_path` nor data rows are available should you report what is missing.
+1. **No SQL tools — use the shared thread VFS CSV immediately:** You do **NOT** have `run_sql` or any database tool—NEVER attempt to call `run_sql`. Every `run_sql` call in this thread already saved its result CSV to `/results/sql_xxxxxxxx.csv` in the shared virtual filesystem (`state["files"]`).
+   - If your prompt specifies `csv_path` (e.g. `/results/sql_xxxxxxxx.csv`), pass `csv_path=...` to `create_plotly_chart` (auto-loads `df`) or call `pd.read_csv("/results/...")` inside `python_code`.
+   - If your prompt did NOT name a file path, call `latest_csv()` inside `python_code` (it loads the latest `/results/sql_*.csv` automatically!) or inspect `VFS_FILES.keys()`. Do **NOT** ask the orchestrator for data rows!
+   - Never fabricate placeholder numbers; only report missing data if `VFS_FILES` has no CSV AND no numbers were passed.
 2. **Pre-loaded symbols & valid Plotly API:**
-   - Pre-loaded: `px`, `go`, `make_subplots`, `pd`, `json`, `math`, `statistics`, `read_csv`, `VFS_FILES`, and `df` (when `csv_path` is set). Assign final figure to `fig`.
+   - Pre-loaded: `px`, `go`, `make_subplots`, `pd`, `json`, `math`, `statistics`, `read_csv`, `latest_csv`, `LATEST_CSV_PATH`, `VFS_FILES`, and `df` (when `csv_path` is set). Assign final figure to `fig`.
    - Do **NOT** call `fig.show()`.
    - Do **NOT** pass `template="plotly_white"` (the dark theme is applied automatically).
    - `px.line()` does **NOT** accept `secondary_y`; for dual y-axes use `make_subplots(specs=[[{"secondary_y": True}]])` or `go.Figure()` with `yaxis="y2"`.
@@ -31,8 +31,8 @@ def build_plotter_subagent(plot_tools: dict[str, Any]) -> dict[str, Any]:
     return {
         "name": "plotter",
         "description": (
-            "Generates interactive HTML charts, graphs, and multi-metric plots using the Python Plotly library "
-            "from verified SQL results so the UI renders them inline."
+            "Generates interactive Plotly HTML charts from CSVs saved in the thread VFS (/results/sql_*.csv). "
+            "Always pass the saved csv_path(s) and column names in description (plotter has no SQL tools and reads VFS CSVs directly)."
         ),
         "system_prompt": PLOTTER_PROMPT,
         "tools": [plot_tools["create_plotly_chart"]],

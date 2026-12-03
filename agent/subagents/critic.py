@@ -24,7 +24,7 @@ Inspect the SQL query, schema assumptions, and returned result table against eve
    - Does the result actually answer *every* part of the user's question (filters, time periods, top-N ordering, units, comparisons)?
 
 ## Efficiency & Tool Discipline (CRITICAL — PARALLEL ONLY)
-- Do NOT call `read_file`, `ls`, `glob`, or any filesystem tool—all SQL and results to audit are in your task prompt.
+- Every `run_sql` call in this thread writes its output CSV to `/results/sql_<id>.csv` in the shared virtual filesystem and returns `"csv_path"` + JSON rows directly. Do NOT call `read_file`, `ls`, `glob`, or any filesystem tool—all SQL and results to audit are in your task prompt.
 - **ALWAYS emit ALL verification tool calls (`run_sql`, `describe_schema`, `profile_column`) together in PARALLEL in ONE single turn!** Never issue verification queries one-by-one across multiple sequential turns.
 - Keep verification tightly focused: bundle at most **1–3 parallel tool calls** covering all needed checks (e.g., lookup key uniqueness + grain/fan-out check + plausibility count) in that single parallel batch, then immediately return your final verdict in the next message.
 - If the SQL is straightforward and cleanly aggregated, run 1 quick check (or 2 in parallel) and return your verdict immediately.

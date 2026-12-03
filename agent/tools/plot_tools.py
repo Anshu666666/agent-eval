@@ -110,6 +110,7 @@ def make_plot_tools(config: AgentConfig) -> dict[str, Any]:
             return json.dumps({"ok": False, "error": msg})
 
         vfs_files: dict[str, str] = {}
+        latest_csv_path: str | None = None
         try:
             raw_files = StateBackend()._read_files()
             vfs_files = {
@@ -117,6 +118,14 @@ def make_plot_tools(config: AgentConfig) -> dict[str, Any]:
                 for path, fd in raw_files.items()
                 if fd is not None
             }
+            csv_items = [
+                (fd.get("modified_at", ""), path)
+                for path, fd in raw_files.items()
+                if fd is not None and path.startswith("/results/") and path.endswith(".csv")
+            ]
+            if csv_items:
+                csv_items.sort()
+                latest_csv_path = csv_items[-1][1]
         except RuntimeError:
             vfs_files = {}
 
@@ -130,12 +139,44 @@ def make_plot_tools(config: AgentConfig) -> dict[str, Any]:
                 )
             return pd.read_csv(io.StringIO(text))
 
+        def _latest_csv() -> pd.DataFrame:
+            if not latest_csv_path:
+                avail = sorted(k for k in vfs_files if k.endswith(".csv"))
+                raise FileNotFoundError(
+                    f"No SQL result CSVs found in thread virtual filesystem. Available: {avail}"
+                )
+            return _read_csv(latest_csv_path)
+
         preloaded_df: pd.DataFrame | None = None
-        if csv_path:
+        cleaned_csv_path = (
+            None
+            if csv_path is None or str(csv_path).strip().lower() in {"", "none", "null"}
+            else str(csv_path).strip()
+        )
+        if cleaned_csv_path:
             try:
-                preloaded_df = _read_csv(csv_path)
+                preloaded_df = _read_csv(cleaned_csv_path)
             except Exception as exc:
                 return json.dumps({"ok": False, "error": str(exc)})
+
+        class _VfsPandasProxy:
+            """Thread-safe sandbox proxy for pandas where pd.read_csv reads from thread VFS."""
+
+            def read_csv(self, filepath_or_buffer: Any, *args: Any, **kwargs: Any) -> pd.DataFrame:
+                if isinstance(filepath_or_buffer, str):
+                    norm = filepath_or_buffer if filepath_or_buffer.startswith("/") else f"/{filepath_or_buffer}"
+                    if norm in vfs_files:
+                        return pd.read_csv(io.StringIO(vfs_files[norm]), *args, **kwargs)
+                    avail = sorted(k for k in vfs_files if k.endswith(".csv"))
+                    raise FileNotFoundError(
+                        f"CSV '{filepath_or_buffer}' not found in thread VFS. Available CSVs: {avail}"
+                    )
+                return pd.read_csv(filepath_or_buffer, *args, **kwargs)
+
+            def __getattr__(self, name: str) -> Any:
+                return getattr(pd, name)
+
+        safe_pd = _VfsPandasProxy()
 
         def _safe_import(
             name: str,
@@ -146,6 +187,8 @@ def make_plot_tools(config: AgentConfig) -> dict[str, Any]:
         ) -> Any:
             if name not in _ALLOWED_IMPORTS:
                 raise ImportError(f"Import '{name}' is not permitted in Plotly sandbox.")
+            if name == "pandas":
+                return safe_pd
             return __import__(name, globals_dict, locals_dict, fromlist, level)
 
         safe_builtins = {
@@ -180,11 +223,13 @@ def make_plot_tools(config: AgentConfig) -> dict[str, Any]:
             "px": px,
             "go": go,
             "make_subplots": make_subplots,
-            "pd": pd,
+            "pd": safe_pd,
             "json": json,
             "math": math,
             "statistics": statistics,
             "read_csv": _read_csv,
+            "latest_csv": _latest_csv,
+            "LATEST_CSV_PATH": latest_csv_path,
             "VFS_FILES": vfs_files,
         }
         if preloaded_df is not None:

@@ -93,7 +93,10 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
         "  NEVER call `sql_writer`, `critic`, or `plotter` directly as a tool name—always call `task` with `subagent_type`.",
         "- **Parallel subagents:** When a question has independent sub-tasks (e.g., comparing two unrelated metrics or dimensions), launch multiple `task(...)` calls in a SINGLE message to run them in parallel. Keep dependent steps (`sql_writer` -> `critic` -> `plotter` -> final synthesis) sequential.",
         "- **Task planning (`write_todos`):** Only call `write_todos` for complex multi-step analytical tasks (3+ distinct steps). NEVER call `write_todos` for greetings, small talk, or simple 1–2 step requests.",
-        "- User preferences from `/memories/preferences.md` are ALREADY injected in `<agent_memory>`. Only call `edit_file('/memories/preferences.md', ...)` when the user gives a new persistent preference.",
+        "- **Shared Thread Virtual Filesystem (VFS):**",
+        "  - Every successful `run_sql` call (inside `sql_writer` or `critic`) automatically writes its result table as a CSV to `/results/sql_<id>.csv` in the shared thread VFS (`StateBackend`), in addition to returning rows in tool output.",
+        "  - Subagent VFS writes merge back into your thread state automatically and persist across all follow-up turns in this conversation—every subsequent subagent (`plotter`, `critic`, `sql_writer`) can access those `/results/*.csv` files directly.",
+        "  - User preferences from `/memories/preferences.md` are stored in cross-thread persistent `StoreBackend` and injected in `<agent_memory>`. Only call `edit_file('/memories/preferences.md', ...)` when the user gives a new persistent preference.",
         "",
         "## Analytical Workflow (for data questions)",
         "1. Inspect relevant table schemas directly using `describe_schema` and parallel `profile_column` calls only if exact column names/values aren't already clear from the active semantic layer or prior turns.",
@@ -104,7 +107,7 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
             "3. **MANDATORY:** Before answering the user, you MUST call `task(subagent_type=\"critic\", description=...)` and paste the **exact SQL query and result table** inside `description` so `critic` can audit it for join fan-out, grain mismatches, semantic-layer compliance, and plausibility."
         )
     parts.append(
-        "4. If the verified result has 3+ comparable rows or the user asks for a chart/graph/plot, call `task(subagent_type=\"plotter\", description=...)` ONCE and include the exact `csv_path` (e.g. `/results/sql_xxxxxxxx.csv`) returned by `sql_writer` plus the chart goal/columns (`plotter` reads the CSV directly from the shared thread virtual filesystem). **NEVER call `sql_writer` again after `plotter` finishes**—synthesize the final executive Markdown answer yourself directly from the verified results, with a summary table, caveats, and `### Provenance` (tables touched and final verified SQL)."
+        "4. If the verified result has 3+ comparable rows or the user asks for a chart/graph/plot, call `task(subagent_type=\"plotter\", description=...)` ONCE and include the exact `csv_path` path(s) (e.g. `/results/sql_xxxxxxxx.csv`) returned by `sql_writer` plus the chart goal/columns (`plotter` reads those CSVs directly from the shared thread virtual filesystem via `pd.read_csv(csv_path)`). **NEVER call `sql_writer` again after `plotter` finishes**—synthesize the final executive Markdown answer yourself directly from the verified results, with a summary table, caveats, and `### Provenance` (tables touched and final verified SQL)."
     )
 
     parts.extend(
