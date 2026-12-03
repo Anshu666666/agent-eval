@@ -1,0 +1,357 @@
+"""FastAPI SSE server for live agent streaming, Olist data exploration, and trace replay."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+import uuid
+from pathlib import Path
+from typing import Any
+
+import duckdb
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
+from plotly.offline import get_plotlyjs
+from pydantic import BaseModel, Field
+
+from agent.config import AgentConfig
+from agent.events import _expand_nested_json
+from agent.orchestrator import build_agent, stream_agent
+from agent.persistence import get_conversation_detail, list_conversations
+
+app = FastAPI(title="Olist Analytics Agent API", version="1.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+FREE_MODELS = [
+    {
+        "id": "nvidia/nemotron-3.5-lightning:free",
+        "label": "Nemotron 3.5 Lightning (Free)",
+        "provider": "NVIDIA",
+    },
+    {
+        "id": "nvidia/nemotron-3.5-super-vl:free",
+        "label": "Nemotron 3.5 Super VL (Free)",
+        "provider": "NVIDIA",
+    },
+    {
+        "id": "baidu/ernie-5.5-flash-preview:free",
+        "label": "ERNIE 5.5 Flash Preview (Free)",
+        "provider": "Baidu",
+    },
+]
+
+# Keep checkpointer & store in memory per server process so clarification resume works across requests
+_BUNDLES: dict[str, tuple[Any, Any, Any]] = {}
+
+
+def _get_bundle(cfg: AgentConfig):
+    key = json.dumps(
+        {
+            "model": cfg.model_name,
+            "critic": cfg.enable_critic,
+            "semantic": cfg.enable_semantic_layer,
+            "clarify": cfg.enable_clarification,
+            "memory": cfg.enable_memory,
+        },
+        sort_keys=True,
+    )
+    if key not in _BUNDLES:
+        _BUNDLES[key] = build_agent(cfg)
+    return _BUNDLES[key]
+
+
+class AblationFlags(BaseModel):
+    enable_critic: bool = False
+    enable_semantic_layer: bool = True
+    enable_clarification: bool = True
+    enable_memory: bool = True
+
+
+class ChatStreamRequest(BaseModel):
+    question: str
+    model_name: str = "nvidia/nemotron-3.5-lightning:free"
+    thread_id: str | None = None
+    user_id: str = "recruiter_demo"
+    resume_value: Any = None
+    flags: AblationFlags = Field(default_factory=AblationFlags)
+
+
+@app.get("/api/health")
+def health():
+    cfg = AgentConfig()
+    return {
+        "status": "ok",
+        "version": cfg.version,
+        "db_exists": cfg.db_path.exists(),
+    }
+
+
+_OPENROUTER_META_CACHE: dict[str, dict[str, Any]] | None = None
+_PLOTLY_JS_CACHE: str | None = None
+
+
+def _get_openrouter_meta() -> tuple[dict[str, dict[str, Any]], str | None]:
+    global _OPENROUTER_META_CACHE
+    if _OPENROUTER_META_CACHE is not None:
+        return _OPENROUTER_META_CACHE, None
+    try:
+        req = urllib.request.Request(
+            "https://openrouter.ai/api/v1/models",
+            headers={"User-Agent": "agent-eval/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        mapping: dict[str, dict[str, Any]] = {}
+        for item in payload.get("data", []):
+            mid = item.get("id")
+            if mid:
+                top_prov = item.get("top_provider") or {}
+                mapping[mid] = {
+                    "context_length": item.get("context_length")
+                    or top_prov.get("context_length"),
+                    "max_completion_tokens": top_prov.get("max_completion_tokens"),
+                }
+        _OPENROUTER_META_CACHE = mapping
+        return mapping, None
+    except Exception as exc:
+        return {}, str(exc)
+
+
+@app.get("/api/models")
+def list_models():
+    meta_map, err = _get_openrouter_meta()
+    enriched = []
+    for m in FREE_MODELS:
+        meta = meta_map.get(m["id"], {})
+        enriched.append(
+            {
+                **m,
+                "context_length": meta.get("context_length"),
+                "max_completion_tokens": meta.get("max_completion_tokens"),
+            }
+        )
+    return {"models": enriched, "openrouter_error": err}
+
+
+@app.get("/api/assets/plotly.min.js")
+def serve_plotly_js():
+    global _PLOTLY_JS_CACHE
+    if _PLOTLY_JS_CACHE is None:
+        _PLOTLY_JS_CACHE = get_plotlyjs()
+    return Response(content=_PLOTLY_JS_CACHE, media_type="application/javascript")
+
+
+_SAFE_PLOT_RE = re.compile(r"^[A-Za-z0-9_.-]+\.html$")
+
+
+@app.get("/api/plots/{plot_file}")
+def get_plot_html(plot_file: str):
+    if not _SAFE_PLOT_RE.match(plot_file):
+        raise HTTPException(status_code=400, detail="Invalid plot filename")
+    cfg = AgentConfig()
+    path = cfg.traces_dir / "plots" / plot_file
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"Plot '{plot_file}' not found")
+    return HTMLResponse(content=path.read_text(encoding="utf-8"))
+
+
+@app.get("/api/tables")
+def list_tables():
+    cfg = AgentConfig()
+    con = duckdb.connect(str(cfg.db_path), read_only=True)
+    try:
+        tables = [r[0] for r in con.execute("SHOW TABLES").fetchall()]
+        out = []
+        for tbl in tables:
+            cnt = con.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
+            cols = con.execute(f"DESCRIBE {tbl}").fetchall()
+            out.append(
+                {
+                    "name": tbl,
+                    "row_count": cnt,
+                    "columns": [{"name": c[0], "type": c[1]} for c in cols],
+                }
+            )
+        return {"tables": out}
+    finally:
+        con.close()
+
+
+@app.get("/api/tables/{table_name}")
+def get_table_preview(table_name: str, limit: int = 25):
+    cfg = AgentConfig()
+    limit = max(1, min(limit, 100))
+    con = duckdb.connect(str(cfg.db_path), read_only=True)
+    try:
+        tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
+        if table_name not in tables:
+            raise HTTPException(status_code=404, detail=f"Unknown table '{table_name}'")
+        cols = con.execute(f"DESCRIBE {table_name}").fetchall()
+        cur = con.execute(f"SELECT * FROM {table_name} LIMIT ?", [limit])
+        rows = [
+            [v.isoformat() if hasattr(v, "isoformat") else v for v in r]
+            for r in cur.fetchall()
+        ]
+        return {
+            "name": table_name,
+            "columns": [{"name": c[0], "type": c[1]} for c in cols],
+            "rows": rows,
+        }
+    finally:
+        con.close()
+
+
+@app.get("/api/traces")
+def list_traces():
+    cfg = AgentConfig()
+    if not cfg.traces_dir.exists():
+        return {"traces": []}
+    items = []
+    for p in sorted(cfg.traces_dir.glob("*.jsonl"), key=lambda x: x.stat().st_mtime, reverse=True):
+        lines = [ln for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        if not lines:
+            continue
+        ev = json.loads(lines[0])
+        payload = ev["payload"]
+        items.append(
+            {
+                "run_id": p.stem,
+                "question": payload["question"],
+                "model": payload["model"],
+                "timestamp": ev["timestamp"],
+                "flags": payload["flags"],
+            }
+        )
+    return {"traces": items[:50]}
+
+
+@app.get("/api/traces/{run_id}")
+def get_trace(run_id: str):
+    cfg = AgentConfig()
+    path = cfg.traces_dir / f"{run_id}.jsonl"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"Trace '{run_id}' not found")
+    events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return {"run_id": run_id, "events": events}
+
+
+@app.get("/api/logs/{run_id}")
+def get_run_log(run_id: str):
+    cfg = AgentConfig()
+    path = cfg.logs_dir / f"{run_id}.log"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"Log '{run_id}' not found")
+    trace_path = cfg.traces_dir / f"{run_id}.jsonl"
+    events = []
+    jsonl_text = ""
+    if trace_path.exists():
+        jsonl_text = trace_path.read_text(encoding="utf-8")
+        for line in jsonl_text.splitlines():
+            if line.strip():
+                ev = json.loads(line)
+                ev["payload"] = _expand_nested_json(ev.get("payload", {}))
+                events.append(ev)
+    return {
+        "run_id": run_id,
+        "log": path.read_text(encoding="utf-8"),
+        "jsonl": jsonl_text,
+        "events": events,
+    }
+
+
+_SAFE_FILENAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.json$")
+
+
+@app.get("/api/tables/artifact/{table_file}")
+def get_table_artifact(table_file: str):
+    if not _SAFE_FILENAME_RE.match(table_file):
+        raise HTTPException(status_code=400, detail="Invalid artifact filename")
+    cfg = AgentConfig()
+    path = cfg.traces_dir / "tables" / table_file
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"Artifact '{table_file}' not found")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@app.post("/api/tests/smoke")
+def run_smoke_tests():
+    root_dir = Path(__file__).resolve().parent.parent
+    t0 = time.perf_counter()
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", "tests/test_smoke.py", "-v"],
+        cwd=str(root_dir),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    elapsed_s = round(time.perf_counter() - t0, 2)
+    output = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
+    cases = []
+    for line in output.splitlines():
+        m = re.match(r"^tests/test_smoke\.py::(\S+)\s+(PASSED|FAILED|ERROR|SKIPPED)", line.strip())
+        if m:
+            cases.append({"name": m.group(1), "status": m.group(2).lower()})
+    passed = sum(1 for c in cases if c["status"] == "passed")
+    failed = sum(1 for c in cases if c["status"] != "passed")
+    return {
+        "ok": proc.returncode == 0,
+        "passed": passed,
+        "failed": failed,
+        "total": len(cases),
+        "duration": f"{elapsed_s}s",
+        "cases": cases,
+        "output": output.strip(),
+    }
+
+
+@app.get("/api/threads")
+def get_threads():
+    return {"threads": list_conversations(limit=50)}
+
+
+@app.get("/api/threads/{thread_id}")
+def get_thread(thread_id: str):
+    detail = get_conversation_detail(thread_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail=f"Thread '{thread_id}' not found")
+    return detail
+
+
+@app.post("/api/chat/stream")
+def chat_stream(req: ChatStreamRequest):
+    cfg = AgentConfig(
+        model_name=req.model_name,
+        enable_critic=req.flags.enable_critic,
+        enable_semantic_layer=req.flags.enable_semantic_layer,
+        enable_clarification=req.flags.enable_clarification,
+        enable_memory=req.flags.enable_memory,
+    )
+    bundle = _get_bundle(cfg)
+    tid = req.thread_id or f"thread_{uuid.uuid4().hex[:8]}"
+    run_id = f"run_{uuid.uuid4().hex[:12]}"
+
+    def event_generator():
+        for ev in stream_agent(
+            req.question,
+            cfg,
+            thread_id=tid,
+            user_id=req.user_id,
+            resume_value=req.resume_value,
+            agent_bundle=bundle,
+            run_id=run_id,
+        ):
+            yield f"data: {ev.model_dump_json()}\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")

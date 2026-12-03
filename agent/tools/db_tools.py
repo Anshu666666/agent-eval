@@ -1,0 +1,160 @@
+"""Read-only DuckDB tools and chart specification tool for agent-v1."""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from typing import Any
+
+import duckdb
+from langchain.tools import tool
+
+from agent.config import AgentConfig
+from agent.guardrails import validate_read_only_sql
+
+_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _serialize_val(v: Any) -> Any:
+    if hasattr(v, "isoformat"):
+        return v.isoformat()
+    if isinstance(v, (int, float, str, bool)) or v is None:
+        return v
+    return str(v)
+
+
+def make_db_tools(config: AgentConfig) -> dict[str, Any]:
+    """Create read-only DuckDB tools bound to the given AgentConfig."""
+
+    def _connect_ro() -> duckdb.DuckDBPyConnection:
+        return duckdb.connect(str(config.db_path), read_only=True)
+
+    @tool
+    def describe_schema(table_names: list[str] | None = None) -> str:
+        """Return table schemas, column types, and row counts for tables in the DuckDB database.
+        If table_names is None, lists all tables with row counts and column names."""
+        con = _connect_ro()
+        try:
+            all_tables = [r[0] for r in con.execute("SHOW TABLES").fetchall()]
+            targets = all_tables if not table_names else [t for t in table_names if t in all_tables]
+            if not targets:
+                return json.dumps({"error": f"No matching tables. Available: {all_tables}"})
+
+            result: dict[str, Any] = {}
+            for tbl in targets:
+                cnt = con.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
+                cols = con.execute(f"DESCRIBE {tbl}").fetchall()
+                result[tbl] = {
+                    "row_count": cnt,
+                    "columns": [{"name": c[0], "type": c[1]} for c in cols],
+                }
+            return json.dumps(result, indent=2)
+        finally:
+            con.close()
+
+    @tool
+    def profile_column(table: str, column: str, limit: int = 10) -> str:
+        """Return distinct sample values, null count, and min/max for a column in a DuckDB table."""
+        if not _IDENT_RE.match(table) or not _IDENT_RE.match(column):
+            return json.dumps({"error": "Invalid table or column identifier."})
+        limit = max(1, min(int(limit), 25))
+        con = _connect_ro()
+        try:
+            all_tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
+            if table not in all_tables:
+                return json.dumps({"error": f"Unknown table '{table}'."})
+
+            stats = con.execute(
+                f"SELECT COUNT(*), COUNT({column}), COUNT(DISTINCT {column}), "
+                f"MIN({column}), MAX({column}) FROM {table}"
+            ).fetchone()
+            top_vals = con.execute(
+                f"SELECT {column} AS val, COUNT(*) AS cnt FROM {table} "
+                f"GROUP BY {column} ORDER BY cnt DESC LIMIT ?",
+                [limit],
+            ).fetchall()
+            return json.dumps(
+                {
+                    "table": table,
+                    "column": column,
+                    "total_rows": stats[0],
+                    "non_null_rows": stats[1],
+                    "null_rows": stats[0] - stats[1],
+                    "distinct_count": stats[2],
+                    "min": _serialize_val(stats[3]),
+                    "max": _serialize_val(stats[4]),
+                    "top_values": [
+                        {"value": _serialize_val(r[0]), "count": r[1]} for r in top_vals
+                    ],
+                },
+                indent=2,
+            )
+        except Exception as exc:
+            return json.dumps({"error": str(exc)})
+        finally:
+            con.close()
+
+    @tool
+    def explain_sql(sql: str) -> str:
+        """Run EXPLAIN on a read-only SELECT query to inspect the query plan before execution."""
+        ok, msg = validate_read_only_sql(sql)
+        if not ok:
+            return json.dumps({"valid": False, "error": msg})
+        con = _connect_ro()
+        try:
+            plan_rows = con.execute(f"EXPLAIN {sql}").fetchall()
+            plan_text = "\n".join(str(r[1] if len(r) > 1 else r[0]) for r in plan_rows)
+            return json.dumps({"valid": True, "plan": plan_text})
+        except Exception as exc:
+            return json.dumps({"valid": False, "error": str(exc)})
+        finally:
+            con.close()
+
+    @tool
+    def run_sql(sql: str) -> str:
+        """Execute a read-only SELECT query against the connected DuckDB database.
+        Enforces read-only AST validation and caps returned rows."""
+        ok, msg = validate_read_only_sql(sql)
+        if not ok:
+            return json.dumps({"ok": False, "sql": sql, "error": msg})
+
+        con = _connect_ro()
+        t0 = time.perf_counter()
+        try:
+            cur = con.execute(sql)
+            columns = [desc[0] for desc in cur.description] if cur.description else []
+            fetched = cur.fetchmany(config.max_sql_rows + 1)
+            truncated = len(fetched) > config.max_sql_rows
+            rows = fetched[: config.max_sql_rows]
+            elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+            return json.dumps(
+                {
+                    "ok": True,
+                    "sql": sql,
+                    "columns": columns,
+                    "rows": [[_serialize_val(v) for v in row] for row in rows],
+                    "row_count": len(rows),
+                    "truncated": truncated,
+                    "elapsed_ms": elapsed_ms,
+                }
+            )
+        except Exception as exc:
+            elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+            return json.dumps(
+                {
+                    "ok": False,
+                    "sql": sql,
+                    "error": str(exc),
+                    "elapsed_ms": elapsed_ms,
+                }
+            )
+        finally:
+            con.close()
+
+    return {
+        "describe_schema": describe_schema,
+        "profile_column": profile_column,
+        "explain_sql": explain_sql,
+        "run_sql": run_sql,
+    }

@@ -1,0 +1,86 @@
+# Semantic Layer for Olist Brazilian E-Commerce Analytics
+# Source of truth for both agent-v1 and the eval harness (sqlglot checks).
+
+version: "1.0"
+database: "duckdb"
+
+conventions:
+  default_date_column:
+    table: orders
+    column: order_purchase_timestamp
+    notes: "Unless the user explicitly asks about approval, carrier handoff, or delivery date, 'order date' / 'date' / 'quarter' / 'month' always means orders.order_purchase_timestamp."
+
+  valid_order_filter:
+    sql: "orders.order_status NOT IN ('canceled', 'unavailable')"
+    notes: "Exclude canceled and unavailable orders from all revenue, GMV, order count, and customer activity metrics unless the user explicitly asks about cancellations."
+
+  unique_customer_identifier:
+    table: customers
+    column: customer_unique_id
+    notes: "customers.customer_id is generated per order; always count DISTINCT customers.customer_unique_id for unique customers."
+
+  category_language:
+    notes: "products.product_category_name is in Portuguese. Always LEFT JOIN category_translation ON products.product_category_name = category_translation.product_category_name and display COALESCE(category_translation.product_category_name_english, products.product_category_name)."
+
+  join_fanout_warnings:
+    - "Never join order_items and order_payments directly in the same grain without pre-aggregating one side by order_id (orders can have multiple items AND multiple payments)."
+    - "geolocation has multiple lat/lng rows per zip_code_prefix; aggregate (e.g. AVG(geolocation_lat), AVG(geolocation_lng)) before joining."
+
+metrics:
+  revenue:
+    description: "Total item product sales revenue excluding canceled and unavailable orders (excludes freight)."
+    sql_expression: "SUM(order_items.price)"
+    base_tables: ["orders", "order_items"]
+    required_filters:
+      - "orders.order_status NOT IN ('canceled', 'unavailable')"
+    notes: "Use order_items.price (not order_payments.payment_value, which includes freight and can fan out across multiple items)."
+
+  gmv:
+    description: "Gross Merchandise Value: item price plus freight value, excluding canceled and unavailable orders."
+    sql_expression: "SUM(order_items.price + order_items.freight_value)"
+    base_tables: ["orders", "order_items"]
+    required_filters:
+      - "orders.order_status NOT IN ('canceled', 'unavailable')"
+
+  order_count:
+    description: "Number of distinct valid orders."
+    sql_expression: "COUNT(DISTINCT orders.order_id)"
+    base_tables: ["orders"]
+    required_filters:
+      - "orders.order_status NOT IN ('canceled', 'unavailable')"
+
+  average_order_value:
+    description: "Average revenue per valid order."
+    sql_expression: "SUM(order_items.price) / NULLIF(COUNT(DISTINCT orders.order_id), 0)"
+    base_tables: ["orders", "order_items"]
+    required_filters:
+      - "orders.order_status NOT IN ('canceled', 'unavailable')"
+
+  active_customers:
+    description: "Unique customers who placed at least one valid order in the last 90 days relative to the dataset max purchase date."
+    sql_expression: "COUNT(DISTINCT customers.customer_unique_id)"
+    base_tables: ["orders", "customers"]
+    required_filters:
+      - "orders.order_status NOT IN ('canceled', 'unavailable')"
+      - "orders.order_purchase_timestamp >= (SELECT MAX(order_purchase_timestamp) - INTERVAL '90 days' FROM orders)"
+    notes: "Olist dataset spans 2016-2018, so 'last 90 days' is anchored to MAX(orders.order_purchase_timestamp) unless an explicit date is given."
+
+  on_time_delivery_rate:
+    description: "Share of delivered orders that arrived on or before order_estimated_delivery_date."
+    sql_expression: "AVG(CASE WHEN orders.order_delivered_customer_date <= orders.order_estimated_delivery_date THEN 1.0 ELSE 0.0 END)"
+    base_tables: ["orders"]
+    required_filters:
+      - "orders.order_status = 'delivered'"
+      - "orders.order_delivered_customer_date IS NOT NULL"
+
+  average_review_score:
+    description: "Mean customer review score (1-5) across orders that have a review."
+    sql_expression: "AVG(order_reviews.review_score)"
+    base_tables: ["order_reviews"]
+    notes: "Not all orders have reviews; do not assume 1:1 without LEFT JOIN when combining with orders."
+
+unanswerable_topics:
+  - "profit margin, COGS, product cost, supplier cost (no cost/margin data exists in Olist)"
+  - "marketing spend, CAC, ad channels, website traffic/sessions"
+  - "inventory / stock levels or warehouse locations"
+  - "returns / refunds reason codes (only canceled/unavailable order_status exists)"
