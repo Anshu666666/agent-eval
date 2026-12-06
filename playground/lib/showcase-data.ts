@@ -37,8 +37,8 @@ export const SUGGESTED_PROMPTS = [
   {
     label: "State Revenue & Delivery SLA",
     prompt:
-      "Create a 3-step plan, then analyze the top 5 customer states by revenue in 2018: (1) total revenue and order count, (2) average delivery days and late delivery rate, and (3) which top-revenue state has the worst delivery delay.",
-    tag: "Multi-step • Plan + Tables",
+      "Analyze the top 5 customer states by revenue in 2018: (1) total revenue and order count, (2) average delivery days and late delivery rate, and (3) which top-revenue state has the worst delivery delay.",
+    tag: "Multi-part • Result Tables",
   },
   {
     label: "Monthly GMV & Orders (Chart)",
