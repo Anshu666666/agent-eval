@@ -36,7 +36,7 @@ Return:
 - The `table_name` and `csv_path` saved in the thread virtual filesystem returned by `run_sql`
 - The resulting table (columns, row count, rows)
 - Any caveats (e.g., truncated at 200 rows, null handling).
-- **Thought vs. Result Tables:** By default, every `run_sql` table is a **Thought Table** (shown only inside Chain of Thought). At the very end of your response, on its own line, output `[RESULT_TABLES: name1, name2]` (using the exact `table_name`s from `run_sql`) for the table(s) that directly answer the user's question and should be promoted as **Result Tables** in the final answer, or `[RESULT_TABLES: none]` if none should be promoted.
+- **Thought vs. Result Tables:** By default, every `run_sql` table is a **Thought Table** (shown only inside Chain of Thought). Explicitly state in your response which `table_name`(s) are **Result Tables** (e.g. `**Result Tables:** \`monthly_revenue\``) so the orchestrator can reference them inline with `[[table:<name>]]` without copying the full table. At the very end of your response, on its own line, also output `[RESULT_TABLES: name1, name2]` (using the exact `table_name`s from `run_sql`) for the table(s) that directly answer the user's question, or `[RESULT_TABLES: none]` if none should be promoted.
 """
 
 

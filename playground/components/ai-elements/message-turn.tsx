@@ -356,8 +356,8 @@ export function MessageTurn({
                         </div>
                       </SheetTrigger>
                       <SheetContent side="right" className="w-full sm:max-w-2xl">
-                        <SheetHeader>
-                          <div className="flex items-center gap-2">
+                        <SheetHeader className="pr-10">
+                          <div className="flex flex-wrap items-center gap-2">
                             <SheetTitle className="font-mono">{name}</SheetTitle>
                             <Badge variant="secondary">
                               {tbl.row_count ?? tbl.rows?.length ?? 0} rows

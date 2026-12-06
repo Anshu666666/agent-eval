@@ -151,7 +151,8 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
             "",
             "## Inline Table References",
             "When `sql_writer` executes `run_sql(..., table_name=...)`, each table has a `table_name`. "
-            "You may reference any Result Table or Thought Table inline in your final answer using "
+            "Tables marked as Result Tables by `sql_writer` are **already displayed to the user as interactive Result Table cards** above your answer — you do NOT need to copy/paste full markdown tables into your text response. "
+            "Always reference those Result Tables (and any relevant Thought Tables) inline in your final answer using "
             "`[[table:<table_name>]]` (e.g. `As shown in [[table:monthly_revenue]], ...`).",
         ]
     )
