@@ -30,7 +30,8 @@
 | Optional large schema | **TPC-DS** (24 tables) | Used only for Day 5 schema-linking experiments |
 | Agent framework | **DeepAgents (LangGraph/LangChain)** | User has prior experience with it |
 | Final deliverable | **Public playground UI** (section 5A) built with the owner's shadcn/ui **AI Elements** library | Lets a recruiter see the agent run and the eval evidence without reading code |
-| Extra judge type | **Decision model: hosted Jev (via `jevals`)** as a third eval type next to code checks and LLM judges (section 5B) | Cheap, fast, calibrated per-trace checks; also a strong judge bake-off story |
+| Eval & observability platform | **Langfuse v5** (tracing + Datasets + Experiments + custom evaluators) | Replaced manual custom eval harness + `jevals` with industry-standard trace/experiment tracking |
+| Extra judge type | **LLM-as-Judge via Langfuse evaluator** (+ planned SQL-backed Verifier Judge & optional decision-model comparison) | Keeps evals unified in Langfuse Experiments & Annotation Queues |
 | Rejected options | OSS issue triage agent (point-in-time repo snapshots too complex for a learning project); Northwind/Chinook (too clean, agent barely fails); customer support, invoice extraction, helpdesk (weaker for trajectory or retrieval evals) | The OSS triage idea may come back as a second project later |
 
 **Governing rule:** *Keep the agent's complexity limited to features that create measurable failure modes. Make the evaluation's depth high.* Any feature that does not produce an evaluable behavior is decoration. Leave it out.
@@ -41,10 +42,10 @@
 
 1. **Build the agent fast, but make it legible.** The owner must be able to explain every component in an interview ("why is there a critic subagent?"). Add short comments on *why* each subagent/tool exists, and keep a `docs/DESIGN.md` of decisions.
 2. **Version and freeze the agent before evals start.** Tag `agent-v1`. All eval results must reference a version so before/after numbers are honest.
-3. **Make components toggleable via config flags** (critic on/off, semantic layer on/off, schema-linker on/off, clarification on/off). The ablations depend on this.
-4. **Log everything as traces** (Langfuse, OpenTelemetry-compatible): prompts, tool calls, SQL, results, tokens, latency, cost, per-subagent spans.
+3. **Make components toggleable via config flags** (`enable_critic`, `enable_semantic_layer`, `enable_clarification`, `enable_memory`). The ablations depend on this (note: `evals/run_langfuse_eval.py` presets set `enable_memory=False` for isolated eval runs).
+4. **Log everything as traces** (Langfuse v5 via `agent/observability.py` + local `traces/<run_id>.jsonl` & `logs/<run_id>.log`): prompts, tool calls, SQL, results, tokens, latency, per-subagent spans.
 5. **Do not hardcode eval answers or tune the agent on the test split.**
-6. **Write a thin custom eval harness first** (pytest + JSON results). Do not adopt Inspect/Promptfoo/Ragas up front; compare against them afterwards.
+6. **Use Langfuse Datasets & Experiments as the primary eval runner** (`evals/run_langfuse_eval.py`, `evals/evaluators.py`) rather than building a standalone custom eval framework, with `--local-only` JSON fallback under `evals/results/`.
 7. **Claim only what is built and measured.** README must not list capabilities that have no numbers behind them.
 8. **One typed run-event schema for everything.** Live runs, stored traces, evals and the playground all consume the same event format (section 5A). Define it before building the streaming layer.
 9. **The playground is a public attack surface.** Read-only DB role, rate limits, per-session token caps, a daily budget cap, and a replay-mode fallback. Anything strange users type is a candidate test case.
@@ -53,13 +54,13 @@
 
 ## 4. Agent specification (v1)
 
-### 4.1 Architecture (DeepAgents)
+### 4.1 Architecture (DeepAgents — implemented as `agent-v1`)
 
-- **Orchestrator:** planning step that decomposes multi-part questions (e.g. "compare Q3 vs Q2 by state, then explain the biggest drop").
-- **Schema-linker subagent:** retrieves relevant tables and columns, profiles sample values.
-- **SQL-writer subagent:** drafts and executes **read-only** queries.
-- **Critic/validator subagent:** sanity-checks the result against the question (row counts, nulls, join fan-out, plausibility).
-- **Analyst subagent:** writes the explanation and generates charts.
+- **Orchestrator (`agent/orchestrator.py`):** Planning (`TodoListMiddleware`), direct parallel schema inspection (`describe_schema`, `profile_column`), clarification loop (`ask_clarification` via LangGraph `interrupt()`), and delegation via `task(...)`.
+- **SQL-writer subagent (`agent/subagents/sql_writer.py`):** Drafts and executes **read-only** DuckDB queries (`run_sql`, `explain_sql`). `run_sql` also persists results to DeepAgents' thread `StateBackend` (`/results/sql_<id>.csv`).
+- **Critic/validator subagent (`agent/subagents/critic.py`):** Optional (`enable_critic` / Thorough mode); sanity-checks SQL and results in parallel (join fan-out, semantic-layer compliance, cardinality/nulls, question alignment).
+- **Plotter subagent (`agent/subagents/plotter.py`):** AST-sandboxed Plotly chart generation (`create_plotly_chart`) reading thread VFS CSVs directly (`csv_path` / `read_csv()`).
+*(Note: Separate `schema_linker` and `analyst` subagents from the initial draft were streamlined out in `agent-v1` to eliminate redundant indirection.)*
 
 ### 4.2 Capabilities
 
@@ -379,49 +380,70 @@ On a golden-set replay, the recruiter sees the trace, then a checks panel (Test 
 
 ---
 
-## 7. Suggested repo layout
+## 7. Current Repo Layout
 
 ```
-olist-analytics-agent/
-├── PROJECT_CONTEXT.md        # this file
+agent-eval/
+├── PROJECT_CONTEXT.md        # this file (handoff & eval roadmap)
 ├── README.md
-├── data/                     # Olist loaders, TPC-DS loaders (not committed if large)
+├── questions.jsonl           # 100 tiered benchmark questions (50 dev / 50 test)
+├── gen_questions.mjs         # generator script for benchmark questions
+├── data/                     # Olist DuckDB (olist.duckdb), checkpoints.db, memory_store.db, conversations.db
 ├── semantic_layer/
 │   └── metrics.yaml
 ├── agent/
-│   ├── orchestrator.py
-│   ├── subagents/            # schema_linker, sql_writer, critic, analyst
-│   ├── tools/                # run_sql, describe_schema, profile_column, chart
-│   ├── guardrails.py
-│   ├── memory.py
-│   └── config.py             # feature flags for ablations
+│   ├── orchestrator.py       # DeepAgents orchestrator + stream_agent + Langfuse callbacks
+│   ├── observability.py      # Langfuse v5 CallbackHandler, metadata, trace scoring
+│   ├── persistence.py        # SQLite conversation index + DeltaChannel-safe checkpoint truncation
+│   ├── events.py             # Typed RunEvent schema + TraceRecorder
+│   ├── subagents/            # sql_writer.py, critic.py, plotter.py
+│   ├── tools/                # db_tools.py (run_sql -> VFS CSV), plot_tools.py (AST sandbox)
+│   ├── guardrails.py         # read-only SQL & Plotly AST validators
+│   └── config.py             # AgentConfig & AblationFlags
 ├── evals/
-│   ├── datasets/             # questions.jsonl, gold.jsonl, labels (train/dev/test)
-│   ├── checks/               # code-based scorers
-│   ├── judges/               # LLM-judge prompts, jevals decision-model evals/gates, calibration code
-│   ├── trajectory/
-│   ├── retrieval/            # metrics from scratch + ablations
-│   ├── stats/                # bootstrap, paired comparison
-│   └── run_evals.py
-├── reports/                  # failure_taxonomy.md, judge_calibration.md, ablations.md
-├── api/                      # FastAPI: SSE stream of typed run events, read-only DB access, rate/budget limits
-├── playground/               # Next.js + shadcn/ui + AI Elements: chat, data explorer, evals tab, replay
-├── traces/                   # stored runs in the same event schema as live (powers replay mode)
-├── .github/workflows/        # eval CI
-└── docs/DESIGN.md
+│   ├── golden_dataset.py     # 10 curated GOLDEN_CASES (needs expansion to 100 questions.jsonl cases)
+│   ├── evaluators.py         # Langfuse Evaluation scorers + llm_judge_evaluator + aggregate_run_evaluator
+│   └── run_langfuse_eval.py  # Langfuse Dataset sync + run_experiment_preset (--local-only fallback)
+├── api/
+│   └── main.py               # FastAPI SSE + threads/restore + traces/logs/tables/langfuse endpoints
+├── playground/               # Refactored Next.js 16.5 + shadcn/ui + AI Elements UI
+├── archive/playground-v1/    # Previous playground UI archived
+├── docs/
+│   ├── ARCHITECTURE_AND_CHANGELOG.md
+│   └── BENCHMARK_QUESTIONS.md
+├── tests/
+│   ├── test_smoke.py
+│   └── test_langfuse_integration.py
+├── traces/                   # JSONL traces, SQL table JSONs, Plotly HTML plots
+└── logs/                     # Human-readable run_<id>.log files
 ```
 
 ---
 
-## 8. Immediate next steps
+## 8. Current Status & Next Steps (Handoff Checklist)
 
-1. **Load the Olist dataset:** the 9 CSVs are already downloaded in `archive/`. Write a loader script to load them into **Postgres** (or DuckDB for fastest local setup) and create a **read-only DB role** with query timeout and row limits.
-2. **Write `semantic_layer/metrics.yaml`:** spend an hour inspecting the 9 tables and locking business definitions (revenue, active customer, delivery delay, etc.); the owner should review every definition in plain English.
-3. **Build `agent-v1`:** implement the DeepAgents orchestrator + 4 subagents (section 4) with **config flags for every major component**, Langfuse tracing on, and guardrails enforced at the DB level. Emit every run as typed events using the schema in section 5A, so traces, evals and the UI all share one format. Tag `agent-v1`.
-4. **Generate the dimension grid & Day 1 questions:** define dimensions first, generate ~100 questions across combinations, run them, and read 50+ traces by hand to build `reports/failure_taxonomy.md`.
-5. **Build the tiered golden dataset (Day 2):** generate Tiers A–D (~40–50 cases), using **2-model cross-verification (SQL + pandas + plain-English arbiter)** for Tiers A & B and plain-English rubric bullets for Tier C.
-6. **Verify `jevals` access:** read the live `jevals` README and confirm hosted Jev access (or `llm:` fallback) before wiring section 5B into Days 3, 4 and 6.
-7. **Build the playground in phases A, B, C** (section 5A) once the event schema is stable and Day 2 is done. Replay viewer first, live streaming second, evals tab third.
+### Completed so far
+1. **Olist DuckDB & Semantic Layer:** Loaded 9 Olist tables into `data/olist.duckdb` (`read_only=True` connections) and defined `semantic_layer/metrics.yaml`.
+2. **`agent-v1` Built & Verified:** DeepAgents orchestrator + `sql_writer`, `critic`, `plotter` subagents, LangGraph SQLite checkpointing + `truncate_sqlite_checkpoints` rewind, thread VFS CSV persistence (`/results/sql_<id>.csv`), and typed `RunEvent` streaming.
+3. **Langfuse v5 Integration (`666fc5a`):** Implemented `agent/observability.py`, `evals/evaluators.py`, `evals/golden_dataset.py` (10 starter cases), `evals/run_langfuse_eval.py` (`fast`/`balanced`/`thorough` presets + `--local-only`), and `GET /api/langfuse/status`.
+4. **100-Question Benchmark Generated:** Created `questions.jsonl` and `docs/BENCHMARK_QUESTIONS.md` (`40 Tier A, 25 Tier B, 15 Tier C, 20 Tier D`; `50 dev / 50 test`).
+5. **Playground v2 (`playground/`):** Replaced frontend with modular shadcn/ui + AI Elements app (`workspace-client.tsx`, `app-sidebar.tsx`, `data-explorer.tsx`, `evals-panel.tsx`, `traces-panel.tsx`, `command-palette.tsx`); old UI archived in `archive/playground-v1/`.
+6. **Tests & Build Passing:** `.\venv\Scripts\pytest.exe -v` (**13/13 passed**) and `cd playground; npm run build` (**passed**).
+
+### Remaining Work (Recommended Order for Next Thread)
+1. **Expand `evals/golden_dataset.py` from 10 to all 100 `questions.jsonl` cases:**
+   - Generate and 2-model cross-verify `gold_sql` / `gold_result` for Tiers A & B (`olist-001`..`olist-065`), wire Tier C `rubric` (`olist-066`..`olist-080`) and Tier D `expected_action` (`olist-081`..`olist-100`), preserving `dev` vs `test` splits, and sync to Langfuse dataset `olist-agent-eval-v1`.
+2. **Day 1 Error Analysis (`reports/failure_taxonomy.md`):**
+   - Run `dev` split cases through `run_langfuse_eval.py` (with Langfuse keys active), read 50+ traces in Langfuse / `logs/`, and build `reports/failure_taxonomy.md` with failure counts.
+3. **Upgrade `evals/evaluators.py`:**
+   - Replace substring heuristics in `semantic_layer_compliance` with `sqlglot` AST checks (canceled-order filter, `customer_unique_id` for repeat buyers, `LEFT JOIN` category translation, date-column checks).
+   - Handle Tier B multi-part parallel SQL queries in `sql_execution_match` instead of checking only the last SQL query.
+4. **Day 3 Judge Calibration & Verifier Judge (`reports/judge_calibration.md`):**
+   - Hand-label 100+ outputs (or Langfuse annotation queues), build the SQL-backed **Verifier Judge** for Tier C claims, and measure TPR, TNR, Cohen's kappa, bias checks, and Rogan-Gladen + bootstrap CIs for `llm_judge_evaluator`.
+5. **Day 4–6 Trajectory, Retrieval, Stats & CI:**
+   - Trajectory evals (`pass@k` vs `pass^k`, simulated user for clarification, indirect prompt-injection tests); TPC-DS schema-linking retrieval evals (recall@k, MRR, nDCG, `enable_er_map` ablation); ablation experiments (`critic` on/off, `semantic_layer` on/off) with bootstrap CIs; GitHub Actions eval CI.
+6. **Wire Live Eval Results into `playground/components/evals-panel.tsx`:**
+   - Currently `evals-panel.tsx` renders static `ABLATION_CHART_DATA` / `EVAL_SUITES` from `lib/showcase-data.ts` alongside `/api/tests/smoke`. Add an API endpoint serving real `evals/results/*.json` (or Langfuse experiment summaries) so the Evals tab displays measured numbers.
 
 ---
 
