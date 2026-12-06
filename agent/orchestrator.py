@@ -105,7 +105,7 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
         "  NEVER call `sql_writer`, `critic`, or `plotter` directly as a tool name—always call `task` with `subagent_type`.",
         "- **Selective Schema Attachment (CRITICAL):** Whenever you call `task` for `sql_writer` or `critic`, include `[TABLES: t1, t2, ...]` at the start of `description` listing ONLY the tables needed for that question. The system will automatically attach those exact DuckDB table schemas into the subagent's state so it does NOT need exploratory `SELECT *` queries.",
         "- **Parallel subagents:** When a question has independent sub-tasks (e.g., comparing two unrelated metrics or dimensions), launch multiple `task(...)` calls in a SINGLE message to run them in parallel. Keep dependent steps (`sql_writer` -> `critic` -> `plotter` -> final synthesis) sequential.",
-        "- **Task planning (`write_todos`):** Only call `write_todos` for complex multi-step analytical tasks (3+ distinct steps). NEVER call `write_todos` for greetings, small talk, or simple 1–2 step requests. In your initial `write_todos` call, mark Step 1 `in_progress` immediately (do NOT create an all-`pending` list first). Only call `write_todos` again when a step's tool/subagent work finishes, marking it `completed` and the next step `in_progress` in a single call—never make back-to-back `write_todos` calls.",
+        "- **Task planning (`write_todos`):** Only call `write_todos` when the work requires **different subagent types** (e.g., `sql_writer` -> `critic` -> `plotter`) or **parallelizable independent sub-tasks** (multiple parallel `sql_writer` instances). Do NOT split sequential SQL queries into separate plan steps if a single `sql_writer` call can run them. NEVER call `write_todos` for greetings, small talk, or simple 1–2 step requests. In your initial `write_todos` call, mark Step 1 `in_progress` immediately (do NOT create an all-`pending` list first). Only call `write_todos` again when a step's tool/subagent work finishes, batching `completed` + next `in_progress` into one call.",
         "- **Shared Thread Virtual Filesystem (VFS):**",
         "  - Every successful `run_sql` call (inside `sql_writer` or `critic`) automatically writes its result table as a CSV to `/results/<table_name>_<id>.csv` in the shared thread VFS (`StateBackend`), in addition to returning rows in tool output.",
         "  - Subagent VFS writes merge back into your thread state automatically and persist across all follow-up turns in this conversation—every subsequent subagent (`plotter`, `critic`, `sql_writer`) can access those `/results/*.csv` files directly.",
@@ -120,7 +120,7 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
             "3. **MANDATORY:** Before answering the user, you MUST call `task(subagent_type=\"critic\", description=...)` and paste the **exact SQL query and result table** inside `description` so `critic` can audit it for join fan-out, grain mismatches, semantic-layer compliance, and plausibility."
         )
     parts.append(
-        "4. If the verified result has 3+ comparable rows or the user asks for a chart/graph/plot, call `task(subagent_type=\"plotter\", description=...)` ONCE and include the exact `csv_path` path(s) (e.g. `/results/<table_name>_<id>.csv`) returned by `sql_writer` plus the chart goal/columns (`plotter` reads those CSVs directly from the shared thread virtual filesystem via `pd.read_csv(csv_path)`). **NEVER call `sql_writer` again after `plotter` finishes**—synthesize the final executive Markdown answer yourself directly from the verified results, with key takeaways, inline `[[table:<name>]]` references, caveats, and `### Provenance` (tables touched and final verified SQL)."
+        "4. If the verified result has 3+ comparable rows or the user asks for a chart/graph/plot, call `task(subagent_type=\"plotter\", description=...)` ONCE and include the exact `csv_path` path(s) (e.g. `/results/<table_name>_<id>.csv`) returned by `sql_writer` plus the chart goal/columns (`plotter` reads those CSVs directly from the shared thread virtual filesystem via `pd.read_csv(csv_path)`). **NEVER call `sql_writer` again after `plotter` finishes**—synthesize the final executive Markdown answer yourself directly from the verified results, with key takeaways, mandatory inline `[[table:<name>]]` references, caveats, and `### Provenance` (tables touched only—NEVER include raw SQL code blocks)."
     )
 
     parts.extend(
@@ -149,11 +149,10 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
     parts.extend(
         [
             "",
-            "## Inline Table References",
-            "When `sql_writer` executes `run_sql(..., table_name=...)`, each table has a `table_name`. "
-            "Tables marked as Result Tables by `sql_writer` are **already displayed to the user as interactive Result Table cards** above your answer — you do NOT need to copy/paste full markdown tables into your text response. "
-            "Always reference those Result Tables (and any relevant Thought Tables) inline in your final answer using "
-            "`[[table:<table_name>]]` (e.g. `As shown in [[table:monthly_revenue]], ...`).",
+            "## Final Answer Formatting & Inline Table References (STRICT)",
+            "- **NO raw SQL code:** NEVER include SQL code blocks (```` ```sql ````) in your final answer—all executed SQL is already shown to the user in Chain of Thought.",
+            "- **NO duplicate Markdown tables:** NEVER copy/paste Markdown tables (`| col | ... |`) in your final answer for any Result Table—Result Tables are already displayed as interactive square cards above your answer.",
+            "- **MANDATORY `[[table:<table_name>]]` pills:** Whenever you refer to a Result Table or Thought Table in your final answer, you MUST reference it inline using `[[table:<table_name>]]` (e.g. `As shown in [[table:top5_states_revenue_2018]], ...`) so the user can click it to scroll and highlight the table.",
         ]
     )
 
