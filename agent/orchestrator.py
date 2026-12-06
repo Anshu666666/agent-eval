@@ -35,7 +35,13 @@ from langgraph.types import Command, interrupt
 
 from agent.config import AgentConfig, RunContext, build_chat_model
 from agent.events import RunEvent, TraceRecorder
-from agent.persistence import get_checkpointer, get_memory_store, record_conversation_run
+from agent.observability import build_langfuse_run_config, finalize_langfuse_trace
+from agent.persistence import (
+    get_checkpoint_snapshot_info,
+    get_checkpointer,
+    get_memory_store,
+    record_conversation_run,
+)
 from agent.subagents import (
     build_critic_subagent,
     build_plotter_subagent,
@@ -268,7 +274,7 @@ def stream_agent(
 ) -> Iterator[RunEvent]:
     """Stream typed RunEvents for one agent turn while recording to traces/<run_id>.jsonl and logs/<run_id>.log."""
     cfg = config or AgentConfig()
-    agent, _, mem_store = agent_bundle or build_agent(cfg)
+    agent, ckpt, mem_store = agent_bundle or build_agent(cfg)
     if cfg.enable_memory and mem_store is not None:
         _seed_user_memory(mem_store, user_id)
 
@@ -277,6 +283,7 @@ def stream_agent(
     recorder = TraceRecorder(run_id=rid, traces_dir=cfg.traces_dir, logs_dir=cfg.logs_dir)
     tables_dir = cfg.traces_dir / "tables"
     tables_dir.mkdir(parents=True, exist_ok=True)
+    start_checkpoint_id, _ = get_checkpoint_snapshot_info(ckpt, tid)
 
     record_conversation_run(
         thread_id=tid,
@@ -285,6 +292,7 @@ def stream_agent(
         model=cfg.model_name,
         run_id=rid,
         status="running",
+        parent_checkpoint_id=start_checkpoint_id,
         config=cfg,
     )
 
@@ -349,13 +357,25 @@ def stream_agent(
         sa_instance = instance_by_call_id.get(parent_tc_id) if parent_tc_id else None
         return owner_actor, parent_tc_id, sa_instance
 
+    lf_handler, lf_metadata = build_langfuse_run_config(
+        cfg,
+        thread_id=tid,
+        user_id=user_id,
+        run_id=rid,
+    )
+    stream_config: dict[str, Any] = {
+        "configurable": {"thread_id": tid},
+        "recursion_limit": cfg.recursion_limit,
+    }
+    if lf_handler is not None:
+        stream_config["callbacks"] = [lf_handler]
+    if lf_metadata:
+        stream_config["metadata"] = lf_metadata
+
     try:
         for chunk in agent.stream(
             input_payload,
-            config={
-                "configurable": {"thread_id": tid},
-                "recursion_limit": cfg.recursion_limit,
-            },
+            config=stream_config,
             context=RunContext(user_id=user_id),
             stream_mode=["updates", "messages"],
             subgraphs=True,
@@ -590,6 +610,14 @@ def stream_agent(
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
         final_answer = final_answer_parts[-1] if final_answer_parts else ""
+        lf_trace_id, lf_trace_url = finalize_langfuse_trace(
+            lf_handler,
+            run_id=rid,
+            sql_count=len(sql_queries),
+            interrupted=interrupted,
+            elapsed_ms=elapsed_ms,
+        )
+        end_checkpoint_id, end_write_keys = get_checkpoint_snapshot_info(ckpt, tid)
         record_conversation_run(
             thread_id=tid,
             user_id=user_id,
@@ -597,6 +625,9 @@ def stream_agent(
             model=cfg.model_name,
             run_id=rid,
             status="interrupted" if interrupted else "done",
+            checkpoint_id=end_checkpoint_id,
+            parent_checkpoint_id=start_checkpoint_id,
+            write_keys=end_write_keys,
             config=cfg,
         )
         yield recorder.emit(
@@ -606,6 +637,9 @@ def stream_agent(
                 "interrupted": interrupted,
                 "sql_count": len(sql_queries),
                 "answer": final_answer,
+                "checkpoint_id": end_checkpoint_id,
+                "langfuse_trace_id": lf_trace_id,
+                "langfuse_trace_url": lf_trace_url,
                 "token_usage": {
                     **token_totals,
                     "context_tokens": last_orchestrator_input_tokens,
@@ -616,6 +650,7 @@ def stream_agent(
         )
     except Exception as exc:
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+        err_checkpoint_id, err_write_keys = get_checkpoint_snapshot_info(ckpt, tid)
         record_conversation_run(
             thread_id=tid,
             user_id=user_id,
@@ -623,6 +658,9 @@ def stream_agent(
             model=cfg.model_name,
             run_id=rid,
             status="error",
+            checkpoint_id=err_checkpoint_id,
+            parent_checkpoint_id=start_checkpoint_id,
+            write_keys=err_write_keys,
             config=cfg,
         )
         yield recorder.emit("error", payload={"error": str(exc), "elapsed_ms": elapsed_ms})

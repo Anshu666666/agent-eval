@@ -1,0 +1,422 @@
+"use client"
+
+import * as React from "react"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Bubble, BubbleContent } from "@/components/ui/bubble"
+import { Button } from "@/components/ui/button"
+import {
+  Message,
+  MessageAvatar,
+  MessageContent,
+  MessageFooter,
+  MessageGroup,
+} from "@/components/ui/message"
+import { toast } from "@/components/ui/toast"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import { ChainOfThought } from "@/components/ai-elements/chain-of-thought"
+import { CheckpointDivider } from "@/components/ai-elements/checkpoint-divider"
+import { ClarificationQuestionnaire } from "@/components/ai-elements/clarification-questionnaire"
+import { ConfirmationCard } from "@/components/ai-elements/confirmation-card"
+import { FileTreeTerminal } from "@/components/ai-elements/file-tree-terminal"
+import type { CitationItem } from "@/components/ai-elements/inline-citation"
+import { MarkdownAnswer } from "@/components/ai-elements/markdown-answer"
+import { PlotlyChartCard } from "@/components/ai-elements/plotly-chart-card"
+import { Sources, type VerifiedSourceItem } from "@/components/ai-elements/sources"
+import type {
+  BackendMode,
+  ChatTurn,
+  SqlResultTable,
+  TableMeta,
+} from "@/lib/types"
+import {
+  BotIcon,
+  CheckIcon,
+  CopyIcon,
+  PencilIcon,
+  RotateCcwIcon,
+  TerminalSquareIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
+  UserIcon,
+} from "lucide-react"
+
+interface MessageTurnProps {
+  turn: ChatTurn
+  mode: BackendMode
+  isBusy: boolean
+  tables?: TableMeta[]
+  onAnswerClarification: (turnId: string, answer: string) => void
+  onApprovalDecision: (turnId: string, decision: "approved" | "denied" | "approval-requested") => void
+  onRestoreCheckpoint: (turn: ChatTurn) => void
+  onRetryTurn: (question: string) => void
+  onEditPrompt: (question: string) => void
+  onFeedback: (turnId: string, value: "like" | "dislike") => void
+  onInspectSource?: (tableOrCitation: string) => void
+}
+
+function extractSourcesAndPlots(turn: ChatTurn) {
+  const sources: VerifiedSourceItem[] = []
+  const seenTables = new Set<string>()
+  const plots: { plotFile?: string; html?: string; title: string }[] = []
+
+  const knownTables = [
+    "orders",
+    "order_items",
+    "order_payments",
+    "order_reviews",
+    "customers",
+    "sellers",
+    "products",
+    "product_category_name_translation",
+    "geolocation",
+  ]
+
+  for (const ev of turn.events) {
+    if (ev.event_type === "sql_executed") {
+      const payload = ev.payload as unknown as SqlResultTable
+      if (payload.ok) {
+        for (const tbl of knownTables) {
+          if (payload.sql.includes(tbl) && !seenTables.has(tbl)) {
+            seenTables.add(tbl)
+            sources.push({
+              id: `tbl-${tbl}`,
+              title: `DuckDB table: ${tbl}`,
+              kind: "table",
+              subtitle: "Read-only verified relation",
+              tableName: tbl,
+            })
+          }
+        }
+        if (payload.table_file) {
+          sources.push({
+            id: `art-${ev.seq}`,
+            title: `Artifact: ${payload.table_file}`,
+            kind: "artifact",
+            subtitle: `${payload.row_count ?? 0} rows`,
+            artifactFile: payload.table_file,
+          })
+        }
+      }
+    } else if (ev.event_type === "plot_generated") {
+      const plotFile = ev.payload?.plot_file
+        ? String(ev.payload.plot_file)
+        : undefined
+      const html = ev.payload?.html ? String(ev.payload.html) : undefined
+      const title = String(ev.payload?.title ?? "Generated Chart")
+      if (plotFile || html) {
+        plots.push({ plotFile, html, title })
+        sources.push({
+          id: `plot-${ev.seq}`,
+          title: `Chart: ${title}`,
+          kind: "plot",
+          subtitle: plotFile ?? "Interactive Plotly HTML",
+        })
+      }
+    }
+  }
+
+  const semanticUsed =
+    Boolean(turn.flags?.enable_semantic_layer) ||
+    turn.events.some(
+      (e) =>
+        e.event_type === "run_started" &&
+        Boolean((e.payload?.flags as Record<string, unknown> | undefined)?.enable_semantic_layer)
+    )
+
+  if (semanticUsed && sources.length > 0) {
+    sources.unshift({
+      id: "metric-yaml",
+      title: "semantic_layer/metrics.yaml",
+      kind: "metric",
+      subtitle: "Verified business rules",
+    })
+  }
+
+  return { sources, plots }
+}
+
+export function MessageTurn({
+  turn,
+  mode,
+  isBusy,
+  tables = [],
+  onAnswerClarification,
+  onApprovalDecision,
+  onRestoreCheckpoint,
+  onRetryTurn,
+  onEditPrompt,
+  onFeedback,
+  onInspectSource,
+}: MessageTurnProps) {
+  const [copiedAnswer, setCopiedAnswer] = React.useState(false)
+  const [showLogs, setShowLogs] = React.useState(false)
+
+  const { sources, plots } = React.useMemo(
+    () => extractSourcesAndPlots(turn),
+    [turn]
+  )
+
+  const handleCopy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedAnswer(true)
+      toast.add({
+        title: "Copied to clipboard",
+        type: "success",
+      })
+      setTimeout(() => setCopiedAnswer(false), 1800)
+    } catch {
+      toast.add({
+        title: "Copy failed",
+        description: "Clipboard permission is unavailable in this browser.",
+        type: "error",
+      })
+    }
+  }
+
+  const handleInspectCitation = (citation: CitationItem) => {
+    onInspectSource?.(citation.sourceName)
+  }
+
+  return (
+    <MessageGroup className="gap-5">
+      {/* User Message */}
+      <Message align="end">
+        <MessageAvatar className="size-8 min-w-0 shrink-0 self-start bg-transparent group-has-data-[slot=message-footer]/message:translate-y-0">
+          <Avatar>
+            <AvatarFallback className="bg-sky-500/15 text-sky-700 dark:text-sky-300">
+              <UserIcon className="size-4" />
+            </AvatarFallback>
+          </Avatar>
+        </MessageAvatar>
+        <MessageContent>
+          <Bubble variant="muted" align="end">
+            <BubbleContent>{turn.question}</BubbleContent>
+          </Bubble>
+          <MessageFooter className="gap-1">
+            {turn.model && (
+              <span className="font-mono text-[11px]">
+                {turn.model.split("/").pop()?.replace(":free", "")}
+              </span>
+            )}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={isBusy}
+                    onClick={() => onEditPrompt(turn.question)}
+                    aria-label="Edit prompt in composer"
+                  />
+                }
+              >
+                <PencilIcon />
+              </TooltipTrigger>
+              <TooltipContent>Edit in composer</TooltipContent>
+            </Tooltip>
+          </MessageFooter>
+        </MessageContent>
+      </Message>
+
+      {/* Assistant Message */}
+      <Message align="start">
+        <MessageAvatar className="size-8 min-w-0 shrink-0 self-start bg-transparent group-has-data-[slot=message-footer]/message:translate-y-0">
+          <Avatar>
+            <AvatarFallback className="bg-teal-600 text-white dark:bg-teal-500">
+              <BotIcon className="size-4" />
+            </AvatarFallback>
+          </Avatar>
+        </MessageAvatar>
+        <MessageContent className="gap-3">
+          {/* AI Element: Chain of Thought (Reasoning + Plan/Queue + Tasks + Subagents + Tools + StackTrace) */}
+          <ChainOfThought
+            events={turn.events}
+            status={turn.status}
+            elapsedMs={turn.elapsed_ms}
+            mode={mode}
+          />
+
+          {/* AI Element: Confirmation (Tool Approval Gate) */}
+          {turn.approval && (
+            <ConfirmationCard
+              approval={turn.approval}
+              onApprove={() => onApprovalDecision(turn.id, "approved")}
+              onDeny={() => onApprovalDecision(turn.id, "denied")}
+              onReset={() => onApprovalDecision(turn.id, "approval-requested")}
+            />
+          )}
+
+          {/* Clarification Questionnaire (Interrupt HITL) */}
+          {turn.status === "interrupted" && turn.interrupt_question && (
+            <ClarificationQuestionnaire
+              question={turn.interrupt_question}
+              options={turn.interrupt_options}
+              disabled={isBusy}
+              onSubmit={(answer) => onAnswerClarification(turn.id, answer)}
+            />
+          )}
+
+          {/* Verified Markdown Answer + Inline Citations */}
+          {turn.answer && (
+            <Bubble variant="ghost" className="w-full max-w-full">
+              <BubbleContent>
+                <MarkdownAnswer
+                  content={turn.answer}
+                  tables={tables}
+                  onInspectCitation={handleInspectCitation}
+                />
+              </BubbleContent>
+            </Bubble>
+          )}
+
+          {/* Plot Artifacts */}
+          {plots.map((plot, idx) => (
+            <PlotlyChartCard
+              key={plot.plotFile ?? `plot-${idx}`}
+              title={plot.title}
+              plotFile={plot.plotFile}
+              html={plot.html}
+              mode={mode}
+            />
+          ))}
+
+          {/* AI Element: Sources */}
+          {sources.length > 0 && (
+            <Sources
+              sources={sources}
+              onSelectSource={(src) =>
+                onInspectSource?.(src.tableName ?? src.artifactFile ?? src.title)
+              }
+            />
+          )}
+
+          {/* Expandable FileTree + Terminal Inspector */}
+          {showLogs && turn.events.length > 0 && (
+            <FileTreeTerminal
+              events={turn.events}
+              runId={turn.run_id}
+              mode={mode}
+            />
+          )}
+
+          {/* Message Actions Footer */}
+          {(turn.answer || turn.events.length > 0) && (
+            <MessageFooter className="gap-1 px-0">
+              {turn.answer && (
+                <>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => handleCopy(turn.answer)}
+                          aria-label="Copy answer"
+                        />
+                      }
+                    >
+                      {copiedAnswer ? <CheckIcon /> : <CopyIcon />}
+                    </TooltipTrigger>
+                    <TooltipContent>Copy response</TooltipContent>
+                  </Tooltip>
+
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant={
+                            turn.feedback === "like" ? "secondary" : "ghost"
+                          }
+                          size="icon-xs"
+                          onClick={() => onFeedback(turn.id, "like")}
+                          aria-label="Helpful answer"
+                        />
+                      }
+                    >
+                      <ThumbsUpIcon />
+                    </TooltipTrigger>
+                    <TooltipContent>Helpful</TooltipContent>
+                  </Tooltip>
+
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant={
+                            turn.feedback === "dislike" ? "secondary" : "ghost"
+                          }
+                          size="icon-xs"
+                          onClick={() => onFeedback(turn.id, "dislike")}
+                          aria-label="Unhelpful answer"
+                        />
+                      }
+                    >
+                      <ThumbsDownIcon />
+                    </TooltipTrigger>
+                    <TooltipContent>Needs improvement</TooltipContent>
+                  </Tooltip>
+                </>
+              )}
+
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      disabled={isBusy}
+                      onClick={() => onRetryTurn(turn.question)}
+                      aria-label="Re-run query"
+                    />
+                  }
+                >
+                  <RotateCcwIcon />
+                </TooltipTrigger>
+                <TooltipContent>Retry query</TooltipContent>
+              </Tooltip>
+
+              {turn.events.length > 0 && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant={showLogs ? "secondary" : "ghost"}
+                        size="xs"
+                        onClick={() => setShowLogs((prev) => !prev)}
+                      />
+                    }
+                  >
+                    <TerminalSquareIcon data-icon="inline-start" />
+                    <span>{showLogs ? "Hide Terminal" : "Terminal & Files"}</span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Inspect raw JSONL logs &amp; workspace files
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </MessageFooter>
+          )}
+        </MessageContent>
+      </Message>
+
+      {turn.checkpoint_label && turn.status !== "running" && (
+        <CheckpointDivider
+          label={turn.checkpoint_label}
+          onRestore={() => onRestoreCheckpoint(turn)}
+          disabled={isBusy}
+        />
+      )}
+    </MessageGroup>
+  )
+}

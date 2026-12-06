@@ -22,7 +22,7 @@ export interface RunEvent {
   event_type: EventType;
   actor: string;
   ns: string[];
-  payload: Record<string, any>;
+  payload: Record<string, unknown>;
 }
 
 export interface AblationFlags {
@@ -31,6 +31,8 @@ export interface AblationFlags {
   enable_clarification: boolean;
   enable_memory: boolean;
 }
+
+export type EffortLevel = "fast" | "balanced" | "thorough";
 
 export interface FreeModel {
   id: string;
@@ -44,15 +46,33 @@ export interface SqlResultTable {
   ok: boolean;
   sql: string;
   columns?: string[];
-  rows?: any[][];
+  rows?: unknown[][];
   row_count?: number;
   truncated?: boolean;
   elapsed_ms?: number;
   error?: string;
   table_file?: string;
+  csv_path?: string;
   subagent?: string;
   subagent_instance?: string;
   parent_tool_call_id?: string;
+}
+
+export interface ToolApprovalPrompt {
+  id: string;
+  toolName: string;
+  command: string;
+  description: string;
+  status: "approval-requested" | "approved" | "denied";
+  approvedText?: string;
+  deniedText?: string;
+}
+
+export interface AttachmentFile {
+  id: string;
+  name: string;
+  sizeLabel: string;
+  state: "idle" | "uploading" | "processing" | "error" | "done";
 }
 
 export interface ChatTurn {
@@ -68,4 +88,67 @@ export interface ChatTurn {
   interrupt_question?: string;
   interrupt_options?: string[];
   thread_id?: string;
+  checkpoint_label?: string;
+  attachments?: AttachmentFile[];
+  approval?: ToolApprovalPrompt;
+  feedback?: "like" | "dislike" | null;
 }
+
+export interface TableColumnMeta {
+  name: string;
+  type: string;
+}
+
+export interface TableMeta {
+  name: string;
+  row_count: number;
+  columns: TableColumnMeta[];
+}
+
+export interface TablePreview {
+  name: string;
+  columns: TableColumnMeta[];
+  rows: unknown[][];
+}
+
+export interface TraceSummary {
+  run_id: string;
+  question: string;
+  model: string;
+  timestamp: string;
+  flags: Record<string, boolean>;
+}
+
+export interface ThreadSummary {
+  thread_id: string;
+  title: string;
+  model: string;
+  run_ids: string[];
+  status: string;
+  updated_at: string;
+}
+
+export interface SmokeCase {
+  name: string;
+  status: "passed" | "failed" | "skipped" | "error";
+  error?: string;
+}
+
+export interface SmokeSuiteResult {
+  ok: boolean;
+  passed: number;
+  failed: number;
+  total: number;
+  duration: string;
+  cases: SmokeCase[];
+  output?: string;
+}
+
+export interface RunLogPayload {
+  run_id: string;
+  log: string;
+  jsonl: string;
+  events: RunEvent[];
+}
+
+export type BackendMode = "sandbox" | "live";

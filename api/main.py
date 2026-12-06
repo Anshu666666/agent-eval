@@ -21,8 +21,14 @@ from pydantic import BaseModel, Field
 
 from agent.config import AgentConfig
 from agent.events import _expand_nested_json
+from agent.observability import get_langfuse_status
 from agent.orchestrator import build_agent, stream_agent
-from agent.persistence import get_conversation_detail, list_conversations
+from agent.persistence import (
+    clear_all_history,
+    get_conversation_detail,
+    list_conversations,
+    truncate_conversation_to_run,
+)
 
 app = FastAPI(title="Olist Analytics Agent API", version="1.0.0")
 
@@ -88,6 +94,10 @@ class ChatStreamRequest(BaseModel):
     flags: AblationFlags = Field(default_factory=AblationFlags)
 
 
+class RestoreThreadRequest(BaseModel):
+    run_id: str
+
+
 @app.get("/api/health")
 def health():
     cfg = AgentConfig()
@@ -95,7 +105,13 @@ def health():
         "status": "ok",
         "version": cfg.version,
         "db_exists": cfg.db_path.exists(),
+        "langfuse_enabled": get_langfuse_status(verify_auth=False)["enabled"],
     }
+
+
+@app.get("/api/langfuse/status")
+def langfuse_status(verify: bool = False):
+    return get_langfuse_status(verify_auth=verify)
 
 
 _OPENROUTER_META_CACHE: dict[str, dict[str, Any]] | None = None
@@ -327,6 +343,23 @@ def get_thread(thread_id: str):
     if detail is None:
         raise HTTPException(status_code=404, detail=f"Thread '{thread_id}' not found")
     return detail
+
+
+@app.post("/api/threads/{thread_id}/restore")
+def restore_thread_checkpoint(thread_id: str, req: RestoreThreadRequest):
+    cfg = AgentConfig()
+    try:
+        result = truncate_conversation_to_run(thread_id, req.run_id, config=cfg)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"Thread '{thread_id}' not found")
+    return result
+
+
+@app.post("/api/history/clear")
+def clear_history():
+    return clear_all_history(AgentConfig())
 
 
 @app.post("/api/chat/stream")

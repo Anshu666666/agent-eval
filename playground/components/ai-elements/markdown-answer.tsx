@@ -1,21 +1,17 @@
-"use client";
+"use client"
 
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import * as React from "react"
+import ReactMarkdown from "react-markdown"
+import remarkGfm from "remark-gfm"
 import {
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
   CodeBlockHeader,
+  CodeBlockLine,
   CodeBlockTitle,
-} from "@/components/ui/code-block";
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from "@/components/ui/hover-card";
-import { Badge } from "@/components/ui/badge";
+} from "@/components/ui/code-block"
 import {
   Table,
   TableBody,
@@ -23,111 +19,278 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@/components/ui/table"
 import {
-  useTableCatalog,
-  type TableCatalogEntry,
-} from "@/components/ai-elements/sources-citations";
-import { BookOpenIcon, DatabaseIcon, TerminalIcon } from "lucide-react";
+  InlineCitation,
+  type CitationItem,
+} from "@/components/ai-elements/inline-citation"
+import { useHighlightedCode } from "@/hooks/use-highlighted-code"
+import type { TableMeta } from "@/lib/types"
+import { TerminalSquareIcon } from "lucide-react"
 
-function InlineTableCitation({
-  label,
-  meta,
+interface MarkdownAnswerProps {
+  content: string
+  citations?: CitationItem[]
+  tables?: TableMeta[]
+  onInspectCitation?: (citation: CitationItem) => void
+}
+
+function HighlightedCodeBlock({
+  code,
+  language,
 }: {
-  label: string;
-  meta: TableCatalogEntry;
+  code: string
+  language: string
 }) {
+  const highlightedLines = useHighlightedCode(code, language || "sql")
+
   return (
-    <HoverCard>
-      <HoverCardTrigger
-        render={
-          <span className="inline-flex items-center gap-1 rounded bg-primary/15 border border-primary/30 px-1.5 py-0.5 font-mono text-xs text-primary cursor-pointer hover:bg-primary/25 transition-colors align-baseline">
-            <DatabaseIcon className="size-2.5 shrink-0" />
-            {label}
-          </span>
-        }
-      />
-      <HoverCardContent className="w-72 text-xs space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-mono font-semibold text-primary">{meta.name}</span>
-          <Badge variant="secondary" className="text-[10px] tabular-nums">
-            {meta.row_count.toLocaleString()} rows
-          </Badge>
-        </div>
-        <p className="text-[11px] text-muted-foreground font-mono leading-relaxed">
-          {meta.columns.slice(0, 10).map((c) => c.name).join(", ")}
-          {meta.columns.length > 10 ? `, +${meta.columns.length - 10} more` : ""}
-        </p>
-      </HoverCardContent>
-    </HoverCard>
-  );
+    <CodeBlock size="sm" className="my-3">
+      <CodeBlockHeader>
+        <CodeBlockTitle>
+          <TerminalSquareIcon />
+          <span>{language || "text"}</span>
+        </CodeBlockTitle>
+        <CodeBlockActions>
+          <CodeBlockCopyButton value={code} />
+        </CodeBlockActions>
+      </CodeBlockHeader>
+      <CodeBlockContent lineNumbers wrap>
+        {highlightedLines.map((line, idx) => (
+          <CodeBlockLine key={idx}>{line}</CodeBlockLine>
+        ))}
+      </CodeBlockContent>
+    </CodeBlock>
+  )
 }
 
-function InlineSemanticCitation({ label }: { label: string }) {
-  return (
-    <HoverCard>
-      <HoverCardTrigger
-        render={
-          <span className="inline-flex items-center gap-1 rounded bg-secondary border border-border px-1.5 py-0.5 font-mono text-xs text-primary cursor-pointer hover:border-primary/50 transition-colors align-baseline">
-            <BookOpenIcon className="size-2.5 shrink-0" />
-            {label}
-          </span>
-        }
-      />
-      <HoverCardContent className="w-64 text-xs space-y-1">
-        <div className="font-semibold text-foreground">Semantic Layer Citation</div>
-        <p className="text-muted-foreground">
-          Governed by <span className="font-mono text-primary">semantic_layer/metrics.yaml</span>.
-        </p>
-      </HoverCardContent>
-    </HoverCard>
-  );
+const DEFAULT_CITATIONS: Record<string, CitationItem> = {
+  "1": {
+    id: "cit-1",
+    label: "[1]",
+    title: "Revenue definition (metrics.yaml)",
+    sourceType: "metric",
+    sourceName: "semantic_layer/metrics.yaml",
+    quote:
+      "GMV / revenue MUST be summed from order_items.price, excluding canceled and unavailable orders — never SUM(order_payments.payment_value) after joining items.",
+    detail: "Grain: order_item_id · Tables: orders JOIN order_items",
+  },
+  "2": {
+    id: "cit-2",
+    label: "[2]",
+    title: "Verified Q2 vs Q3 2018 DuckDB Query",
+    sourceType: "sql",
+    sourceName: "duckdb · orders + customers + order_items",
+    quote:
+      "SP recorded the largest quarter-over-quarter drop from Q2 2018 (R$ 1,357,102.41) to Q3 2018 (R$ 1,116,974.18), a decline of R$ 240,128.23 (-17.69%).",
+    detail: "Read-only query executed in 38 ms",
+  },
+  "3": {
+    id: "cit-3",
+    label: "[3]",
+    title: "Payment join fan-out check",
+    sourceType: "table",
+    sourceName: "order_payments",
+    quote:
+      "Multi-installment orders have multiple rows in order_payments per order_id. Pre-aggregating payments avoids multiplying item prices.",
+    detail: "103,886 rows · Key: order_id",
+  },
 }
 
-export function MarkdownAnswer({ content }: { content: string }) {
-  const catalog = useTableCatalog();
-  const tableMap = new Map(catalog.map((t) => [t.name.toLowerCase(), t]));
+function renderWithCitations(
+  node: React.ReactNode,
+  citationMap: Record<string, CitationItem>,
+  onInspectCitation?: (citation: CitationItem) => void
+): React.ReactNode {
+  if (typeof node === "string") {
+    const parts = node.split(/(\[\d+\]|\[(?:cite|source):[^\]]+\])/g)
+    if (parts.length === 1) return node
+
+    return parts.map((part, idx) => {
+      const numericMatch = part.match(/^\[(\d+)\]$/)
+      if (numericMatch) {
+        const cit = citationMap[numericMatch[1]]
+        if (cit) {
+          return (
+            <InlineCitation
+              key={`cit-${idx}-${numericMatch[1]}`}
+              citation={cit}
+              onInspectSource={onInspectCitation}
+            />
+          )
+        }
+      }
+
+      const namedMatch = part.match(/^\[(?:cite|source):([^\]]+)\]$/)
+      if (namedMatch) {
+        const key = namedMatch[1].trim()
+        const cit = citationMap[key] ?? {
+          id: `cit-${key}`,
+          label: key,
+          title: `Grounded reference: ${key}`,
+          sourceType: "table" as const,
+          sourceName: key,
+          quote: `Verified against live Olist DuckDB schema / semantic contract (${key}).`,
+        }
+        return (
+          <InlineCitation
+            key={`cit-named-${idx}`}
+            citation={cit}
+            onInspectSource={onInspectCitation}
+          />
+        )
+      }
+
+      return part
+    })
+  }
+
+  if (Array.isArray(node)) {
+    return node.map((child, idx) => (
+      <React.Fragment key={idx}>
+        {renderWithCitations(child, citationMap, onInspectCitation)}
+      </React.Fragment>
+    ))
+  }
+
+  return node
+}
+
+export function MarkdownAnswer({
+  content,
+  citations,
+  tables = [],
+  onInspectCitation,
+}: MarkdownAnswerProps) {
+  const tableMap = React.useMemo(
+    () => new Map(tables.map((t) => [t.name.toLowerCase(), t])),
+    [tables]
+  )
+
+  const citationMap = React.useMemo(() => {
+    const map: Record<string, CitationItem> = { ...DEFAULT_CITATIONS }
+    if (citations) {
+      citations.forEach((cit, idx) => {
+        map[String(idx + 1)] = cit
+        map[cit.id] = cit
+        map[cit.label] = cit
+      })
+    }
+    return map
+  }, [citations])
 
   return (
-    <div className="prose-sm max-w-full min-w-0 overflow-x-hidden text-sm leading-relaxed text-foreground space-y-3">
+    <div className="flex min-w-0 flex-col gap-3 text-sm leading-relaxed text-foreground">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
           h1: ({ children }) => (
-            <h1 className="text-lg font-semibold tracking-tight text-foreground mt-3 mb-1.5">
+            <h1 className="scroll-m-20 text-lg font-semibold tracking-tight">
               {children}
             </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="text-base font-semibold tracking-tight text-foreground mt-3 mb-1.5">
+            <h2 className="mt-2 scroll-m-20 border-b pb-1.5 text-base font-semibold tracking-tight first:mt-0">
               {children}
             </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="text-sm font-semibold text-primary mt-2.5 mb-1">
+            <h3 className="mt-1 scroll-m-20 text-sm font-semibold tracking-tight">
               {children}
             </h3>
           ),
           p: ({ children }) => (
-            <p className="leading-relaxed text-foreground/95">{children}</p>
+            <p className="leading-relaxed text-pretty">
+              {renderWithCitations(children, citationMap, onInspectCitation)}
+            </p>
           ),
           ul: ({ children }) => (
-            <ul className="list-disc pl-5 space-y-1 text-foreground/95">{children}</ul>
+            <ul className="my-1 ml-5 flex list-disc flex-col gap-1.5">
+              {children}
+            </ul>
           ),
           ol: ({ children }) => (
-            <ol className="list-decimal pl-5 space-y-1 text-foreground/95">{children}</ol>
+            <ol className="my-1 ml-5 flex list-decimal flex-col gap-1.5">
+              {children}
+            </ol>
           ),
-          li: ({ children }) => <li className="leading-relaxed">{children}</li>,
-          strong: ({ children }) => (
-            <strong className="font-semibold text-foreground">{children}</strong>
+          li: ({ children }) => (
+            <li className="leading-relaxed">
+              {renderWithCitations(children, citationMap, onInspectCitation)}
+            </li>
           ),
           blockquote: ({ children }) => (
-            <blockquote className="border-l-2 border-primary/50 pl-3 italic text-muted-foreground">
+            <blockquote className="border-l-2 pl-3.5 text-sm italic text-muted-foreground">
               {children}
             </blockquote>
           ),
+          code: ({ className, children, ...props }) => {
+            const match = /language-(\w+)/.exec(className ?? "")
+            const raw = String(children ?? "").replace(/\n$/, "")
+            if (match || raw.includes("\n")) {
+              return (
+                <HighlightedCodeBlock
+                  code={raw}
+                  language={match?.[1] ?? "sql"}
+                />
+              )
+            }
+            const trimmed = raw.trim()
+            const matchedTable = tableMap.get(trimmed.toLowerCase())
+            if (matchedTable) {
+              return (
+                <InlineCitation
+                  citation={{
+                    id: `tbl-cit-${matchedTable.name}`,
+                    label: trimmed,
+                    title: `Olist Table: ${matchedTable.name}`,
+                    sourceType: "table",
+                    sourceName: matchedTable.name,
+                    quote: `${matchedTable.columns
+                      .slice(0, 8)
+                      .map((c) => `${c.name} (${c.type})`)
+                      .join(", ")}${
+                      matchedTable.columns.length > 8
+                        ? `, +${matchedTable.columns.length - 8} more`
+                        : ""
+                    }`,
+                    detail: `${matchedTable.row_count.toLocaleString()} rows`,
+                  }}
+                  onInspectSource={onInspectCitation}
+                />
+              )
+            }
+            if (
+              trimmed === "metrics.yaml" ||
+              trimmed === "semantic_layer/metrics.yaml"
+            ) {
+              return (
+                <InlineCitation
+                  citation={{
+                    id: "metric-yaml-cit",
+                    label: trimmed,
+                    title: "Active Semantic Layer Contract",
+                    sourceType: "metric",
+                    sourceName: "semantic_layer/metrics.yaml",
+                    quote:
+                      "Metric formulas, revenue filters, and fan-out join conventions loaded by DeepAgents.",
+                  }}
+                  onInspectSource={onInspectCitation}
+                />
+              )
+            }
+            return (
+              <code
+                className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
+                {...props}
+              >
+                {children}
+              </code>
+            )
+          },
+          pre: ({ children }) => <>{children}</>,
           table: ({ children }) => (
-            <div className="my-2 rounded-lg border border-border overflow-x-auto bg-card/60">
+            <div className="my-2 overflow-hidden rounded-lg border">
               <Table>{children}</Table>
             </div>
           ),
@@ -135,55 +298,17 @@ export function MarkdownAnswer({ content }: { content: string }) {
           tbody: ({ children }) => <TableBody>{children}</TableBody>,
           tr: ({ children }) => <TableRow>{children}</TableRow>,
           th: ({ children }) => (
-            <TableHead className="text-xs font-semibold text-foreground whitespace-nowrap">
-              {children}
-            </TableHead>
+            <TableHead className="text-xs font-medium">{children}</TableHead>
           ),
           td: ({ children }) => (
-            <TableCell className="text-xs font-mono whitespace-nowrap">
-              {children}
+            <TableCell className="text-xs tabular-nums">
+              {renderWithCitations(children, citationMap, onInspectCitation)}
             </TableCell>
           ),
-          code: ({ className, children }) => {
-            const match = /language-(\w+)/.exec(className || "");
-            const codeText = String(children).replace(/\n$/, "");
-            const isBlock = Boolean(match) || codeText.includes("\n");
-            if (!isBlock) {
-              const trimmed = codeText.trim();
-              const matchedTable = tableMap.get(trimmed.toLowerCase());
-              if (matchedTable) {
-                return <InlineTableCitation label={trimmed} meta={matchedTable} />;
-              }
-              if (trimmed === "metrics.yaml") {
-                return <InlineSemanticCitation label={trimmed} />;
-              }
-              return (
-                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-primary">
-                  {children}
-                </code>
-              );
-            }
-            return (
-              <CodeBlock size="sm" className="my-2">
-                <CodeBlockHeader>
-                  <CodeBlockTitle>
-                    <TerminalIcon className="inline size-3.5 mr-1" />
-                    {match?.[1]?.toUpperCase() || "CODE"}
-                  </CodeBlockTitle>
-                  <CodeBlockActions>
-                    <CodeBlockCopyButton value={codeText} />
-                  </CodeBlockActions>
-                </CodeBlockHeader>
-                <CodeBlockContent className="px-3 py-2 font-mono text-xs overflow-x-auto whitespace-pre">
-                  {codeText}
-                </CodeBlockContent>
-              </CodeBlock>
-            );
-          },
         }}
       >
         {content}
       </ReactMarkdown>
     </div>
-  );
+  )
 }

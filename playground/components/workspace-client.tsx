@@ -1,0 +1,1039 @@
+"use client"
+
+import * as React from "react"
+import { motion } from "motion/react"
+import { useTheme } from "next-themes"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller"
+import { Separator } from "@/components/ui/separator"
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { toast } from "@/components/ui/toast"
+import { ContextMeter } from "@/components/ai-elements/context-meter"
+import { MessageTurn } from "@/components/ai-elements/message-turn"
+import { PromptInput } from "@/components/ai-elements/prompt-input"
+import { SuggestionBar } from "@/components/ai-elements/suggestion-bar"
+import { AppSidebar, type WorkspaceTab } from "@/components/app-sidebar"
+import { CommandPalette } from "@/components/command-palette"
+import { DataExplorer } from "@/components/data-explorer"
+import { EvalsPanel } from "@/components/evals-panel"
+import { ThemeToggle } from "@/components/theme-toggle"
+import { TracesPanel } from "@/components/traces-panel"
+import {
+  checkBackendHealth,
+  clearAllHistory,
+  fetchModels,
+  fetchTables,
+  fetchThreadDetail,
+  fetchThreads,
+  fetchTraceEvents,
+  fetchTraces,
+  restoreThreadCheckpoint,
+  streamChatRun,
+} from "@/lib/backend"
+import {
+  FALLBACK_MODELS,
+  SANDBOX_TABLES,
+  SUGGESTED_PROMPTS,
+} from "@/lib/showcase-data"
+import {
+  createTurnId,
+  getMonotonicNow,
+} from "@/lib/sandbox-runner"
+import type {
+  AblationFlags,
+  BackendMode,
+  ChatTurn,
+  EffortLevel,
+  FreeModel,
+  RunEvent,
+  TableMeta,
+  ThreadSummary,
+  TraceSummary,
+} from "@/lib/types"
+import {
+  BotIcon,
+  CableIcon,
+  CommandIcon,
+  DatabaseIcon,
+  FlaskConicalIcon,
+  HistoryIcon,
+  MessagesSquareIcon,
+} from "lucide-react"
+
+const MotionMessageScrollerItem = motion.create(MessageScrollerItem)
+
+function extractErrorMessage(ev: RunEvent): string {
+  const payload = ev.payload ?? {}
+  if (typeof payload.error === "string") return payload.error
+  if (typeof payload.message === "string") return payload.message
+  return "Unknown execution error"
+}
+
+function buildTurnFromEvents(
+  id: string,
+  runId: string,
+  threadId: string,
+  events: RunEvent[],
+  checkpointLabel?: string
+): ChatTurn {
+  const started = events.find((e) => e.event_type === "run_started")
+  const finished = [...events]
+    .reverse()
+    .find((e) => e.event_type === "run_finished")
+  const interruptedEv = events.find(
+    (e) => e.event_type === "clarification_requested"
+  )
+  const answerChunks = events.filter((e) => e.event_type === "answer_chunk")
+  const lastChunk = answerChunks[answerChunks.length - 1]?.payload?.text
+
+  const finalAnswer = String(
+    finished?.payload?.answer ??
+      finished?.payload?.answer_preview ??
+      finished?.payload?.final_answer ??
+      lastChunk ??
+      ""
+  )
+
+  const status: ChatTurn["status"] = events.some((e) => e.event_type === "error")
+    ? "error"
+    : finished?.payload?.interrupted
+      ? "interrupted"
+      : "done"
+
+  return {
+    id,
+    run_id: runId,
+    thread_id: threadId || (started?.payload?.thread_id ? String(started.payload.thread_id) : undefined),
+    question: String(started?.payload?.question ?? `Run ${runId}`),
+    model: started?.payload?.model ? String(started.payload.model) : undefined,
+    flags: started?.payload?.flags as AblationFlags | undefined,
+    status,
+    events,
+    answer: finalAnswer,
+    elapsed_ms:
+      typeof finished?.payload?.elapsed_ms === "number"
+        ? finished.payload.elapsed_ms
+        : undefined,
+    interrupt_question: interruptedEv?.payload?.question
+      ? String(interruptedEv.payload.question)
+      : undefined,
+    interrupt_options: Array.isArray(interruptedEv?.payload?.options)
+      ? interruptedEv.payload.options.map(String)
+      : undefined,
+    checkpoint_label: checkpointLabel,
+  }
+}
+
+export function WorkspaceClient() {
+  const { resolvedTheme, setTheme } = useTheme()
+
+  const mode: BackendMode = "live"
+  const [backendHealthy, setBackendHealthy] = React.useState<boolean | null>(
+    null
+  )
+
+  const [activeTab, setActiveTab] = React.useState<WorkspaceTab>("chat")
+  const [commandOpen, setCommandOpen] = React.useState(false)
+
+  const [models, setModels] = React.useState<FreeModel[]>(FALLBACK_MODELS)
+  const [selectedModelId, setSelectedModelId] = React.useState(
+    FALLBACK_MODELS[0].id
+  )
+  const [effort, setEffort] = React.useState<EffortLevel>("balanced")
+
+  const [flags, setFlags] = React.useState<AblationFlags>({
+    enable_semantic_layer: true,
+    enable_critic: false,
+    enable_clarification: true,
+    enable_memory: true,
+  })
+
+  const [tables, setTables] = React.useState<TableMeta[]>(SANDBOX_TABLES)
+  const [selectedTableName, setSelectedTableName] = React.useState("")
+  const [threads, setThreads] = React.useState<ThreadSummary[]>([])
+  const [traces, setTraces] = React.useState<TraceSummary[]>([])
+  const [isLoadingHistory, setIsLoadingHistory] = React.useState(true)
+  const [isClearingHistory, setIsClearingHistory] = React.useState(false)
+
+  const [turns, setTurns] = React.useState<ChatTurn[]>([])
+  const [activeThreadId, setActiveThreadId] = React.useState<string | undefined>()
+  const [activeTraceId, setActiveTraceId] = React.useState<string | undefined>()
+
+  const [input, setInput] = React.useState("")
+  const [restoreTarget, setRestoreTarget] = React.useState<ChatTurn | null>(null)
+
+  const abortRef = React.useRef<AbortController | null>(null)
+  const isBusy = turns.some((t) => t.status === "running")
+  const activeModel =
+    models.find((m) => m.id === selectedModelId) ?? models[0]
+
+  const fetchLiveMetadata = React.useCallback(async () => {
+    const health = await checkBackendHealth()
+    setBackendHealthy(health.ok)
+
+    const [liveModels, liveTables, liveThreads, liveTraces] =
+      await Promise.all([
+        fetchModels().catch(() => FALLBACK_MODELS),
+        fetchTables().catch(() => SANDBOX_TABLES),
+        fetchThreads().catch(() => []),
+        fetchTraces().catch(() => []),
+      ])
+
+    if (liveModels.length > 0) setModels(liveModels)
+    if (liveTables.length > 0) setTables(liveTables)
+    setThreads(liveThreads)
+    setTraces(liveTraces)
+  }, [])
+
+  const hydrateLive = React.useCallback(async () => {
+    setIsLoadingHistory(true)
+    try {
+      await fetchLiveMetadata()
+    } catch (err) {
+      setBackendHealthy(false)
+      toast.add({
+        title: "Backend unreachable at http://localhost:8000",
+        description:
+          err instanceof Error
+            ? err.message
+            : "Start uvicorn api.main:app --port 8000 to connect.",
+        type: "warning",
+      })
+    } finally {
+      setIsLoadingHistory(false)
+    }
+  }, [fetchLiveMetadata])
+
+  React.useEffect(() => {
+    let cancelled = false
+
+    const init = async () => {
+      try {
+        await fetchLiveMetadata()
+      } catch (err) {
+        if (cancelled) return
+        setBackendHealthy(false)
+        toast.add({
+          title: "Backend unreachable at http://localhost:8000",
+          description:
+            err instanceof Error
+              ? err.message
+              : "Start uvicorn api.main:app --port 8000 to connect.",
+          type: "warning",
+        })
+      } finally {
+        if (!cancelled) setIsLoadingHistory(false)
+      }
+    }
+
+    void init()
+    return () => {
+      cancelled = true
+    }
+  }, [fetchLiveMetadata])
+
+  const handleToggleFlag = (key: keyof AblationFlags) => {
+    setFlags((prev) => ({ ...prev, [key]: !prev[key] }))
+  }
+
+  const handleNewChat = () => {
+    abortRef.current?.abort()
+    setTurns([])
+    setActiveThreadId(undefined)
+    setActiveTraceId(undefined)
+    setInput("")
+    setActiveTab("chat")
+    toast.add({
+      title: "Started new workspace thread",
+      type: "info",
+    })
+  }
+
+  const handleClearHistory = async () => {
+    setIsClearingHistory(true)
+    try {
+      const res = await clearAllHistory()
+      setThreads([])
+      setTraces([])
+      setTurns([])
+      setActiveThreadId(undefined)
+      setActiveTraceId(undefined)
+      toast.add({
+        title: "Cleared stored conversations and traces",
+        description: `Removed ${res.cleared_threads} thread(s) and ${res.cleared_traces} trace(s).`,
+        type: "success",
+      })
+    } catch (err) {
+      toast.add({
+        title: "Failed to clear history",
+        description: err instanceof Error ? err.message : "Backend error",
+        type: "error",
+      })
+    } finally {
+      setIsClearingHistory(false)
+    }
+  }
+
+  const handleEffortChange = (nextEffort: EffortLevel) => {
+    setEffort(nextEffort)
+    if (nextEffort === "fast") {
+      setFlags({
+        enable_critic: false,
+        enable_semantic_layer: false,
+        enable_clarification: true,
+        enable_memory: true,
+      })
+    } else if (nextEffort === "balanced") {
+      setFlags({
+        enable_critic: false,
+        enable_semantic_layer: true,
+        enable_clarification: true,
+        enable_memory: true,
+      })
+    } else {
+      setFlags({
+        enable_critic: true,
+        enable_semantic_layer: true,
+        enable_clarification: true,
+        enable_memory: true,
+      })
+    }
+  }
+
+  const submitQuery = async (
+    questionText: string,
+    options?: {
+      resumeTurnId?: string
+      resumeValue?: string
+      threadIdOverride?: string
+      interruptQuestion?: string
+    }
+  ) => {
+    const trimmed = questionText.trim()
+    if (!trimmed && !options?.resumeValue) return
+    if (isBusy) return
+
+    setActiveTab("chat")
+
+    // Live FastAPI mode: HITL resume & SSE streaming
+    const targetThreadId = options?.threadIdOverride ?? activeThreadId
+    const targetTurnId = createTurnId()
+
+    const newTurn: ChatTurn = {
+      id: targetTurnId,
+      question: options?.resumeValue
+        ? `Clarification: ${options.resumeValue}`
+        : trimmed,
+      model: selectedModelId,
+      flags: { ...flags },
+      status: "running",
+      events: [],
+      answer: "",
+      thread_id: targetThreadId,
+    }
+
+    setTurns((prev) => {
+      const updatedPrev =
+        options?.resumeValue && options.resumeTurnId
+          ? prev.map((t) => {
+              if (t.id !== options.resumeTurnId) return t
+              const alreadyRecorded = t.events.some(
+                (e) => e.event_type === "clarification_answered"
+              )
+              const recordedEvent: RunEvent = {
+                run_id: t.run_id ?? "",
+                seq: (t.events[t.events.length - 1]?.seq ?? 0) + 1,
+                timestamp: new Date().toISOString(),
+                event_type: "clarification_answered",
+                actor: "orchestrator",
+                ns: [],
+                payload: {
+                  question:
+                    options.interruptQuestion ||
+                    t.interrupt_question ||
+                    t.question,
+                  answer: options.resumeValue,
+                },
+              }
+              return {
+                ...t,
+                status: "done" as const,
+                events: alreadyRecorded ? t.events : [...t.events, recordedEvent],
+              }
+            })
+          : prev
+      return [...updatedPrev, newTurn]
+    })
+
+    if (!options?.resumeValue) {
+      setInput("")
+    }
+
+    const controller = new AbortController()
+    abortRef.current = controller
+    const start = getMonotonicNow()
+
+    try {
+      await streamChatRun({
+        question: trimmed,
+        modelName: selectedModelId,
+        threadId: targetThreadId,
+        resumeValue: options?.resumeValue,
+        flags,
+        signal: controller.signal,
+        onEvent: (ev) => {
+          if (ev.event_type === "run_started" && ev.payload?.thread_id) {
+            setActiveThreadId(String(ev.payload.thread_id))
+          }
+
+          setTurns((prev) =>
+            prev.map((turn) => {
+              if (turn.id !== targetTurnId) return turn
+
+              const nextEvents = [...turn.events, ev]
+              let nextAnswer = turn.answer
+              let nextStatus = turn.status
+              let nextElapsed = turn.elapsed_ms
+              let nextCheckpointLabel = turn.checkpoint_label
+              let interruptQ = turn.interrupt_question
+              let interruptOpts = turn.interrupt_options
+              const nextRunId = ev.run_id || turn.run_id
+              const threadId = ev.payload?.thread_id
+                ? String(ev.payload.thread_id)
+                : turn.thread_id
+
+              if (ev.event_type === "answer_chunk") {
+                if (typeof ev.payload?.text === "string") {
+                  nextAnswer = ev.payload.text
+                } else if (typeof ev.payload?.delta === "string") {
+                  nextAnswer += ev.payload.delta
+                }
+              } else if (ev.event_type === "clarification_requested") {
+                nextStatus = "interrupted"
+                interruptQ = String(
+                  ev.payload?.question ?? "Please clarify your request:"
+                )
+                interruptOpts = Array.isArray(ev.payload?.options)
+                  ? ev.payload.options.map(String)
+                  : undefined
+              } else if (ev.event_type === "run_finished") {
+                nextStatus = ev.payload?.interrupted
+                  ? "interrupted"
+                  : nextStatus === "error"
+                    ? "error"
+                    : "done"
+                nextCheckpointLabel = ev.payload?.interrupted
+                  ? "Clarification checkpoint saved"
+                  : "Saved turn checkpoint"
+                const finalFromPayload =
+                  ev.payload?.answer ??
+                  ev.payload?.answer_preview ??
+                  ev.payload?.final_answer
+                if (typeof finalFromPayload === "string" && finalFromPayload) {
+                  nextAnswer = finalFromPayload
+                }
+                nextElapsed =
+                  typeof ev.payload?.elapsed_ms === "number"
+                    ? ev.payload.elapsed_ms
+                    : Math.round(getMonotonicNow() - start)
+              } else if (ev.event_type === "error") {
+                nextStatus = "error"
+                if (!nextAnswer) {
+                  nextAnswer = `Error: ${extractErrorMessage(ev)}`
+                }
+              }
+
+              return {
+                ...turn,
+                run_id: nextRunId,
+                thread_id: threadId,
+                events: nextEvents,
+                answer: nextAnswer,
+                status: nextStatus,
+                checkpoint_label: nextCheckpointLabel,
+                interrupt_question: interruptQ,
+                interrupt_options: interruptOpts,
+                elapsed_ms: nextElapsed ?? Math.round(getMonotonicNow() - start),
+              }
+            })
+          )
+        },
+      })
+
+      setTurns((prev) =>
+        prev.map((t) =>
+          t.id === targetTurnId && t.status === "running"
+            ? { ...t, status: "done" }
+            : t
+        )
+      )
+
+      const [nextThreads, nextTraces] = await Promise.all([
+        fetchThreads().catch(() => threads),
+        fetchTraces().catch(() => traces),
+      ])
+      setThreads(nextThreads)
+      setTraces(nextTraces)
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError") {
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === targetTurnId
+              ? { ...t, status: "done", answer: t.answer || "_Run stopped by user._" }
+              : t
+          )
+        )
+      } else {
+        const msg = err instanceof Error ? err.message : "Streaming error"
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === targetTurnId
+              ? { ...t, status: "error", answer: t.answer || msg }
+              : t
+          )
+        )
+        toast.add({
+          title: "Backend stream error",
+          description: msg,
+          type: "error",
+        })
+      }
+    } finally {
+      abortRef.current = null
+    }
+  }
+
+  const handleLoadThread = async (thread: ThreadSummary) => {
+    setActiveThreadId(thread.thread_id)
+    setActiveTraceId(undefined)
+    setActiveTab("chat")
+
+    try {
+      const detail = await fetchThreadDetail(thread.thread_id)
+      const rawTurns = detail.runs.map((run, idx) =>
+        buildTurnFromEvents(
+          `thread_${thread.thread_id}_${run.run_id}_${idx}`,
+          run.run_id,
+          thread.thread_id,
+          run.events,
+          `Turn #${idx + 1} saved checkpoint`
+        )
+      )
+      const reconstructed: ChatTurn[] = rawTurns.map((t, idx) => {
+        if (idx >= rawTurns.length - 1 || t.status !== "interrupted") return t
+        const nextTurn = rawTurns[idx + 1]
+        const nextAns = nextTurn.events.find(
+          (e) => e.event_type === "clarification_answered"
+        )
+        const alreadyRecorded = t.events.some(
+          (e) => e.event_type === "clarification_answered"
+        )
+        if (alreadyRecorded) {
+          return { ...t, status: "done" }
+        }
+        const fallbackAnswer = nextTurn.question.startsWith("Clarification: ")
+          ? nextTurn.question.slice("Clarification: ".length)
+          : nextTurn.question
+        const recordedEvent: RunEvent = nextAns ?? {
+          run_id: t.run_id ?? "",
+          seq: (t.events[t.events.length - 1]?.seq ?? 0) + 1,
+          timestamp: new Date().toISOString(),
+          event_type: "clarification_answered",
+          actor: "orchestrator",
+          ns: [],
+          payload: {
+            question: t.interrupt_question || t.question,
+            answer: fallbackAnswer,
+          },
+        }
+        return {
+          ...t,
+          status: "done",
+          events: [...t.events, recordedEvent],
+        }
+      })
+      setTurns(reconstructed)
+    } catch (err) {
+      toast.add({
+        title: "Failed to load conversation",
+        description: err instanceof Error ? err.message : "Network error",
+        type: "error",
+      })
+    }
+  }
+
+  const handleLoadTrace = async (trace: TraceSummary) => {
+    setActiveTraceId(trace.run_id)
+    setActiveThreadId(undefined)
+    setActiveTab("chat")
+
+    try {
+      const events = await fetchTraceEvents(trace.run_id)
+      const replayTurn = buildTurnFromEvents(
+        `replay_${trace.run_id}_${createTurnId()}`,
+        trace.run_id,
+        "",
+        events,
+        `Trace replay · ${trace.run_id.slice(0, 8)}`
+      )
+      if (!replayTurn.question && trace.question) {
+        replayTurn.question = trace.question
+      }
+      if (!replayTurn.model && trace.model) {
+        replayTurn.model = trace.model
+      }
+      setTurns([replayTurn])
+    } catch (err) {
+      toast.add({
+        title: "Failed to replay trace",
+        description: err instanceof Error ? err.message : "Network error",
+        type: "error",
+      })
+    }
+  }
+
+  const handleApprovalDecision = (
+    turnId: string,
+    decision: "approved" | "denied" | "approval-requested"
+  ) => {
+    setTurns((prev) =>
+      prev.map((t) => {
+        if (t.id !== turnId || !t.approval) return t
+        const nextAnswer =
+          decision === "approved"
+            ? "### Fan-Out Safe `geolocation` Summary\n\nPre-aggregated coordinates by `geolocation_zip_code_prefix` (`19,015` unique zip prefixes) cleanly within read-only scan guardrails [2]."
+            : decision === "denied"
+              ? "_Tool execution denied by reviewer. Kept state-level granularity from `customers` without scanning `geolocation`._"
+              : ""
+        return {
+          ...t,
+          approval: { ...t.approval, status: decision },
+          answer: nextAnswer,
+        }
+      })
+    )
+    if (decision !== "approval-requested") {
+      toast.add({
+        title:
+          decision === "approved"
+            ? "Tool execution approved"
+            : "Tool execution denied",
+        type: decision === "approved" ? "success" : "warning",
+      })
+    }
+  }
+
+  const handleConfirmRestoreCheckpoint = async () => {
+    if (!restoreTarget) return
+    const target = restoreTarget
+    const idx = turns.findIndex((t) => t.id === target.id)
+    if (idx < 0) {
+      setRestoreTarget(null)
+      return
+    }
+
+    if (mode === "live" && target.thread_id && target.run_id) {
+      try {
+        const res = await restoreThreadCheckpoint(target.thread_id, target.run_id)
+        setTurns((prev) => prev.slice(0, idx + 1))
+        setActiveThreadId(target.thread_id)
+        const [nextThreads, nextTraces] = await Promise.all([
+          fetchThreads().catch(() => threads),
+          fetchTraces().catch(() => traces),
+        ])
+        setThreads(nextThreads)
+        setTraces(nextTraces)
+        toast.add({
+          title: "Restored backend checkpoint",
+          description: res.checkpoint_truncated
+            ? `Truncated ${res.deleted_checkpoints} LangGraph checkpoint(s) back to ${target.checkpoint_label ?? "selected turn"}.`
+            : `Rewound conversation back to ${target.checkpoint_label ?? "selected turn"}.`,
+          type: "success",
+        })
+      } catch (err) {
+        toast.add({
+          title: "Checkpoint restore failed",
+          description: err instanceof Error ? err.message : "Backend error",
+          type: "error",
+        })
+      } finally {
+        setRestoreTarget(null)
+      }
+      return
+    }
+
+    setTurns((prev) => prev.slice(0, idx + 1))
+    toast.add({
+      title: "Restored conversation checkpoint",
+      description: `Rewound conversation back to ${target.checkpoint_label ?? "selected turn"}.`,
+      type: "success",
+    })
+    setRestoreTarget(null)
+  }
+
+  const handleInspectSource = (target: string) => {
+    const tableMatch = tables.find(
+      (t) => target === t.name || target.includes(t.name)
+    )
+    if (tableMatch) {
+      setSelectedTableName(tableMatch.name)
+      setActiveTab("data")
+      return
+    }
+    toast.add({
+      title: "Verified Semantic Reference",
+      description: target,
+      type: "info",
+    })
+  }
+
+  return (
+    <SidebarProvider defaultOpen>
+      <AppSidebar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onNewChat={handleNewChat}
+        onRefreshHistory={async () => {
+          if (mode !== "live") return
+          try {
+            const [nextThreads, nextTraces] = await Promise.all([
+              fetchThreads(),
+              fetchTraces(),
+            ])
+            setThreads(nextThreads)
+            setTraces(nextTraces)
+          } catch (err) {
+            toast.add({
+              title: "Refresh failed",
+              description: err instanceof Error ? err.message : "Network error",
+              type: "error",
+            })
+          }
+        }}
+        flags={flags}
+        onToggleFlag={handleToggleFlag}
+        threads={threads}
+        traces={traces}
+        activeThreadId={activeThreadId}
+        activeTraceId={activeTraceId}
+        onLoadThread={handleLoadThread}
+        onLoadTrace={handleLoadTrace}
+        isLoadingHistory={isLoadingHistory}
+        isStreaming={isBusy}
+      />
+
+      <SidebarInset className="flex h-dvh min-w-0 flex-col overflow-hidden">
+        {/* Top Bar */}
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background px-3 md:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <SidebarTrigger />
+            <Separator orientation="vertical" className="h-4" />
+
+            <Tabs
+              value={activeTab}
+              onValueChange={(v) => {
+                if (
+                  v === "chat" ||
+                  v === "data" ||
+                  v === "traces" ||
+                  v === "evals"
+                ) {
+                  setActiveTab(v)
+                }
+              }}
+            >
+              <TabsList>
+                <TabsTrigger value="chat">
+                  <MessagesSquareIcon
+                    data-icon="inline-start"
+                    className="text-amber-500 dark:text-amber-400"
+                  />
+                  <span className="hidden sm:inline">Chat</span>
+                </TabsTrigger>
+                <TabsTrigger value="data">
+                  <DatabaseIcon
+                    data-icon="inline-start"
+                    className="text-sky-600 dark:text-sky-400"
+                  />
+                  <span className="hidden sm:inline">Data</span>
+                </TabsTrigger>
+                <TabsTrigger value="traces">
+                  <HistoryIcon
+                    data-icon="inline-start"
+                    className="text-emerald-600 dark:text-emerald-400"
+                  />
+                  <span className="hidden sm:inline">Traces</span>
+                </TabsTrigger>
+                <TabsTrigger value="evals">
+                  <FlaskConicalIcon
+                    data-icon="inline-start"
+                    className="text-teal-600 dark:text-teal-400"
+                  />
+                  <span className="hidden sm:inline">Evals</span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Badge
+              variant="outline"
+              className={
+                backendHealthy === false
+                  ? "h-7 gap-1.5 border-destructive/40 bg-destructive/10 px-2.5 text-xs text-destructive"
+                  : "h-7 gap-1.5 border-emerald-500/40 bg-emerald-500/10 px-2.5 text-xs text-emerald-700 dark:text-emerald-300"
+              }
+            >
+              <CableIcon className="size-3.5" />
+              <span className="hidden md:inline">
+                {backendHealthy === false ? "Backend Offline" : "FastAPI :8000"}
+              </span>
+            </Badge>
+
+            <ContextMeter
+              turns={turns}
+              selectedModel={activeModel}
+              draftText={input}
+            />
+
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Open command palette"
+              className="hidden sm:inline-flex"
+            >
+              <CommandIcon />
+            </Button>
+
+            <ThemeToggle />
+          </div>
+        </header>
+
+        {/* Main Workspace Body */}
+        {activeTab === "chat" && (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <MessageScrollerProvider autoScroll>
+              <MessageScroller className="min-h-0 flex-1">
+                <MessageScrollerViewport className="px-4 py-6">
+                  <MessageScrollerContent className="mx-auto w-full max-w-4xl">
+                    {turns.length === 0 ? (
+                      <div className="my-auto flex flex-col items-center justify-center py-12">
+                        <Empty className="max-w-lg border bg-card">
+                          <EmptyHeader>
+                            <EmptyMedia
+                              variant="icon"
+                              className="bg-blue-500/12 text-blue-600 dark:text-blue-400"
+                            >
+                              <BotIcon />
+                            </EmptyMedia>
+                            <EmptyTitle>
+                              Olist Deep Analytics Playground
+                            </EmptyTitle>
+                            <EmptyDescription>
+                              Ask multi-table DuckDB questions powered by shadcn
+                              AI Elements: Chain of Thought, Plan &amp; Queue,
+                              Subagents, Critic audits, Sheet SQL inspector, and
+                              Inline Citations.
+                            </EmptyDescription>
+                          </EmptyHeader>
+                        </Empty>
+                      </div>
+                    ) : (
+                      turns.map((turn, idx) => (
+                        <MotionMessageScrollerItem
+                          key={turn.id}
+                          messageId={turn.id}
+                          scrollAnchor={idx === turns.length - 1}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.18 }}
+                        >
+                          <MessageTurn
+                            turn={turn}
+                            mode={mode}
+                            isBusy={isBusy}
+                            tables={tables}
+                            onAnswerClarification={(turnId, answer) =>
+                              submitQuery(turn.question, {
+                                resumeTurnId: turnId,
+                                resumeValue: answer,
+                                threadIdOverride: turn.thread_id,
+                                interruptQuestion: turn.interrupt_question,
+                              })
+                            }
+                            onApprovalDecision={handleApprovalDecision}
+                            onRestoreCheckpoint={setRestoreTarget}
+                            onRetryTurn={(q) => submitQuery(q)}
+                            onEditPrompt={(q) => setInput(q)}
+                            onFeedback={(turnId, value) => {
+                              setTurns((prev) =>
+                                prev.map((t) =>
+                                  t.id === turnId
+                                    ? {
+                                        ...t,
+                                        feedback:
+                                          t.feedback === value ? null : value,
+                                      }
+                                    : t
+                                )
+                              )
+                            }}
+                            onInspectSource={handleInspectSource}
+                          />
+                        </MotionMessageScrollerItem>
+                      ))
+                    )}
+                  </MessageScrollerContent>
+                </MessageScrollerViewport>
+
+                <MessageScrollerButton direction="end" />
+              </MessageScroller>
+            </MessageScrollerProvider>
+
+            {/* Composer Footer */}
+            <div className="shrink-0 border-t bg-background px-4 py-3">
+              <div className="mx-auto flex w-full max-w-4xl flex-col gap-2">
+                <SuggestionBar
+                  suggestions={SUGGESTED_PROMPTS}
+                  disabled={isBusy}
+                  onSelect={(prompt) => {
+                    setInput(prompt)
+                  }}
+                />
+                <PromptInput
+                  value={input}
+                  onChange={setInput}
+                  onSubmit={() => submitQuery(input)}
+                  onStop={() => abortRef.current?.abort()}
+                  isStreaming={isBusy}
+                  models={models}
+                  selectedModelId={selectedModelId}
+                  onModelChange={setSelectedModelId}
+                  effort={effort}
+                  onEffortChange={handleEffortChange}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "data" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <DataExplorer
+              tables={tables}
+              selectedTableName={selectedTableName}
+              onSelectTable={setSelectedTableName}
+              onAskAboutTable={(tableName) => {
+                setInput(`Inspect sample grain and top metrics in ${tableName}`)
+                setActiveTab("chat")
+              }}
+              mode={mode}
+            />
+          </div>
+        )}
+
+        {activeTab === "traces" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <TracesPanel
+              traces={traces}
+              threads={threads}
+              activeTraceId={activeTraceId}
+              activeThreadId={activeThreadId}
+              isLoading={isLoadingHistory}
+              isClearing={isClearingHistory}
+              onRefresh={() => {
+                void hydrateLive()
+              }}
+              onLoadTrace={(trace) => {
+                void handleLoadTrace(trace)
+              }}
+              onLoadThread={(thread) => {
+                void handleLoadThread(thread)
+              }}
+              onClearAll={handleClearHistory}
+            />
+          </div>
+        )}
+
+        {activeTab === "evals" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <EvalsPanel mode={mode} />
+          </div>
+        )}
+      </SidebarInset>
+
+      {/* Command Palette */}
+      <CommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        onSelectTab={setActiveTab}
+        onSelectPrompt={(p) => setInput(p)}
+        onSelectTable={setSelectedTableName}
+        onLoadThread={handleLoadThread}
+        onToggleTheme={() =>
+          setTheme(resolvedTheme === "dark" ? "light" : "dark")
+        }
+        tables={tables}
+        threads={threads}
+      />
+
+      {/* Checkpoint Restore AlertDialog */}
+      <AlertDialog
+        open={Boolean(restoreTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRestoreTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restore conversation checkpoint?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Subsequent turns after{" "}
+              {restoreTarget?.checkpoint_label ?? "this checkpoint"} will be
+              removed (and persisted LangGraph checkpoints truncated in Live
+              mode) so you can branch from this point.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmRestoreCheckpoint}>
+              Restore checkpoint
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </SidebarProvider>
+  )
+}

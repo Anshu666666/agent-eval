@@ -24,6 +24,7 @@ Translate the analytical question and schema brief into accurate, efficient, rea
    - Use `NULLIF(denominator, 0)` to avoid division-by-zero errors.
    - Use `ROUND(val, 2)` for currency/percentages where appropriate.
    - Always include explicit `ORDER BY` and reasonable `LIMIT` for ranked queries.
+   - Never use SQL reserved keywords (`drop`, `order`, `group`, `date`, `select`, `table`) as column aliases; use descriptive names like `rev_drop` or `revenue_change`.
 5. **Self-recovery:** If `run_sql` returns an error, inspect the error message, fix the SQL, and re-run. Never fabricate results.
 
 ## Output Format
