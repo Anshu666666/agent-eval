@@ -129,6 +129,13 @@
   }
 }
 
+/* Prevent outer document scrollbar; only internal panes scroll */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
 /* Sleek custom scrollbars */
 * {
   scrollbar-width: thin;

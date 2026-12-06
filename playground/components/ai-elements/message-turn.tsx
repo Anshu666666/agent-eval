@@ -37,7 +37,7 @@ import { PlanQueue, type PlanTodoItem } from "@/components/ai-elements/plan-queu
 import { PlotlyChartCard } from "@/components/ai-elements/plotly-chart-card"
 import { Sources, type VerifiedSourceItem } from "@/components/ai-elements/sources"
 import { downloadSqlResultCsv } from "@/components/ai-elements/tool-trace"
-import { DownloadIcon, TableIcon } from "lucide-react"
+import { DownloadIcon, Maximize2Icon, Minimize2Icon, TableIcon } from "lucide-react"
 import type {
   BackendMode,
   ChatTurn,
@@ -168,6 +168,7 @@ export function MessageTurn({
   const [showLogs, setShowLogs] = React.useState(false)
   const [cotOpen, setCotOpen] = React.useState<boolean | undefined>(undefined)
   const [highlightedTable, setHighlightedTable] = React.useState<string | null>(null)
+  const [sheetExpanded, setSheetExpanded] = React.useState(false)
 
   const { sources, plots } = React.useMemo(
     () => extractSourcesAndPlots(turn),
@@ -355,23 +356,45 @@ export function MessageTurn({
                           </div>
                         </div>
                       </SheetTrigger>
-                      <SheetContent side="right" className="w-full sm:max-w-2xl">
+                      <SheetContent
+                        side="right"
+                        className={
+                          sheetExpanded
+                            ? "w-[96vw] sm:max-w-[96vw]"
+                            : "w-[85vw] sm:max-w-4xl"
+                        }
+                      >
                         <SheetHeader className="pr-10">
                           <div className="flex flex-wrap items-center gap-2">
                             <SheetTitle className="font-mono">{name}</SheetTitle>
                             <Badge variant="secondary">
                               {tbl.row_count ?? tbl.rows?.length ?? 0} rows
                             </Badge>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              className="ml-auto"
-                              onClick={() => downloadSqlResultCsv(tbl)}
-                            >
-                              <DownloadIcon data-icon="inline-start" />
-                              <span>Download CSV</span>
-                            </Button>
+                            <div className="ml-auto flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => setSheetExpanded((prev) => !prev)}
+                                title={sheetExpanded ? "Restore width" : "Expand to full width"}
+                              >
+                                {sheetExpanded ? (
+                                  <Minimize2Icon data-icon="inline-start" />
+                                ) : (
+                                  <Maximize2Icon data-icon="inline-start" />
+                                )}
+                                <span>{sheetExpanded ? "Shrink" : "Expand"}</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => downloadSqlResultCsv(tbl)}
+                              >
+                                <DownloadIcon data-icon="inline-start" />
+                                <span>Download CSV</span>
+                              </Button>
+                            </div>
                           </div>
                           <SheetDescription>
                             Promoted Result Table from DuckDB query.
