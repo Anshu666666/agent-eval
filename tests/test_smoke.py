@@ -434,7 +434,7 @@ def test_sql_csv_persists_in_thread_vfs_for_plotter(tmp_path):
     plot_evs = [e for e in events if e.event_type == "plot_generated"]
     assert len(sql_evs) == 1
     csv_path = sql_evs[0].payload.get("csv_path")
-    assert csv_path and csv_path.startswith("/results/sql_") and csv_path.endswith(".csv")
+    assert csv_path and csv_path.startswith("/results/") and csv_path.endswith(".csv")
 
     # Verify describe_schema("None") & create_plotly_chart(csv_path="None") + pd.read_csv(vfs_path)
     schema_none = json.loads(db_tools["describe_schema"].invoke({"table_names": "None"}))

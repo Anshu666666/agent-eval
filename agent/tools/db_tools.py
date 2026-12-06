@@ -124,13 +124,19 @@ def make_db_tools(config: AgentConfig) -> dict[str, Any]:
             con.close()
 
     @tool
-    def run_sql(sql: str) -> str:
+    def run_sql(sql: str, table_name: str = "query_result") -> str:
         """Execute a read-only SELECT query against the connected DuckDB database.
+        Provide a short snake_case `table_name` (e.g. 'monthly_revenue', 'top_sellers')
+        so the table can be referenced and categorized as a Thought or Result table.
         Enforces read-only AST validation, caps returned rows, and writes a CSV copy
-        into the thread virtual filesystem (/results/sql_<id>.csv)."""
+        into the thread virtual filesystem (/results/<table_name>_<id>.csv)."""
+        import re
+        slug = re.sub(r"[^a-z0-9_]+", "_", (table_name or "query_result").strip().lower()).strip("_")
+        if not slug:
+            slug = "query_result"
         ok, msg = validate_read_only_sql(sql)
         if not ok:
-            return json.dumps({"ok": False, "sql": sql, "error": msg})
+            return json.dumps({"ok": False, "table_name": slug, "sql": sql, "error": msg})
 
         con = _connect_ro()
         t0 = time.perf_counter()
@@ -152,7 +158,7 @@ def make_db_tools(config: AgentConfig) -> dict[str, Any]:
             csv_text = csv_buf.getvalue()
 
             csv_path: str | None = None
-            candidate_path = f"/results/sql_{uuid.uuid4().hex[:8]}.csv"
+            candidate_path = f"/results/{slug}_{uuid.uuid4().hex[:8]}.csv"
             try:
                 write_res = StateBackend().write(candidate_path, csv_text)
                 if not getattr(write_res, "error", None):
@@ -163,6 +169,7 @@ def make_db_tools(config: AgentConfig) -> dict[str, Any]:
 
             payload: dict[str, Any] = {
                 "ok": True,
+                "table_name": slug,
                 "sql": sql,
                 "columns": columns,
                 "rows": serialized_rows,
@@ -178,6 +185,7 @@ def make_db_tools(config: AgentConfig) -> dict[str, Any]:
             return json.dumps(
                 {
                     "ok": False,
+                    "table_name": slug,
                     "sql": sql,
                     "error": str(exc),
                     "elapsed_ms": elapsed_ms,

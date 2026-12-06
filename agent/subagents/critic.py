@@ -45,7 +45,10 @@ def build_critic_subagent(
     prompt = CRITIC_BASE_PROMPT
     if semantic_text:
         prompt += (
-            "\n\n## Active Semantic Layer (Audit Against These Rules)\n"
+            "\n\n## One-Shot SQL Mode (Semantic Layer Active)\n"
+            "Attached table schemas and semantic rules are provided; avoid exploratory `SELECT *` "
+            "queries and verify directly against the attached definitions.\n"
+            "\n## Active Semantic Layer (Audit Against These Rules)\n"
             f"```yaml\n{semantic_text.strip()}\n```"
         )
     return {

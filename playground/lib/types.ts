@@ -5,6 +5,7 @@ export type EventType =
   | "subagent_started"
   | "schema_attached"
   | "subagent_finished"
+  | "result_tables_selected"
   | "tool_call_started"
   | "tool_call_finished"
   | "sql_executed"
@@ -52,6 +53,7 @@ export interface SqlResultTable {
   truncated?: boolean;
   elapsed_ms?: number;
   error?: string;
+  table_name?: string;
   table_file?: string;
   csv_path?: string;
   subagent?: string;

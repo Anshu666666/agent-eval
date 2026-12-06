@@ -2,8 +2,17 @@
 
 import * as React from "react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet"
 import {
   Message,
   MessageAvatar,
@@ -26,6 +35,8 @@ import type { CitationItem } from "@/components/ai-elements/inline-citation"
 import { MarkdownAnswer } from "@/components/ai-elements/markdown-answer"
 import { PlotlyChartCard } from "@/components/ai-elements/plotly-chart-card"
 import { Sources, type VerifiedSourceItem } from "@/components/ai-elements/sources"
+import { downloadSqlResultCsv } from "@/components/ai-elements/tool-trace"
+import { DownloadIcon, TableIcon } from "lucide-react"
 import type {
   BackendMode,
   ChatTurn,
@@ -154,6 +165,8 @@ export function MessageTurn({
 }: MessageTurnProps) {
   const [copiedAnswer, setCopiedAnswer] = React.useState(false)
   const [showLogs, setShowLogs] = React.useState(false)
+  const [cotOpen, setCotOpen] = React.useState<boolean | undefined>(undefined)
+  const [highlightedTable, setHighlightedTable] = React.useState<string | null>(null)
 
   const { sources, plots } = React.useMemo(
     () => extractSourcesAndPlots(turn),
@@ -240,6 +253,8 @@ export function MessageTurn({
             status={turn.status}
             elapsedMs={turn.elapsed_ms}
             mode={mode}
+            open={cotOpen}
+            onOpenChange={setCotOpen}
           />
 
           {/* AI Element: Confirmation (Tool Approval Gate) */}
@@ -262,6 +277,114 @@ export function MessageTurn({
             />
           )}
 
+          {/* Promoted Result Tables (compact square cards) */}
+          {(() => {
+            const selectedNames = new Set<string>()
+            for (const ev of turn.events) {
+              if (ev.event_type === "result_tables_selected" && Array.isArray(ev.payload.tables)) {
+                for (const t of ev.payload.tables) {
+                  if (typeof t === "string" && t.trim()) selectedNames.add(t.trim())
+                }
+              }
+            }
+            if (selectedNames.size === 0) return null
+            const resultTables: SqlResultTable[] = []
+            for (const ev of turn.events) {
+              if (ev.event_type === "sql_executed") {
+                const p = ev.payload as unknown as SqlResultTable
+                if (p.ok && p.table_name && selectedNames.has(p.table_name)) {
+                  resultTables.push(p)
+                }
+              }
+            }
+            if (resultTables.length === 0) return null
+            return (
+              <div className="flex flex-wrap gap-2.5">
+                {resultTables.map((tbl, idx) => {
+                  const name = tbl.table_name || `result_${idx + 1}`
+                  const isHighlighted = highlightedTable === name
+                  return (
+                    <Sheet key={`${name}-${idx}`}>
+                      <SheetTrigger
+                        render={
+                          <button
+                            id={`result-table-${name}`}
+                            type="button"
+                            className={`flex size-28 flex-col justify-between rounded-xl border bg-card p-2.5 text-left transition-all hover:border-blue-500/50 hover:bg-accent/40 ${
+                              isHighlighted ? "ring-2 ring-blue-500 border-blue-500" : "border-border/70"
+                            }`}
+                          />
+                        }
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <TableIcon className="size-4 text-blue-500" />
+                          <Badge variant="secondary" className="px-1.5 py-0 text-[10px] tabular-nums">
+                            {tbl.row_count ?? tbl.rows?.length ?? 0}r
+                          </Badge>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate font-mono text-xs font-medium text-foreground">
+                            {name}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground">
+                            {tbl.columns?.length ?? 0} cols
+                          </div>
+                        </div>
+                      </SheetTrigger>
+                      <SheetContent side="right" className="w-full sm:max-w-2xl">
+                        <SheetHeader>
+                          <div className="flex items-center gap-2">
+                            <SheetTitle className="font-mono">{name}</SheetTitle>
+                            <Badge variant="secondary">
+                              {tbl.row_count ?? tbl.rows?.length ?? 0} rows
+                            </Badge>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              className="ml-auto"
+                              onClick={() => downloadSqlResultCsv(tbl)}
+                            >
+                              <DownloadIcon data-icon="inline-start" />
+                              <span>Download CSV</span>
+                            </Button>
+                          </div>
+                          <SheetDescription>
+                            Promoted Result Table from DuckDB query.
+                          </SheetDescription>
+                        </SheetHeader>
+                        <div className="mt-4 overflow-auto px-4 pb-4">
+                          <table className="w-full border-collapse text-xs">
+                            <thead>
+                              <tr className="border-b">
+                                {(tbl.columns ?? []).map((col) => (
+                                  <th key={col} className="px-2 py-1.5 text-left font-mono font-medium text-muted-foreground">
+                                    {col}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(tbl.rows ?? []).map((row, rIdx) => (
+                                <tr key={rIdx} className="border-b border-border/40">
+                                  {row.map((cell, cIdx) => (
+                                    <td key={cIdx} className="px-2 py-1 font-mono tabular-nums">
+                                      {cell === null || cell === undefined ? "NULL" : String(cell)}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </SheetContent>
+                    </Sheet>
+                  )
+                })}
+              </div>
+            )
+          })()}
+
           {/* Verified Markdown Answer + Inline Citations */}
           {turn.answer && (
             <Bubble variant="ghost" className="w-full max-w-full">
@@ -270,6 +393,26 @@ export function MessageTurn({
                   content={turn.answer}
                   tables={tables}
                   onInspectCitation={handleInspectCitation}
+                  onSelectTableRef={(tableName) => {
+                    const resultEl = document.getElementById(`result-table-${tableName}`)
+                    if (resultEl) {
+                      resultEl.scrollIntoView({ behavior: "smooth", block: "center" })
+                      setHighlightedTable(tableName)
+                      setTimeout(() => setHighlightedTable(null), 2000)
+                      return
+                    }
+                    setCotOpen(true)
+                    setTimeout(() => {
+                      const thoughtEl = document.getElementById(`thought-table-${tableName}`)
+                      if (thoughtEl) {
+                        thoughtEl.scrollIntoView({ behavior: "smooth", block: "center" })
+                        thoughtEl.classList.add("ring-2", "ring-blue-500", "rounded-lg")
+                        setTimeout(() => {
+                          thoughtEl.classList.remove("ring-2", "ring-blue-500", "rounded-lg")
+                        }, 2000)
+                      }
+                    }, 120)
+                  }}
                 />
               </BubbleContent>
             </Bubble>

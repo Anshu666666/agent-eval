@@ -328,6 +328,8 @@ interface ChainOfThoughtProps {
   elapsedMs?: number
   mode?: BackendMode
   defaultOpen?: boolean
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
 export function ChainOfThought({
@@ -336,10 +338,16 @@ export function ChainOfThought({
   elapsedMs,
   mode = "sandbox",
   defaultOpen,
+  open: controlledOpen,
+  onOpenChange,
 }: ChainOfThoughtProps) {
   const isRunning = status === "running"
   const [userOpen, setUserOpen] = React.useState<boolean | null>(null)
-  const open = userOpen ?? (defaultOpen ?? false)
+  const open = controlledOpen ?? userOpen ?? (defaultOpen ?? false)
+  const handleOpenChange = (next: boolean) => {
+    setUserOpen(next)
+    onOpenChange?.(next)
+  }
 
   const model = React.useMemo(
     () => buildChainModel(events, status),

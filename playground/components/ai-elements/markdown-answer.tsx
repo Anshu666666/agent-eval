@@ -33,6 +33,7 @@ interface MarkdownAnswerProps {
   citations?: CitationItem[]
   tables?: TableMeta[]
   onInspectCitation?: (citation: CitationItem) => void
+  onSelectTableRef?: (tableName: string) => void
 }
 
 function HighlightedCodeBlock({
@@ -100,13 +101,29 @@ const DEFAULT_CITATIONS: Record<string, CitationItem> = {
 function renderWithCitations(
   node: React.ReactNode,
   citationMap: Record<string, CitationItem>,
-  onInspectCitation?: (citation: CitationItem) => void
+  onInspectCitation?: (citation: CitationItem) => void,
+  onSelectTableRef?: (tableName: string) => void
 ): React.ReactNode {
   if (typeof node === "string") {
-    const parts = node.split(/(\[\d+\]|\[(?:cite|source):[^\]]+\])/g)
+    const parts = node.split(/(\[\d+\]|\[(?:cite|source):[^\]]+\]|\[\[table:[^\]]+\]\])/g)
     if (parts.length === 1) return node
 
     return parts.map((part, idx) => {
+      const tableRefMatch = part.match(/^\[\[table:([^\]]+)\]\]$/)
+      if (tableRefMatch) {
+        const tableName = tableRefMatch[1].trim()
+        return (
+          <button
+            key={`tbl-ref-${idx}`}
+            type="button"
+            onClick={() => onSelectTableRef?.(tableName)}
+            className="mx-0.5 inline-flex items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-blue-600 transition-colors hover:bg-blue-500/20 dark:text-blue-400"
+            title={`Jump to table: ${tableName}`}
+          >
+            <span>{tableName}</span>
+          </button>
+        )
+      }
       const numericMatch = part.match(/^\[(\d+)\]$/)
       if (numericMatch) {
         const cit = citationMap[numericMatch[1]]
@@ -148,7 +165,7 @@ function renderWithCitations(
   if (Array.isArray(node)) {
     return node.map((child, idx) => (
       <React.Fragment key={idx}>
-        {renderWithCitations(child, citationMap, onInspectCitation)}
+        {renderWithCitations(child, citationMap, onInspectCitation, onSelectTableRef)}
       </React.Fragment>
     ))
   }
@@ -161,6 +178,7 @@ export function MarkdownAnswer({
   citations,
   tables = [],
   onInspectCitation,
+  onSelectTableRef,
 }: MarkdownAnswerProps) {
   const tableMap = React.useMemo(
     () => new Map(tables.map((t) => [t.name.toLowerCase(), t])),

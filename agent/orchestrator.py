@@ -146,6 +146,16 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
             ]
         )
 
+    parts.extend(
+        [
+            "",
+            "## Inline Table References",
+            "When `sql_writer` executes `run_sql(..., table_name=...)`, each table has a `table_name`. "
+            "You may reference any Result Table or Thought Table inline in your final answer using "
+            "`[[table:<table_name>]]` (e.g. `As shown in [[table:monthly_revenue]], ...`).",
+        ]
+    )
+
     return "\n".join(parts)
 
 
@@ -550,6 +560,22 @@ def stream_agent(
                             if tname == "task":
                                 sa_name = subagent_by_call_id.get(tc_id or "", "unknown")
                                 inst_label = instance_by_call_id.get(tc_id or "", sa_name)
+                                import re as _re
+                                rt_match = _re.search(
+                                    r"\[RESULT_TABLES:\s*([^\]]+)\]",
+                                    content_str,
+                                    _re.IGNORECASE,
+                                )
+                                display_output = (
+                                    _re.sub(
+                                        r"\s*\[RESULT_TABLES:\s*[^\]]+\]\s*",
+                                        "",
+                                        content_str,
+                                        flags=_re.IGNORECASE,
+                                    ).strip()
+                                    if rt_match
+                                    else content_str
+                                )
                                 yield recorder.emit(
                                     "subagent_finished",
                                     actor="orchestrator",
@@ -558,9 +584,27 @@ def stream_agent(
                                         "subagent": sa_name,
                                         "subagent_instance": inst_label,
                                         "tool_call_id": tc_id,
-                                        "output": content_str[:4000],
+                                        "output": display_output[:4000],
                                     },
                                 )
+                                if rt_match:
+                                    raw_list = rt_match.group(1).strip()
+                                    if raw_list.lower() != "none":
+                                        selected_tables = [
+                                            t.strip() for t in raw_list.split(",") if t.strip()
+                                        ]
+                                        if selected_tables:
+                                            yield recorder.emit(
+                                                "result_tables_selected",
+                                                actor="orchestrator",
+                                                ns=ns,
+                                                payload={
+                                                    "tables": selected_tables,
+                                                    "subagent": sa_name,
+                                                    "subagent_instance": inst_label,
+                                                    "tool_call_id": tc_id,
+                                                },
+                                            )
                                 if sa_name == "critic":
                                     verdict = "FAIL" if "VERDICT: FAIL" in content_str.upper() else "PASS"
                                     yield recorder.emit(

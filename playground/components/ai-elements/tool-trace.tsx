@@ -1,6 +1,29 @@
 "use client"
 
 import * as React from "react"
+import { DownloadIcon } from "lucide-react"
+
+export function downloadSqlResultCsv(result: SqlResultTable) {
+  const cols = result.columns ?? []
+  const rows = result.rows ?? []
+  const escapeCell = (val: unknown) => {
+    const s = val === null || val === undefined ? "" : String(val)
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const lines = [
+    cols.map(escapeCell).join(","),
+    ...rows.map((r) => r.map(escapeCell).join(",")),
+  ]
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = `${result.table_name || "query_result"}.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -235,7 +258,10 @@ export function ToolTrace({
   )
 
   return (
-    <Trace className="w-full">
+    <Trace
+      id={sqlResult?.table_name ? `thought-table-${sqlResult.table_name}` : undefined}
+      className="w-full"
+    >
       <TraceCollapsible open={open} onOpenChange={setOpen}>
         <TraceCollapsibleTrigger>
           <TraceLine
@@ -281,7 +307,17 @@ export function ToolTrace({
                         {sqlResult.table_file ? ` · ${sqlResult.table_file}` : ""}
                       </span>
 
-                      <Sheet onOpenChange={handleSheetOpenChange}>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() => downloadSqlResultCsv(fullArtifact ?? sqlResult)}
+                        >
+                          <DownloadIcon data-icon="inline-start" />
+                          <span>CSV</span>
+                        </Button>
+                        <Sheet onOpenChange={handleSheetOpenChange}>
                         <SheetTrigger
                           render={
                             <Button type="button" variant="outline" size="xs" />
@@ -306,6 +342,16 @@ export function ToolTrace({
                                 </Badge>
                               )}
                               {loadingArtifact && <Spinner />}
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                className="ml-auto"
+                                onClick={() => downloadSqlResultCsv(fullArtifact ?? sqlResult)}
+                              >
+                                <DownloadIcon data-icon="inline-start" />
+                                <span>Download CSV</span>
+                              </Button>
                             </div>
                             <SheetDescription>
                               Read-only DuckDB query output and complete tabular artifact.
@@ -324,6 +370,7 @@ export function ToolTrace({
                           </div>
                         </SheetContent>
                       </Sheet>
+                      </div>
                     </div>
                   </div>
                 )}
