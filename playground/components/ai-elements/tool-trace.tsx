@@ -260,7 +260,15 @@ export function ToolTrace({
   return (
     <Trace
       id={sqlResult?.table_name ? `thought-table-${sqlResult.table_name}` : undefined}
-      className="w-full"
+      className={
+        sqlResult
+          ? `w-full max-w-2xl rounded-lg border px-2.5 py-1.5 ${
+              isError
+                ? "border-destructive/30 bg-destructive/[0.04]"
+                : "border-emerald-500/20 bg-emerald-500/[0.03]"
+            }`
+          : "w-full"
+      }
     >
       <TraceCollapsible open={open} onOpenChange={setOpen}>
         <TraceCollapsibleTrigger>
