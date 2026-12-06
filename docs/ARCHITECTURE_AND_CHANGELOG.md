@@ -15,6 +15,7 @@ User Query / Clarification Reply
 Next.js Playground (`playground/app/page.tsx` -> `components/workspace-client.tsx`)
   • Collapsible AppSidebar + CommandPalette + ThemeToggle + ContextMeter
   • Effort Selector: Balanced (Default) / Thorough (With Critic) / Fast (Minimal Prompt)
+  • Top-level live `write_todos` checklist (`PlanQueue`), Thought vs. Result table cards + expandable `Sheet` + CSV download, and `[[table:<name>]]` inline references
   • Collapsed-by-default Trace & CoT Timeline + Checkpoint Restore + Plotly Iframe
   • Tabs: Chat & Live Trace, Data Explorer, Evals & Tests (`evals-panel.tsx`), Traces (`traces-panel.tsx`)
         │  POST /api/chat/stream (SSE) / /api/threads/{id}/restore / /api/langfuse/status
@@ -33,7 +34,7 @@ DeepAgents Orchestrator (`agent/orchestrator.py`)
   • Cross-thread Memory: `CompositeBackend` (`/memories/` -> `SqliteStore` in `data/memory_store.db`, namespaced by `user_id`)
   • Conversation Index: `data/conversations.db` (`conversations` table with per-run `run_checkpoints_json`)
         │
-        ├── task(subagent_type="sql_writer") ──► Read-only DuckDB (`run_sql`, `explain_sql`) -> VFS `/results/sql_<id>.csv`
+        ├── task(subagent_type="sql_writer") ──► Read-only DuckDB (`run_sql(sql, table_name)`, `explain_sql`) -> VFS `/results/<table_name>_<id>.csv` (`[TABLES: ...]`, `[RESULT_TABLES: ...]`)
         ├── task(subagent_type="critic")     ──► Parallel audit (`run_sql`, `describe_schema`, `profile_column`) [Thorough / toggle]
         └── task(subagent_type="plotter")    ──► AST-sandboxed Plotly (`create_plotly_chart`) -> HTML
 ```

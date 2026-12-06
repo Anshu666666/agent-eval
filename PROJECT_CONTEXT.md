@@ -57,7 +57,7 @@
 ### 4.1 Architecture (DeepAgents — implemented as `agent-v1`)
 
 - **Orchestrator (`agent/orchestrator.py`):** Planning (`TodoListMiddleware`), direct parallel schema inspection (`describe_schema`, `profile_column`), clarification loop (`ask_clarification` via LangGraph `interrupt()`), and delegation via `task(...)`.
-- **SQL-writer subagent (`agent/subagents/sql_writer.py`):** Drafts and executes **read-only** DuckDB queries (`run_sql`, `explain_sql`). `run_sql` also persists results to DeepAgents' thread `StateBackend` (`/results/sql_<id>.csv`).
+- **SQL-writer subagent (`agent/subagents/sql_writer.py`):** Drafts and executes **read-only** DuckDB queries (`run_sql(sql, table_name)`, `explain_sql`). `run_sql` also persists results to DeepAgents' thread `StateBackend` (`/results/<table_name>_<id>.csv`) and supports Thought vs. Result table promotion (`[RESULT_TABLES: ...]`).
 - **Critic/validator subagent (`agent/subagents/critic.py`):** Optional (`enable_critic` / Thorough mode); sanity-checks SQL and results in parallel (join fan-out, semantic-layer compliance, cardinality/nulls, question alignment).
 - **Plotter subagent (`agent/subagents/plotter.py`):** AST-sandboxed Plotly chart generation (`create_plotly_chart`) reading thread VFS CSVs directly (`csv_path` / `read_csv()`).
 *(Note: Separate `schema_linker` and `analyst` subagents from the initial draft were streamlined out in `agent-v1` to eliminate redundant indirection.)*
