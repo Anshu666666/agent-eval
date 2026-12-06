@@ -1100,6 +1100,7 @@ export function WorkspaceClient() {
               </div>
             </div>
           </div>
+          </>
         )}
 
         {activeTab === "data" && (
