@@ -219,7 +219,7 @@ export function MarkdownAnswer({
           ),
           p: ({ children }) => (
             <p className="leading-relaxed text-pretty">
-              {renderWithCitations(children, citationMap, onInspectCitation)}
+              {renderWithCitations(children, citationMap, onInspectCitation, onSelectTableRef)}
             </p>
           ),
           ul: ({ children }) => (
@@ -234,7 +234,7 @@ export function MarkdownAnswer({
           ),
           li: ({ children }) => (
             <li className="leading-relaxed">
-              {renderWithCitations(children, citationMap, onInspectCitation)}
+              {renderWithCitations(children, citationMap, onInspectCitation, onSelectTableRef)}
             </li>
           ),
           blockquote: ({ children }) => (
@@ -320,7 +320,7 @@ export function MarkdownAnswer({
           ),
           td: ({ children }) => (
             <TableCell className="text-xs tabular-nums">
-              {renderWithCitations(children, citationMap, onInspectCitation)}
+              {renderWithCitations(children, citationMap, onInspectCitation, onSelectTableRef)}
             </TableCell>
           ),
         }}
