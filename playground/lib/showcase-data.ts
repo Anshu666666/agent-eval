@@ -35,35 +35,38 @@ export const FALLBACK_MODELS: FreeModel[] = [
 
 export const SUGGESTED_PROMPTS = [
   {
-    label: "Top 5 states by revenue",
-    prompt: "What are the top 5 customer states by revenue in 2018?",
-    tag: "Tier A • Multi-join",
-  },
-  {
-    label: "Q2 vs Q3 2018 revenue drop",
-    prompt: "Which state had the biggest drop in revenue from Q2 to Q3 2018?",
-    tag: "Tier A • Date logic",
-  },
-  {
-    label: "Top product categories",
+    label: "State Revenue & Delivery SLA",
     prompt:
-      "What are the top 5 product categories in English by total GMV and average review score?",
-    tag: "Tier B • Multi-part",
+      "Create a 3-step plan, then analyze the top 5 customer states by revenue in 2018: (1) total revenue and order count, (2) average delivery days and late delivery rate, and (3) which top-revenue state has the worst delivery delay.",
+    tag: "Multi-step • Plan + Tables",
   },
   {
-    label: "Monthly revenue trend (Chart)",
-    prompt: "Plot a monthly revenue and order count trend chart for 2018.",
-    tag: "Tier B • Plotter",
+    label: "Monthly GMV & Orders (Chart)",
+    prompt:
+      "Plot a dual-axis monthly trend chart for 2018 showing total GMV (BRL) and distinct delivered order count.",
+    tag: "Tier B • Plotter + VFS",
   },
   {
-    label: "Unanswerable: Profit margin",
-    prompt: "Which product category had the highest profit margin in 2018?",
-    tag: "Tier D • Unanswerable",
+    label: "Top Categories: GMV vs Reviews",
+    prompt:
+      "What are the top 8 product categories in English by total GMV, along with their distinct order count and average review score?",
+    tag: "Tier B • Multi-join",
+  },
+  {
+    label: "Q2 vs Q3 2018 Revenue Drop",
+    prompt:
+      "Which customer state had the largest absolute and percentage drop in revenue from Q2 to Q3 2018?",
+    tag: "Tier A • Date logic",
   },
   {
     label: "Ambiguous: Recent sales",
     prompt: "How did recent sales perform by region?",
     tag: "Tier D • Clarification",
+  },
+  {
+    label: "Unanswerable: Profit margin",
+    prompt: "Which product category had the highest profit margin in 2018?",
+    tag: "Tier D • Guardrail",
   },
 ];
 
