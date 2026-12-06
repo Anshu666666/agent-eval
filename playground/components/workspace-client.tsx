@@ -169,7 +169,7 @@ export function WorkspaceClient() {
   const [selectedModelId, setSelectedModelId] = React.useState(
     FALLBACK_MODELS[0].id
   )
-  const [effort, setEffort] = React.useState<EffortLevel>("balanced")
+  const [effort, setEffort] = React.useState<EffortLevel>("fast")
 
   const [flags, setFlags] = React.useState<AblationFlags>({
     enable_semantic_layer: true,

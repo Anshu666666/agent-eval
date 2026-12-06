@@ -51,7 +51,7 @@ class AgentConfig:
     logs_dir: Path = field(default_factory=lambda: ROOT_DIR / "logs")
     max_sql_rows: int = 200
     sql_timeout_seconds: float = 10.0
-    recursion_limit: int = 30
+    recursion_limit: int = 50
 
 
 def build_chat_model(config: AgentConfig) -> ChatOpenAI:
