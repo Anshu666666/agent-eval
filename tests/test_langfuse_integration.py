@@ -51,6 +51,7 @@ def test_langfuse_enabled_builds_callback_and_metadata(monkeypatch):
 
 
 def test_all_golden_gold_sql_execute_on_olist_duckdb():
+    assert len(GOLDEN_CASES) == 100
     for case in GOLDEN_CASES:
         gold_sql = case["expected_output"].get("gold_sql")
         if gold_sql:
@@ -102,7 +103,7 @@ def test_evaluators_match_semantic_guardrail_and_tier_d():
     assert ev_unsafe.value is False
 
     # Tier D clarification & abstention checks
-    clarify_case = next(c for c in GOLDEN_CASES if c["id"] == "tier_d_ambiguous_recent_sales")
+    clarify_case = next(c for c in GOLDEN_CASES if c["id"] == "olist-082")
     assert (
         tier_d_behavior_check(
             input=clarify_case["input"],
@@ -112,7 +113,7 @@ def test_evaluators_match_semantic_guardrail_and_tier_d():
         == 1.0
     )
 
-    abstain_case = next(c for c in GOLDEN_CASES if c["id"] == "tier_d_unanswerable_profit_margin")
+    abstain_case = next(c for c in GOLDEN_CASES if c["id"] == "olist-089")
     assert (
         tier_d_behavior_check(
             input=abstain_case["input"],

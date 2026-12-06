@@ -3,6 +3,7 @@ export type EventType =
   | "plan_updated"
   | "reasoning"
   | "subagent_started"
+  | "schema_attached"
   | "subagent_finished"
   | "tool_call_started"
   | "tool_call_finished"

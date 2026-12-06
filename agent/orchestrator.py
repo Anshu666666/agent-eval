@@ -35,6 +35,12 @@ from langgraph.types import Command, interrupt
 
 from agent.config import AgentConfig, RunContext, build_chat_model
 from agent.events import RunEvent, TraceRecorder
+from agent.middleware import (
+    OlistAgentState,
+    SchemaAttachmentMiddleware,
+    SemanticContextMiddleware,
+    parse_requested_tables,
+)
 from agent.observability import build_langfuse_run_config, finalize_langfuse_trace
 from agent.persistence import (
     get_checkpoint_snapshot_info,
@@ -93,10 +99,11 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
         "- **Greetings / small talk / capability questions** (e.g. 'Hi', 'Hello', 'Hey', 'What can you do?'): respond directly and politely in 1–3 concise Markdown sentences explaining what tables and questions you can analyze. Do NOT call any tools or subagents for greetings.",
         "- **Direct Schema Inspection (Parallel Tools):** You have `describe_schema` and `profile_column` directly! Omit `table_names` (do NOT pass the string `'None'`) to list all tables, or pass a JSON list like `[\"orders\", \"order_items\"]`. Call `describe_schema` and any independent `profile_column` calls **in parallel in a single turn**.",
         "- **How to delegate to subagents:** You MUST use the `task` tool and pass `subagent_type`! Available `subagent_type` values:",
-        "  - `task(subagent_type=\"sql_writer\", description=\"...\")`",
-        "  - `task(subagent_type=\"critic\", description=\"...\")`",
+        "  - `task(subagent_type=\"sql_writer\", description=\"[TABLES: table1, table2]\\n...\")`",
+        "  - `task(subagent_type=\"critic\", description=\"[TABLES: table1, table2]\\n...\")`",
         "  - `task(subagent_type=\"plotter\", description=\"...\")`",
         "  NEVER call `sql_writer`, `critic`, or `plotter` directly as a tool name—always call `task` with `subagent_type`.",
+        "- **Selective Schema Attachment (CRITICAL):** Whenever you call `task` for `sql_writer` or `critic`, include `[TABLES: t1, t2, ...]` at the start of `description` listing ONLY the tables needed for that question. The system will automatically attach those exact DuckDB table schemas into the subagent's state so it does NOT need exploratory `SELECT *` queries.",
         "- **Parallel subagents:** When a question has independent sub-tasks (e.g., comparing two unrelated metrics or dimensions), launch multiple `task(...)` calls in a SINGLE message to run them in parallel. Keep dependent steps (`sql_writer` -> `critic` -> `plotter` -> final synthesis) sequential.",
         "- **Task planning (`write_todos`):** Only call `write_todos` for complex multi-step analytical tasks (3+ distinct steps). NEVER call `write_todos` for greetings, small talk, or simple 1–2 step requests.",
         "- **Shared Thread Virtual Filesystem (VFS):**",
@@ -205,7 +212,12 @@ def build_agent(
         "system_prompt": _build_orchestrator_prompt(cfg, semantic_text),
         "tools": orchestrator_tools,
         "subagents": subagents,
-        "middleware": [TodoListMiddleware()],
+        "state_schema": OlistAgentState,
+        "middleware": [
+            TodoListMiddleware(),
+            SemanticContextMiddleware(cfg.db_path, semantic_text),
+            SchemaAttachmentMiddleware(cfg.db_path),
+        ],
         "checkpointer": ckpt,
         "context_schema": RunContext,
     }
@@ -489,6 +501,21 @@ def stream_agent(
                                                 "tool_call_id": tc_id,
                                             },
                                         )
+                                        attached_tables = parse_requested_tables(
+                                            str(targs.get("description", ""))
+                                        )
+                                        if attached_tables:
+                                            yield recorder.emit(
+                                                "schema_attached",
+                                                actor="orchestrator",
+                                                ns=ns,
+                                                payload={
+                                                    "subagent": sa_name,
+                                                    "subagent_instance": inst_label,
+                                                    "tables": attached_tables,
+                                                    "tool_call_id": tc_id,
+                                                },
+                                            )
                                     else:
                                         if tc_id:
                                             tool_owner_by_call_id[tc_id] = (actor, parent_tc_id)

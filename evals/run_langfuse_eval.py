@@ -139,6 +139,7 @@ def run_experiment_preset(
     preset_name: str,
     *,
     tiers: set[str] | None = None,
+    split: str = "all",
     model_name: str | None = None,
     with_llm_judge: bool = False,
     max_concurrency: int = 2,
@@ -152,7 +153,10 @@ def run_experiment_preset(
     )
 
     filtered_cases = [
-        c for c in GOLDEN_CASES if not tiers or c["tier"].upper() in tiers
+        c
+        for c in GOLDEN_CASES
+        if (not tiers or c["tier"].upper() in tiers)
+        and (split == "all" or c.get("split") == split)
     ]
 
     evaluators: list[Any] = [
@@ -279,6 +283,12 @@ def main() -> None:
         default=None,
         help="Optional subset of tiers to run (e.g. A B C D).",
     )
+    parser.add_argument(
+        "--split",
+        choices=["dev", "test", "all"],
+        default="dev",
+        help="Dataset split to evaluate (default: dev).",
+    )
     parser.add_argument("--model", default=None, help="Override OpenRouter model name.")
     parser.add_argument("--with-llm-judge", action="store_true", help="Enable LLM-as-a-Judge evaluator.")
     parser.add_argument("--max-concurrency", type=int, default=2)
@@ -296,6 +306,7 @@ def main() -> None:
         res = run_experiment_preset(
             p,
             tiers=tiers,
+            split=args.split,
             model_name=args.model,
             with_llm_judge=args.with_llm_judge,
             max_concurrency=args.max_concurrency,

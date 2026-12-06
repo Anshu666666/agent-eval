@@ -3,6 +3,8 @@
 from __future__ import annotations
 from typing import Any
 
+from agent.middleware import SubagentSchemaMiddleware
+
 CRITIC_BASE_PROMPT = """You are a Strict Dataset-Agnostic SQL & Data Quality Critic.
 
 ## Your Responsibility
@@ -58,4 +60,5 @@ def build_critic_subagent(
             db_tools["describe_schema"],
             db_tools["profile_column"],
         ],
+        "middleware": [SubagentSchemaMiddleware()],
     }

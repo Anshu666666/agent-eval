@@ -3,6 +3,8 @@
 from __future__ import annotations
 from typing import Any
 
+from agent.middleware import SubagentSchemaMiddleware
+
 SQL_WRITER_BASE_PROMPT = """You are a Read-Only DuckDB SQL Specialist.
 
 ## Your Responsibility
@@ -55,4 +57,5 @@ def build_sql_writer_subagent(
         ),
         "system_prompt": prompt,
         "tools": [db_tools["run_sql"], db_tools["explain_sql"]],
+        "middleware": [SubagentSchemaMiddleware()],
     }
