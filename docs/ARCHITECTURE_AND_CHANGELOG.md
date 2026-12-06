@@ -141,3 +141,88 @@ DeepAgents Orchestrator (`agent/orchestrator.py`)
 
 - Full Python test suite: `.\venv\Scripts\pytest.exe -v` (**13 passed**: 9 in `tests/test_smoke.py` including `test_checkpoint_truncation_preserves_delta_state_and_vfs`, plus 4 in `tests/test_langfuse_integration.py`).
 - Frontend production build: `cd playground; npm run build` (TypeScript + Next.js 16.5.0 Turbopack static prerender passed).
+
+---
+
+## 3. Key Design Decisions & Implementation Details
+
+- **Selective Schema Attachment (`agent/middleware.py`)**:
+  - `SemanticContextMiddleware` loads `semantic_layer/metrics.yaml` into `OlistAgentState` for the orchestrator only.
+  - `SchemaAttachmentMiddleware` parses `[TABLES: t1, t2, ...]` from `task` tool calls, queries DuckDB schema for only those tables, injects them into `attached_schemas` state, and emits `schema_attached` events.
+  - `SubagentSchemaMiddleware` (`wrap_model_call`) injects `attached_schemas` into the subagent's system prompt so `sql_writer` and `critic` avoid exploratory `SELECT *` queries.
+- **Named `run_sql` Tables & Thought vs. Result Separation (`agent/tools/db_tools.py`, `agent/orchestrator.py`)**:
+  - `run_sql(sql, table_name="query_result")` slugifies `table_name` and writes `/results/<table_name>_<id>.csv` into `StateBackend` (persisted in SQLite `checkpoints.db`) plus `tables/<run_id>_<idx>.json` on disk.
+  - All `sql_executed` tables default to **Thought Tables** inside `ChainOfThought`. `sql_writer` ends its response with `[RESULT_TABLES: name1, name2]` (or `none`), which `stream_agent` parses, strips from display output, and emits as `result_tables_selected` before the orchestrator writes its final answer.
+- **Result Table Cards & Inline `[[table:<name>]]` References (`playground/components/ai-elements/`)**:
+  - Promoted Result Tables render as compact square cards above `MarkdownAnswer`; clicking opens a wide `Sheet` (`w-[85vw] sm:max-w-4xl`) with an **Expand/Shrink** toggle (`w-[96vw]`) and **Download CSV** button (`pr-10` header padding prevents overlap with the close `X` button).
+  - `MarkdownAnswer` parses `[[table:<name>]]` (safe with `react-markdown` without `rehype-raw`) into clickable pills that scroll to and highlight Result Tables, or auto-open `ChainOfThought` and scroll to `#thought-table-<name>` for Thought Tables.
+- **Live Top-Level Execution Plan (`plan-queue.tsx`, `message-turn.tsx`)**:
+  - `PlanQueue` is promoted out of `ChainOfThought` to the top of `MessageTurn`, rendering `write_todos` / `plan_updated` events as a compact (`max-w-lg`) coding-agent checklist with `pending` (circle), `in_progress` (blue spinner), and `completed` (emerald check) states.
+- **Conditional One-Shot SQL & Clarification Enforcement**:
+  - When `enable_semantic_layer=True`, `sql_writer` and `critic` receive **One-Shot SQL Mode** instructions.
+  - `_build_orchestrator_prompt` forbids plain-text clarification questions and requires calling `ask_clarification(question, options)` when `enable_clarification=True`.
+- **UI Scrollbar Hygiene (`playground/app/globals.css`)**:
+  - `html, body { height: 100%; overflow: hidden; }` prevents an outer global scrollbar so only internal panes (chat, sidebar, sheets) scroll with custom thin scrollbars.
+
+---
+
+## 3. End-to-End Request & Table Lifecycle (Mermaid)
+
+```mermaid
+flowchart TD
+    U["User Query / Clarification Reply"] --> FE["Next.js 16.5 Playground (SSE)"]
+    FE --> API["FastAPI Server (/api/chat/stream)"]
+    API --> ORC["DeepAgents Orchestrator (write_todos, describe_schema, ask_clarification)"]
+
+    ORC -- "task(subagent_type='sql_writer', '[TABLES: t1, t2]') " --> SA_MID["SchemaAttachmentMiddleware -> SubagentSchemaMiddleware"]
+    SA_MID -- "Emits schema_attached" --> SQL["sql_writer (run_sql(sql, table_name), explain_sql)"]
+    SQL -- "Writes CSV to StateBackend" --> VFS["/results/<table_name>_<id>.csv (SqliteSaver)"]
+    SQL -- "Returns [RESULT_TABLES: ...]" --> PARSE["stream_agent parses & strips tag -> emits result_tables_selected"]
+
+    PARSE --> ORC
+    ORC -- "task(subagent_type='plotter', csv_path)" --> PLOT["plotter (reads VFS CSV via pd.read_csv)"]
+    PLOT --> HTML["Plotly HTML Artifact"]
+
+    ORC -- "Synthesizes answer with [[table:<name>]]" --> FE_OUT["MessageTurn: PlanQueue + Result Table Cards + MarkdownAnswer"]
+```
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant UI as Next.js UI
+    participant Orc as Orchestrator
+    participant SW as sql_writer
+    participant VFS as StateBackend (SqliteSaver)
+
+    User->>UI: Multi-step analytical query
+    UI->>Orc: POST /api/chat/stream
+    Orc->>UI: plan_updated (pending / in_progress)
+    Orc->>SW: task("[TABLES: orders, customers] ...")
+    Note over SW: SubagentSchemaMiddleware injects attached_schemas
+    SW->>VFS: run_sql(sql, table_name="top5_states") -> /results/top5_states_xxxx.csv
+    SW-->>Orc: Summary + [RESULT_TABLES: top5_states]
+    Orc->>UI: result_tables_selected(["top5_states"])
+    Orc->>UI: plan_updated (completed)
+    Orc->>UI: answer_chunk ("As shown in [[table:top5_states]]...")
+    User->>UI: Clicks Result Table card or [[table:top5_states]]
+    UI->>UI: Opens wide Sheet (Expandable + Download CSV) or scrolls & highlights
+```
+
+---
+
+## 4. Nitty-Gritty Design Decisions & Implementation Details
+
+- **Selective Schema Attachment (`agent/middleware.py`)**:
+  - `OlistAgentState` extends DeepAgents state with `semantic_context` and `attached_schemas`.
+  - `SemanticContextMiddleware` loads `semantic_layer/metrics.yaml` into state once; `SchemaAttachmentMiddleware` intercepts `task(...)` calls, parses `[TABLES: t1, t2]` from `description`, populates `attached_schemas`, and emits `schema_attached`.
+  - `SubagentSchemaMiddleware` injects `attached_schemas` into the subagent's system prompt via `wrap_model_call` so `sql_writer` and `critic` write **one-shot SQL** without exploratory `SELECT *` queries.
+- **Thought vs. Result Table Separation (`agent/tools/db_tools.py`, `agent/orchestrator.py`)**:
+  - Every `run_sql(sql, table_name=...)` call slugifies `table_name`, writes `/results/<table_name>_<id>.csv` to `StateBackend`, and saves `tables/<run_id>_<idx>.json` on disk.
+  - By default, all `run_sql` tables are **Thought Tables** inside `ChainOfThought` (collapsed by default, with a CSV download button).
+  - `sql_writer` ends its response with `[RESULT_TABLES: name1, name2]` (or `none`). `stream_agent` parses and strips the tag before forwarding to the orchestrator, emitting `result_tables_selected` so the frontend renders compact square **Result Table cards** above the answer. Clicking a card opens an expandable `Sheet` (`85vw` → `96vw`) with **Download CSV**.
+  - Inline `[[table:<name>]]` pills in `MarkdownAnswer` scroll & highlight Result Tables directly, or auto-open `ChainOfThought` and scroll & highlight Thought Tables.
+- **Live Execution Plan (`PlanQueue`)**:
+  - `TodoListMiddleware` (`write_todos`) emits `plan_updated` events. `MessageTurn` extracts the latest `todos` and renders `PlanQueue` above `ChainOfThought` with `pending` (circle), `in_progress` (blue spinner), and `completed` (emerald check) states.
+- **Clarification Interrupts & Checkpoint Safety**:
+  - `ask_clarification(question, options)` pauses the graph via LangGraph `interrupt()` and resumes via `Command(resume=...)` on the exact SQLite checkpoint.
+  - `truncate_sqlite_checkpoints` safely prunes history while preserving `DeltaChannel` state and `StateBackend` VFS files.
