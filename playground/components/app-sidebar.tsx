@@ -193,10 +193,7 @@ export function AppSidebar({
             <CollapsibleContent>
               <SidebarGroupContent className="flex flex-col gap-2 px-2 pt-1 text-xs">
                 {(
-                  [
-                    ["enable_critic", "Critic Subagent"],
-                    ["enable_semantic_layer", "Semantic Layer (YAML)"],
-                  ] as const
+                  [["enable_critic", "Critic Subagent"]] as const
                 ).map(([key, label]) => (
                   <div
                     key={key}
@@ -218,7 +215,7 @@ export function AppSidebar({
                   </div>
                 ))}
                 <p className="text-[10px] leading-snug text-muted-foreground">
-                  Clarification &amp; SQLite memory stay always active.
+                  Semantic layer, clarification &amp; SQLite memory stay always active.
                 </p>
               </SidebarGroupContent>
             </CollapsibleContent>

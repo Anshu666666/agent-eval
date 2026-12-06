@@ -309,7 +309,7 @@ export function WorkspaceClient() {
     if (nextEffort === "fast") {
       setFlags({
         enable_critic: false,
-        enable_semantic_layer: false,
+        enable_semantic_layer: true,
         enable_clarification: true,
         enable_memory: true,
       })
