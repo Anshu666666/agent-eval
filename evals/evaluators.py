@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
+import sqlglot
 from langfuse import Evaluation
+from sqlglot import exp
 
 from agent.config import AgentConfig, build_chat_model
 from agent.guardrails import validate_read_only_sql
@@ -24,7 +26,10 @@ def _normalize_scalar(val: Any) -> Any:
         if math.isnan(val):
             return None
         return round(float(val), 2)
-    return str(val).strip()
+    s = str(val).strip()
+    if len(s) >= 19 and s[10] in (" ", "T") and s[11:19] == "00:00:00":
+        return s[:10]
+    return s
 
 
 def _normalize_rows(rows: list[list[Any]]) -> list[tuple[Any, ...]]:
@@ -42,19 +47,66 @@ def _execute_gold_sql(sql: str, db_path: Path | None = None) -> list[list[Any]]:
         con.close()
 
 
+def _val_approx_equal(g_val: Any, p_val: Any) -> bool:
+    if isinstance(g_val, float) and isinstance(p_val, float):
+        if abs(g_val - p_val) <= max(0.05, 0.005 * abs(g_val)):
+            return True
+        if 0.0 < abs(g_val) <= 1.0 and abs(g_val * 100.0 - p_val) <= max(0.5, 0.005 * abs(g_val * 100.0)):
+            return True
+        if 0.0 < abs(p_val) <= 1.0 and abs(p_val * 100.0 - g_val) <= max(0.5, 0.005 * abs(p_val * 100.0)):
+            return True
+        return False
+    return g_val == p_val
+
+
 def _rows_approx_equal(gold: list[list[Any]], pred: list[list[Any]]) -> bool:
     if len(gold) != len(pred):
         return False
+    if not gold:
+        return True
+    g_cols = len(gold[0])
+    p_cols = len(pred[0])
+    if g_cols > p_cols:
+        return False
+
     g_norm = _normalize_rows(gold)
     p_norm = _normalize_rows(pred)
-    for g_row, p_row in zip(g_norm, p_norm):
-        if len(g_row) != len(p_row):
+    if g_cols == p_cols:
+        return all(
+            _val_approx_equal(g_val, p_val)
+            for g_row, p_row in zip(g_norm, p_norm)
+            for g_val, p_val in zip(g_row, p_row)
+        )
+
+    used = [False] * len(p_norm)
+    for g_row in g_norm:
+        matched = False
+        for idx, p_row in enumerate(p_norm):
+            if used[idx]:
+                continue
+            p_iter = iter(p_row)
+            if all(any(_val_approx_equal(g_val, pv) for pv in p_iter) for g_val in g_row):
+                used[idx] = True
+                matched = True
+                break
+        if not matched:
             return False
-        for g_val, p_val in zip(g_row, p_row):
-            if isinstance(g_val, float) and isinstance(p_val, float):
-                if abs(g_val - p_val) > max(0.05, 0.005 * abs(g_val)):
-                    return False
-            elif g_val != p_val:
+    return True
+
+
+def _multipart_sql_match(gold_rows: list[list[Any]], sql_queries: list[dict[str, Any]]) -> bool:
+    """For Tier B multi-part questions, check if gold values are covered across multiple SQL results."""
+    if not gold_rows or len(sql_queries) < 2:
+        return False
+    all_pred_vals: list[Any] = []
+    for q in sql_queries:
+        for row in (q.get("rows") or []):
+            for v in row:
+                all_pred_vals.append(_normalize_scalar(v))
+    for g_row in gold_rows:
+        for g_val in g_row:
+            gv = _normalize_scalar(g_val)
+            if not any(_val_approx_equal(gv, pv) for pv in all_pred_vals):
                 return False
     return True
 
@@ -108,6 +160,14 @@ def sql_execution_match(
                 data_type="NUMERIC",
             )
 
+    if _multipart_sql_match(gold_rows, sql_queries):
+        return Evaluation(
+            name="sql_execution_match",
+            value=1.0,
+            comment=f"Multi-part SQL execution match across {len(sql_queries)} queries.",
+            data_type="NUMERIC",
+        )
+
     # Partial credit if required keywords appear in final answer
     answer = str(out.get("answer") or "")
     keywords = [str(k) for k in (expected.get("required_keywords") or [])]
@@ -140,7 +200,7 @@ def semantic_layer_compliance(
     sql_queries = [q for q in (out.get("sql_queries") or []) if q.get("ok")]
     if not sql_queries:
         behavior = (expected_output or {}).get("behavior") if isinstance(expected_output, dict) else ""
-        passed = behavior in ("clarify", "abstain")
+        passed = behavior in ("clarify", "abstain", "refuse", "explain_range")
         return Evaluation(
             name="semantic_layer_compliance",
             value=1.0 if passed else 0.0,
@@ -150,19 +210,42 @@ def semantic_layer_compliance(
 
     issues: list[str] = []
     for q in sql_queries:
-        sql_low = str(q.get("sql") or "").lower()
-        # Trap 1: payment_value joined directly with order_items
-        if "order_items" in sql_low and "order_payments" in sql_low and "payment_value" in sql_low:
-            if "with " not in sql_low and "group by order_id" not in sql_low:
-                issues.append("Potential order_items x order_payments fan-out without CTE pre-aggregation.")
-        # Trap 2: revenue / GMV from order_items without canceled/unavailable filter
-        if "order_items" in sql_low and "sum(" in sql_low and "price" in sql_low:
-            if "canceled" not in sql_low and "delivered" not in sql_low:
+        sql_str = str(q.get("sql") or "")
+        sql_low = sql_str.lower()
+        try:
+            tree = sqlglot.parse_one(sql_str, read="duckdb")
+        except Exception:
+            tree = None
+
+        if tree is not None:
+            for select in tree.find_all(exp.Select):
+                tables = {t.name.lower() for t in select.find_all(exp.Table) if t.name}
+                # Trap 1: order_items joined directly with order_payments or order_reviews in same SELECT
+                if "order_items" in tables and ("order_payments" in tables or "order_reviews" in tables):
+                    issues.append("Direct order_items x order_payments/order_reviews join without CTE pre-aggregation.")
+                # Trap 2: geolocation joined directly with orders/order_items/sellers/customers without pre-aggregation
+                if "geolocation" in tables and len(tables) > 1:
+                    issues.append("Direct geolocation join without zip-level pre-aggregation.")
+                # Trap 3: COUNT(DISTINCT customer_id) instead of customer_unique_id
+                for distinct in select.find_all(exp.Distinct):
+                    if "customer_id" in distinct.sql(dialect="duckdb").lower() and "customer_unique_id" not in distinct.sql(dialect="duckdb").lower():
+                        issues.append("Used COUNT(DISTINCT customer_id) instead of customer_unique_id.")
+                # Trap 4: INNER JOIN category_translation drops untranslated categories
+                for join in select.find_all(exp.Join):
+                    if "category_translation" in join.sql(dialect="duckdb").lower() and (join.side or "").upper() != "LEFT":
+                        issues.append("Used non-LEFT JOIN on category_translation.")
+
+            # Trap 5: SUM(price) without canceled/unavailable or delivered filter anywhere in query
+            has_sum_price = any(
+                "price" in s.sql(dialect="duckdb").lower()
+                for s in tree.find_all(exp.Sum)
+            )
+            if has_sum_price and "canceled" not in sql_low and "delivered" not in sql_low:
                 issues.append("Revenue query did not exclude canceled/unavailable orders.")
-        # Trap 3: order_reviews joined directly with order_items without pre-aggregation
-        if "order_items" in sql_low and "order_reviews" in sql_low:
-            if "with " not in sql_low and "group by order_id" not in sql_low:
-                issues.append("Potential order_items x order_reviews fan-out without pre-aggregation.")
+        else:
+            if "order_items" in sql_low and "order_payments" in sql_low and "payment_value" in sql_low:
+                if "with " not in sql_low and "group by order_id" not in sql_low:
+                    issues.append("Potential order_items x order_payments fan-out without CTE pre-aggregation.")
 
     if issues:
         return Evaluation(

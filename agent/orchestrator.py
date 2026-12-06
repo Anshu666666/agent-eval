@@ -152,7 +152,7 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
             "## Final Answer Formatting & Inline Table References (STRICT)",
             "- **NO raw SQL code:** NEVER include SQL code blocks (```` ```sql ````) in your final answer—all executed SQL is already shown to the user in Chain of Thought.",
             "- **NO duplicate Markdown tables:** NEVER copy/paste Markdown tables (`| col | ... |`) in your final answer for any Result Table—Result Tables are already displayed as interactive square cards above your answer.",
-            "- **MANDATORY `[[table:<table_name>]]` pills:** Whenever you refer to a Result Table or Thought Table in your final answer, you MUST reference it inline using `[[table:<table_name>]]` (e.g. `As shown in [[table:top5_states_revenue_2018]], ...`) so the user can click it to scroll and highlight the table.",
+            "- **MANDATORY `[[table:<table_name>]]` pills:** Whenever you refer to a Result Table or Thought Table in your final answer, you MUST reference it inline using `[[table:<table_name>]]` **without backticks** (e.g. `As shown in [[table:top5_states_revenue_2018]], ...`, NEVER `` `[[table:...]]` ``) so the user can click it to scroll and highlight the table.",
         ]
     )
 

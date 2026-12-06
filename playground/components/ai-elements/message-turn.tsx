@@ -335,8 +335,10 @@ export function MessageTurn({
                           <button
                             id={`result-table-${name}`}
                             type="button"
-                            className={`flex size-28 flex-col justify-between rounded-xl border bg-card p-2.5 text-left transition-all hover:border-blue-500/50 hover:bg-accent/40 ${
-                              isHighlighted ? "ring-2 ring-blue-500 border-blue-500" : "border-border/70"
+                            className={`flex size-28 flex-col justify-between rounded-xl border bg-card p-2.5 text-left transition-all duration-300 hover:border-blue-500/50 hover:bg-accent/40 ${
+                              isHighlighted
+                                ? "scale-[1.04] border-blue-500 ring-2 ring-blue-500 ring-offset-2 ring-offset-background shadow-lg shadow-blue-500/25"
+                                : "border-border/70"
                             }`}
                           />
                         }

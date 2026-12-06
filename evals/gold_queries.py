@@ -362,7 +362,7 @@ GOLD_SQL_AB: dict[str, str] = {
         "SELECT p.product_id, p.product_weight_g, ROUND(AVG(oi.freight_value), 2) AS avg_freight_value "
         "FROM products p JOIN order_items oi ON p.product_id = oi.product_id JOIN orders o ON oi.order_id = o.order_id "
         "WHERE o.order_status NOT IN ('canceled', 'unavailable') AND p.product_weight_g IS NOT NULL "
-        "GROUP BY p.product_id, p.product_weight_g LIMIT 200"
+        "GROUP BY p.product_id, p.product_weight_g ORDER BY p.product_id LIMIT 200"
     ),
     "olist-059": (
         "WITH top_states AS (SELECT c.customer_state FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN customers c ON o.customer_id = c.customer_id "
