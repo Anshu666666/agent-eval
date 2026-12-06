@@ -100,7 +100,7 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
         "- **Direct Schema Inspection (Parallel Tools):** You have `describe_schema` and `profile_column` directly! Omit `table_names` (do NOT pass the string `'None'`) to list all tables, or pass a JSON list like `[\"orders\", \"order_items\"]`. Call `describe_schema` and any independent `profile_column` calls **in parallel in a single turn**.",
         "- **How to delegate to subagents:** You MUST use the `task` tool and pass `subagent_type`! Available `subagent_type` values:",
         "  - `task(subagent_type=\"sql_writer\", description=\"[TABLES: table1, table2]\\n...\")`",
-        "  - `task(subagent_type=\"critic\", description=\"[TABLES: table1, table2]\\n...\")`",
+        *(["  - `task(subagent_type=\"critic\", description=\"[TABLES: table1, table2]\\n...\")`"] if config.enable_critic else []),
         "  - `task(subagent_type=\"plotter\", description=\"...\")`",
         "  NEVER call `sql_writer`, `critic`, or `plotter` directly as a tool name—always call `task` with `subagent_type`.",
         "- **Selective Schema Attachment (CRITICAL):** Whenever you call `task` for `sql_writer` or `critic`, include `[TABLES: t1, t2, ...]` at the start of `description` listing ONLY the tables needed for that question. The system will automatically attach those exact DuckDB table schemas into the subagent's state so it does NOT need exploratory `SELECT *` queries.",

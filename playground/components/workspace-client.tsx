@@ -183,6 +183,55 @@ export function WorkspaceClient() {
   const [threads, setThreads] = React.useState<ThreadSummary[]>([])
   const [traces, setTraces] = React.useState<TraceSummary[]>([])
   const [isLoadingHistory, setIsLoadingHistory] = React.useState(true)
+  const [replayState, setReplayState] = React.useState<{
+    turnId: string
+    runId: string
+    question: string
+    model?: string
+    allEvents: RunEvent[]
+    cursor: number
+    playing: boolean
+    speed: 1 | 2 | 4
+  } | null>(null)
+
+  React.useEffect(() => {
+    if (!replayState) return
+    const { turnId, runId, question, model, allEvents, cursor } = replayState
+    const slice = allEvents.slice(0, cursor)
+    const replayTurn = buildTurnFromEvents(
+      turnId,
+      runId,
+      "",
+      slice,
+      `Trace replay · ${runId.slice(0, 8)}`
+    )
+    if (!replayTurn.question && question) replayTurn.question = question
+    if (!replayTurn.model && model) replayTurn.model = model
+    if (cursor < allEvents.length) {
+      replayTurn.status = "running"
+    }
+    setTurns([replayTurn])
+  }, [replayState])
+
+  React.useEffect(() => {
+    if (!replayState || !replayState.playing) return
+    if (replayState.cursor >= replayState.allEvents.length) {
+      setReplayState((prev) => (prev ? { ...prev, playing: false } : null))
+      return
+    }
+    const timer = setInterval(() => {
+      setReplayState((prev) => {
+        if (!prev || !prev.playing) return prev
+        const next = Math.min(prev.cursor + 1, prev.allEvents.length)
+        return {
+          ...prev,
+          cursor: next,
+          playing: next < prev.allEvents.length,
+        }
+      })
+    }, Math.round(550 / replayState.speed))
+    return () => clearInterval(timer)
+  }, [replayState])
   const [isClearingHistory, setIsClearingHistory] = React.useState(false)
 
   const [turns, setTurns] = React.useState<ChatTurn[]>([])
@@ -599,20 +648,16 @@ export function WorkspaceClient() {
 
     try {
       const events = await fetchTraceEvents(trace.run_id)
-      const replayTurn = buildTurnFromEvents(
-        `replay_${trace.run_id}_${createTurnId()}`,
-        trace.run_id,
-        "",
-        events,
-        `Trace replay · ${trace.run_id.slice(0, 8)}`
-      )
-      if (!replayTurn.question && trace.question) {
-        replayTurn.question = trace.question
-      }
-      if (!replayTurn.model && trace.model) {
-        replayTurn.model = trace.model
-      }
-      setTurns([replayTurn])
+      setReplayState({
+        turnId: `replay_${trace.run_id}_${createTurnId()}`,
+        runId: trace.run_id,
+        question: trace.question ?? "",
+        model: trace.model,
+        allEvents: events,
+        cursor: events.length > 0 ? 1 : 0,
+        playing: events.length > 1,
+        speed: 1,
+      })
     } catch (err) {
       toast.add({
         title: "Failed to replay trace",
@@ -843,6 +888,114 @@ export function WorkspaceClient() {
 
         {/* Main Workspace Body */}
         {activeTab === "chat" && (
+          <>
+            {replayState && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <Badge variant="secondary" className="font-mono text-[10px]">
+                    REPLAY
+                  </Badge>
+                  <span className="font-mono text-muted-foreground">
+                    Step {replayState.cursor} / {replayState.allEvents.length}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={replayState.cursor <= 1}
+                    onClick={() =>
+                      setReplayState((prev) =>
+                        prev
+                          ? { ...prev, playing: false, cursor: Math.max(1, prev.cursor - 1) }
+                          : null
+                      )
+                    }
+                  >
+                    Prev
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="xs"
+                    onClick={() =>
+                      setReplayState((prev) => {
+                        if (!prev) return null
+                        if (prev.cursor >= prev.allEvents.length) {
+                          return { ...prev, cursor: 1, playing: true }
+                        }
+                        return { ...prev, playing: !prev.playing }
+                      })
+                    }
+                  >
+                    {replayState.playing
+                      ? "Pause"
+                      : replayState.cursor >= replayState.allEvents.length
+                        ? "Restart"
+                        : "Play"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={replayState.cursor >= replayState.allEvents.length}
+                    onClick={() =>
+                      setReplayState((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              playing: false,
+                              cursor: Math.min(prev.allEvents.length, prev.cursor + 1),
+                            }
+                          : null
+                      )
+                    }
+                  >
+                    Next
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() =>
+                      setReplayState((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              speed: prev.speed === 1 ? 2 : prev.speed === 2 ? 4 : 1,
+                            }
+                          : null
+                      )
+                    }
+                  >
+                    {replayState.speed}x
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() =>
+                      setReplayState((prev) =>
+                        prev
+                          ? { ...prev, playing: false, cursor: prev.allEvents.length }
+                          : null
+                      )
+                    }
+                  >
+                    Skip to End
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => setReplayState(null)}
+                  >
+                    Exit Replay
+                  </Button>
+                </div>
+              </div>
+            )}
           <div className="flex min-h-0 flex-1 flex-col">
             <MessageScrollerProvider autoScroll>
               <MessageScroller className="min-h-0 flex-1">

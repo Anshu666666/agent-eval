@@ -367,8 +367,31 @@ export function ChainOfThought({
     summaryParts.push(`${model.subagentCount} subagents`)
   }
 
+  let liveStatus = "Executing analytical chain of thought"
+  if (isRunning && events.length > 0) {
+    const lastEv = events[events.length - 1]
+    const p = lastEv.payload ?? {}
+    if (lastEv.event_type === "tool_call_started") {
+      const sa = typeof p.subagent === "string" ? p.subagent : ""
+      const tool = typeof p.tool === "string" ? p.tool : "tool"
+      liveStatus = sa ? `Subagent ${sa} executing ${tool}...` : `Executing ${tool}...`
+    } else if (lastEv.event_type === "subagent_started") {
+      const sa = typeof p.subagent === "string" ? p.subagent : "subagent"
+      liveStatus = `Subagent ${sa} running...`
+    } else if (lastEv.event_type === "schema_attached") {
+      liveStatus = "Attaching table schemas..."
+    } else if (lastEv.event_type === "sql_executed") {
+      const tbl = typeof p.table_name === "string" ? p.table_name : "query"
+      liveStatus = `Executed SQL (${tbl})...`
+    } else if (lastEv.event_type === "plan_updated") {
+      liveStatus = "Updating execution plan..."
+    } else if (lastEv.event_type === "plot_generated") {
+      liveStatus = "Generated interactive chart..."
+    }
+  }
+
   const headerTitle = isRunning
-    ? "Executing analytical chain of thought"
+    ? liveStatus
     : model.hasError
       ? "Chain of thought finished with warnings"
       : "Chain of thought"
