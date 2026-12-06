@@ -222,6 +222,16 @@ export function MarkdownAnswer({
               {renderWithCitations(children, citationMap, onInspectCitation, onSelectTableRef)}
             </p>
           ),
+          em: ({ children }) => (
+            <em>
+              {renderWithCitations(children, citationMap, onInspectCitation, onSelectTableRef)}
+            </em>
+          ),
+          strong: ({ children }) => (
+            <strong className="font-semibold">
+              {renderWithCitations(children, citationMap, onInspectCitation, onSelectTableRef)}
+            </strong>
+          ),
           ul: ({ children }) => (
             <ul className="my-1 ml-5 flex list-disc flex-col gap-1.5">
               {children}
