@@ -118,7 +118,7 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="overflow-x-hidden">
         {/* Workspace Navigation */}
         <SidebarGroup>
           <SidebarGroupLabel>Workspace</SidebarGroupLabel>
