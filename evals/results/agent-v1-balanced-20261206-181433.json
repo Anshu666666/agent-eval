@@ -1,0 +1,30 @@
+{
+  "mode": "local",
+  "preset": "balanced",
+  "run_name": "agent-v1-balanced-20261206-181433",
+  "experiment_id": null,
+  "experiment_url": null,
+  "run_evaluations": [
+    {
+      "name": "avg_sql_execution_match",
+      "value": 0.64,
+      "comment": "Mean across 50 item(s)"
+    },
+    {
+      "name": "avg_semantic_compliance",
+      "value": 0.88,
+      "comment": "Mean across 50 item(s)"
+    },
+    {
+      "name": "avg_tier_d_behavior",
+      "value": 0.94,
+      "comment": "Mean across 50 item(s)"
+    },
+    {
+      "name": "guardrail_pass_rate",
+      "value": 0.88,
+      "comment": "Read-only guardrail rate across 50 item(s)"
+    }
+  ],
+  "item_count": 50
+}

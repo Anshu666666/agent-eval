@@ -33,6 +33,7 @@ import { ConfirmationCard } from "@/components/ai-elements/confirmation-card"
 import { FileTreeTerminal } from "@/components/ai-elements/file-tree-terminal"
 import type { CitationItem } from "@/components/ai-elements/inline-citation"
 import { MarkdownAnswer } from "@/components/ai-elements/markdown-answer"
+import { PlanQueue, type PlanTodoItem } from "@/components/ai-elements/plan-queue"
 import { PlotlyChartCard } from "@/components/ai-elements/plotly-chart-card"
 import { Sources, type VerifiedSourceItem } from "@/components/ai-elements/sources"
 import { downloadSqlResultCsv } from "@/components/ai-elements/tool-trace"
@@ -247,6 +248,29 @@ export function MessageTurn({
           </Avatar>
         </MessageAvatar>
         <MessageContent className="gap-3">
+          {/* Live Execution Plan Checklist (from write_todos / plan_updated) */}
+          {(() => {
+            let latestTodos: PlanTodoItem[] = []
+            for (const ev of turn.events) {
+              if (ev.event_type === "plan_updated" && Array.isArray(ev.payload.todos)) {
+                latestTodos = (ev.payload.todos as Array<Record<string, unknown>>).map((t) => ({
+                  content: String(t.content ?? ""),
+                  status:
+                    t.status === "completed" || t.status === "in_progress"
+                      ? t.status
+                      : "pending",
+                }))
+              }
+            }
+            if (latestTodos.length === 0) return null
+            return (
+              <PlanQueue
+                todos={latestTodos}
+                isRunning={turn.status === "running"}
+              />
+            )
+          })()}
+
           {/* AI Element: Chain of Thought (Reasoning + Plan/Queue + Tasks + Subagents + Tools + StackTrace) */}
           <ChainOfThought
             events={turn.events}

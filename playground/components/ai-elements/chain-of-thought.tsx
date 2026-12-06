@@ -411,14 +411,6 @@ export function ChainOfThought({
               />
             )}
 
-            {model.todos.length > 0 && (
-              <PlanQueue
-                todos={model.todos}
-                isRunning={isRunning}
-                defaultOpen={false}
-              />
-            )}
-
             {model.tasks.map((task) => (
               <TaskTrace
                 key={task.id}
