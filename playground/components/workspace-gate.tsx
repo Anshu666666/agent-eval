@@ -12,9 +12,5 @@ export function WorkspaceGate() {
   );
 
   if (!isPlayground) return null;
-  return (
-    <div className="relative z-10 flex min-h-screen w-full flex-col">
-      <WorkspaceClient />
-    </div>
-  );
+  return <WorkspaceClient />;
 }
