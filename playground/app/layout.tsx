@@ -19,9 +19,18 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Olist Analytics Agent • shadcn/ui AI Elements",
+  title: "eval_lens • Text-to-SQL & Calibrated Evaluation Harness",
   description:
-    "Next-generation playground rebuilt purely with default shadcn/ui Base components and AI Elements.",
+    "End-to-end Text-to-SQL & Visual Analytics Agent paired with sqlglot AST guardrails, DuckDB Verifier Judges, and Rogan-Gladen calibration.",
+  icons: {
+    icon: "/icon.svg",
+  },
+  openGraph: {
+    title: "eval_lens • Text-to-SQL & Calibrated Evaluation Harness",
+    description:
+      "Measure silent wrong answers, AST compliance, and statistical judge calibration over 100k Olist orders.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({

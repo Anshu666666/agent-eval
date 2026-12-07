@@ -73,20 +73,20 @@ export default function HomePage() {
       <div className="min-h-screen bg-background text-foreground">
         {/* Top Nav */}
         <header className="fixed inset-x-0 top-0 z-40">
-          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-            <Link href="/" className="font-mono text-base font-bold tracking-tight">
-              eval<span className="text-amber-500">_lens</span>
+          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
+            <Link href="/" className="font-mono text-sm sm:text-base font-bold tracking-tight text-white">
+              eval<span className="text-amber-400">_lens</span>
             </Link>
-            <nav className="flex items-center gap-6 text-sm font-medium text-muted-foreground">
-              <Link href="/" className="text-foreground transition">
+            <nav className="flex items-center gap-3 sm:gap-5 text-xs sm:text-sm font-medium text-white/85">
+              <Link href="/" className="text-white transition">
                 Home
               </Link>
-              <Link href="/blog" className="hover:text-foreground transition">
+              <Link href="/blog" className="hover:text-white transition">
                 Blog
               </Link>
               <Link
                 href="/chat"
-                className="rounded-md bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
+                className="rounded-md bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
               >
                 Playground
               </Link>
@@ -94,7 +94,7 @@ export default function HomePage() {
                 href="https://github.com/Anshu666666/agent-eval"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/30 px-3 py-1 font-mono text-xs text-white backdrop-blur-sm transition hover:bg-black/50"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/30 px-3 py-1 font-mono text-xs text-white backdrop-blur-sm transition hover:bg-black/50"
               >
                 GitHub
               </a>
@@ -263,15 +263,25 @@ export default function HomePage() {
                 Built by <span className="font-mono text-zinc-200">@Anshu666666</span> · Text-to-SQL &amp; Visual Analytics Agent
               </p>
             </div>
-            <div className="flex flex-wrap gap-6 text-sm text-zinc-300">
+            <div className="flex flex-wrap justify-center gap-5 text-sm text-zinc-300">
               <Link href="/blog" className="hover:text-white">Architecture</Link>
-              <Link href="/chat" className="hover:text-white">Chat</Link>
-              <Link href="/evals" className="hover:text-white">Evals</Link>
-              <Link href="/data" className="hover:text-white">Data</Link>
-              <Link href="/traces" className="hover:text-white">Traces</Link>
+              <Link href="/chat" className="hover:text-white">Playground</Link>
+              <Link href="/privacy" className="hover:text-white">Privacy</Link>
+              <Link href="/terms" className="hover:text-white">Terms</Link>
             </div>
           </div>
         </footer>
+
+        {/* Sticky Mobile CTA */}
+        <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-border bg-background/90 px-4 py-2.5 backdrop-blur-md sm:hidden">
+          <span className="font-mono text-xs text-muted-foreground">eval_lens · Olist</span>
+          <Link
+            href="/chat"
+            className="rounded-lg bg-amber-500 px-4 py-1.5 text-xs font-semibold text-slate-950"
+          >
+            Open Playground
+          </Link>
+        </div>
       </div>
     </ScrollProgressProvider>
   );
