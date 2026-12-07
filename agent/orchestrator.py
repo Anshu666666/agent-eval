@@ -130,10 +130,9 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
             "- If the question asks for concepts, metrics, or columns that do not exist in the inspected database schema or active semantic layer, clearly state that the database does not contain that data and do NOT invent estimates.",
         ]
     )
-    if config.enable_clarification:
-        parts.append(
-            "- If a question is genuinely ambiguous (e.g., unclear timeframe, ambiguous metric definition, or multiple possible grouping columns in the inspected schema), ALWAYS call `ask_clarification(question, options)` — NEVER ask clarification questions in plain text. Do NOT ask if the answer is already inferable from the schema or semantic layer."
-        )
+    parts.append(
+        "- If a question is genuinely ambiguous (e.g., unclear timeframe, ambiguous metric definition, or multiple possible grouping columns in the inspected schema), ALWAYS call `ask_clarification(question, options)` — NEVER ask clarification questions in plain text. Do NOT ask if the answer is already inferable from the schema or semantic layer."
+    )
 
     if semantic_text:
         parts.extend(
@@ -210,9 +209,8 @@ def build_agent(
     orchestrator_tools: list[Any] = [
         db_tools["describe_schema"],
         db_tools["profile_column"],
+        ask_clarification,
     ]
-    if cfg.enable_clarification:
-        orchestrator_tools.append(ask_clarification)
 
     ckpt = checkpointer or get_checkpointer(cfg)
     mem_store = store or get_memory_store(cfg)
