@@ -866,7 +866,7 @@ export function WorkspaceClient() {
 
       <SidebarInset className="flex h-dvh min-w-0 flex-col overflow-hidden">
         {/* Top Bar */}
-        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background px-3 md:px-4">
+        <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background px-3 md:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />
@@ -957,7 +957,7 @@ export function WorkspaceClient() {
         {activeTab === "chat" && (
           <>
             {replayState && (
-              <div className="shrink-0 border-b border-blue-500/30 bg-blue-500/[0.07]">
+              <div className="relative z-20 shrink-0 border-b border-blue-500/30 bg-background">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs">
                   <div className="flex items-center gap-2.5">
                     <span className="inline-flex items-center gap-1.5 rounded-md border border-blue-500/40 bg-blue-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-blue-400">
@@ -1180,7 +1180,7 @@ export function WorkspaceClient() {
             </MessageScrollerProvider>
 
             {/* Composer Footer */}
-            <div className="shrink-0 border-t bg-background px-4 py-3">
+            <div className="relative z-20 shrink-0 border-t bg-background px-4 py-3">
               <div className="mx-auto flex w-full max-w-4xl flex-col gap-2">
                 <SuggestionBar
                   suggestions={SUGGESTED_PROMPTS}
