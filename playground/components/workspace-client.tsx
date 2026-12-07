@@ -723,7 +723,7 @@ export function WorkspaceClient() {
   )
 
   const handleLoadTrace = async (trace: TraceSummary) => {
-    router.push(`/traces?traceId=${encodeURIComponent(trace.run_id)}`)
+    router.push(`/?traceId=${encodeURIComponent(trace.run_id)}`)
     await loadTraceById(trace.run_id, trace.question ?? "", trace.model)
   }
 

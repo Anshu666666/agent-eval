@@ -516,7 +516,7 @@ export function DataExplorer({
           ) : (
             <div className="overflow-hidden rounded-lg border">
               <Table>
-                <TableHeader>
+                <TableHeader className="bg-muted/70">
                   {table.getHeaderGroups().map((headerGroup) => (
                     <TableRow key={headerGroup.id}>
                       {headerGroup.headers.map((header) => (
