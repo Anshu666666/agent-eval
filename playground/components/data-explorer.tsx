@@ -298,63 +298,124 @@ export function DataExplorer({
         )}
       </div>
 
-      {/* Dataset Table Square Cards Grid */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {tables.map((tbl, idx) => {
-          const isExpanded = tbl.name === activeTable
-          const accent = TABLE_ACCENTS[idx % TABLE_ACCENTS.length]
-          return (
-            <button
-              key={tbl.name}
-              type="button"
-              onClick={() => {
-                setGlobalFilter("")
-                onSelectTable(isExpanded ? "" : tbl.name)
-              }}
-              aria-expanded={isExpanded}
-              className={`group flex aspect-square flex-col justify-between rounded-xl border p-3.5 text-left transition-all ${
-                isExpanded
-                  ? "border-blue-500/60 bg-blue-500/8 ring-2 ring-blue-500/20 shadow-sm dark:bg-blue-500/10"
-                  : "border-border bg-card hover:border-blue-500/40 hover:bg-muted/40 hover:shadow-xs"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span
-                  className={`inline-flex size-8 items-center justify-center rounded-lg border ${accent}`}
-                >
-                  <Table2Icon className="size-4" />
-                </span>
-                <ChevronDownIcon
-                  className={`size-4 text-muted-foreground transition-transform ${
-                    isExpanded
-                      ? "rotate-180 text-blue-600 dark:text-blue-400"
-                      : "group-hover:text-foreground"
-                  }`}
-                />
-              </div>
+      {/* Warehouse Summary Banner */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="flex items-center justify-between rounded-xl border bg-gradient-to-br from-sky-500/8 via-background to-background p-4 shadow-xs">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Olist Tables
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
+              {tables.length}
+            </p>
+          </div>
+          <span className="inline-flex size-10 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+            <DatabaseIcon className="size-5" />
+          </span>
+        </div>
 
-              <div className="flex flex-col gap-1.5">
-                <span className="font-mono text-xs font-semibold tracking-tight break-all text-foreground">
-                  {tbl.name}
-                </span>
-                <div className="flex flex-wrap items-center gap-1">
-                  <Badge
-                    variant="outline"
-                    className="h-4 border-border/80 bg-background/70 px-1.5 font-mono text-[10px] tabular-nums"
+        <div className="flex items-center justify-between rounded-xl border bg-gradient-to-br from-emerald-500/8 via-background to-background p-4 shadow-xs">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Total Warehouse Rows
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
+              {tables.reduce((sum, t) => sum + t.row_count, 0).toLocaleString()}
+            </p>
+          </div>
+          <span className="inline-flex size-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <Table2Icon className="size-5" />
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between rounded-xl border bg-gradient-to-br from-amber-500/8 via-background to-background p-4 shadow-xs">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Total Schema Columns
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
+              {tables.reduce((sum, t) => sum + t.columns.length, 0)}
+            </p>
+          </div>
+          <span className="inline-flex size-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <Columns3Icon className="size-5" />
+          </span>
+        </div>
+      </div>
+
+      {/* Dataset Table Cards Grid */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {(() => {
+          const maxRows = Math.max(...tables.map((t) => t.row_count), 1)
+          return tables.map((tbl, idx) => {
+            const isExpanded = tbl.name === activeTable
+            const accent = TABLE_ACCENTS[idx % TABLE_ACCENTS.length]
+            const volumePct = Math.max(6, Math.round((tbl.row_count / maxRows) * 100))
+            return (
+              <button
+                key={tbl.name}
+                type="button"
+                onClick={() => {
+                  setGlobalFilter("")
+                  onSelectTable(isExpanded ? "" : tbl.name)
+                }}
+                aria-expanded={isExpanded}
+                className={`group relative flex flex-col justify-between gap-3 overflow-hidden rounded-xl border p-3.5 text-left transition-all ${
+                  isExpanded
+                    ? "border-blue-500/60 bg-blue-500/8 ring-2 ring-blue-500/20 shadow-sm dark:bg-blue-500/10"
+                    : "border-border bg-card hover:-translate-y-0.5 hover:border-blue-500/40 hover:bg-muted/40 hover:shadow-sm"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span
+                    className={`inline-flex size-8 items-center justify-center rounded-lg border ${accent}`}
                   >
-                    {tbl.row_count.toLocaleString()} rows
-                  </Badge>
-                  <Badge
-                    variant="outline"
-                    className="h-4 border-border/80 bg-background/70 px-1.5 font-mono text-[10px] tabular-nums"
-                  >
-                    {tbl.columns.length} cols
-                  </Badge>
+                    <Table2Icon className="size-4" />
+                  </span>
+                  <ChevronDownIcon
+                    className={`size-4 text-muted-foreground transition-transform ${
+                      isExpanded
+                        ? "rotate-180 text-blue-600 dark:text-blue-400"
+                        : "group-hover:text-foreground"
+                    }`}
+                  />
                 </div>
-              </div>
-            </button>
-          )
-        })}
+
+                <div className="flex flex-col gap-1.5">
+                  <span className="font-mono text-xs font-semibold tracking-tight break-all text-foreground">
+                    {tbl.name}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Badge
+                      variant="outline"
+                      className="h-4 border-border/80 bg-background/70 px-1.5 font-mono text-[10px] tabular-nums"
+                    >
+                      {tbl.row_count.toLocaleString()} rows
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className="h-4 border-border/80 bg-background/70 px-1.5 font-mono text-[10px] tabular-nums"
+                    >
+                      {tbl.columns.length} cols
+                    </Badge>
+                  </div>
+                </div>
+
+                {/* Relative row-volume bar */}
+                <div className="space-y-1">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        isExpanded ? "bg-blue-500" : "bg-primary/50 group-hover:bg-primary/80"
+                      }`}
+                      style={{ width: `${volumePct}%` }}
+                    />
+                  </div>
+                </div>
+              </button>
+            )
+          })
+        })()}
       </div>
 
       {activeTable && (
