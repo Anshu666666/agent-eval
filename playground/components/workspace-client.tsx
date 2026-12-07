@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { usePathname, useRouter } from "next/navigation"
 import {
   PauseIcon,
   PlayIcon,
@@ -169,7 +170,26 @@ export function WorkspaceClient() {
     null
   )
 
-  const [activeTab, setActiveTab] = React.useState<WorkspaceTab>("chat")
+  const pathname = usePathname()
+  const router = useRouter()
+
+  const activeTab: WorkspaceTab = React.useMemo(() => {
+    const segment = pathname?.split("/")[1]
+    if (segment === "data" || segment === "traces" || segment === "evals") {
+      return segment
+    }
+    return "chat"
+  }, [pathname])
+
+  const setActiveTab = React.useCallback(
+    (tab: WorkspaceTab) => {
+      const target = tab === "chat" ? "/" : `/${tab}`
+      if (pathname !== target) {
+        router.push(target)
+      }
+    },
+    [pathname, router]
+  )
   const [commandOpen, setCommandOpen] = React.useState(false)
 
   const [models, setModels] = React.useState<FreeModel[]>(FALLBACK_MODELS)

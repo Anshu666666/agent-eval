@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/toast";
+import { WorkspaceClient } from "@/components/workspace-client";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -40,7 +41,10 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <TooltipProvider>
-            <Toaster>{children}</Toaster>
+            <Toaster>
+              <WorkspaceClient />
+              {children}
+            </Toaster>
           </TooltipProvider>
         </ThemeProvider>
       </body>
