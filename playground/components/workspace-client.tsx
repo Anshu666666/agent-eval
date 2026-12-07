@@ -1,6 +1,13 @@
 "use client"
 
 import * as React from "react"
+import {
+  PauseIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  SkipBackIcon,
+  SkipForwardIcon,
+} from "lucide-react"
 import { motion } from "motion/react"
 import { useTheme } from "next-themes"
 import {
@@ -191,7 +198,7 @@ export function WorkspaceClient() {
     allEvents: RunEvent[]
     cursor: number
     playing: boolean
-    speed: 1 | 2 | 4
+    speed: 0.5 | 1 | 2 | 4
   } | null>(null)
 
   React.useEffect(() => {
@@ -890,109 +897,139 @@ export function WorkspaceClient() {
         {activeTab === "chat" && (
           <>
             {replayState && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="font-mono text-[10px]">
-                    REPLAY
-                  </Badge>
-                  <span className="font-mono text-muted-foreground">
-                    Step {replayState.cursor} / {replayState.allEvents.length}
-                  </span>
+              <div className="shrink-0 border-b border-blue-500/30 bg-blue-500/[0.07]">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-blue-500/40 bg-blue-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-blue-400">
+                      <span
+                        className={`size-1.5 rounded-full bg-blue-400 ${
+                          replayState.playing ? "animate-ping" : ""
+                        }`}
+                      />
+                      REPLAY MODE
+                    </span>
+                    <span className="font-mono text-foreground/90 tabular-nums">
+                      Step {replayState.cursor} / {replayState.allEvents.length}
+                    </span>
+                    {replayState.allEvents[replayState.cursor - 1] && (
+                      <span className="hidden rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
+                        {replayState.allEvents[replayState.cursor - 1].event_type}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-xs"
+                      title="Previous step"
+                      disabled={replayState.cursor <= 1}
+                      onClick={() =>
+                        setReplayState((prev) =>
+                          prev
+                            ? { ...prev, playing: false, cursor: Math.max(1, prev.cursor - 1) }
+                            : null
+                        )
+                      }
+                    >
+                      <SkipBackIcon className="size-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="default"
+                      size="icon-xs"
+                      title={
+                        replayState.playing
+                          ? "Pause"
+                          : replayState.cursor >= replayState.allEvents.length
+                            ? "Restart"
+                            : "Play"
+                      }
+                      onClick={() =>
+                        setReplayState((prev) => {
+                          if (!prev) return null
+                          if (prev.cursor >= prev.allEvents.length) {
+                            return { ...prev, cursor: 1, playing: true }
+                          }
+                          return { ...prev, playing: !prev.playing }
+                        })
+                      }
+                    >
+                      {replayState.playing ? (
+                        <PauseIcon className="size-3.5" />
+                      ) : replayState.cursor >= replayState.allEvents.length ? (
+                        <RotateCcwIcon className="size-3.5" />
+                      ) : (
+                        <PlayIcon className="size-3.5" />
+                      )}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-xs"
+                      title="Next step"
+                      disabled={replayState.cursor >= replayState.allEvents.length}
+                      onClick={() =>
+                        setReplayState((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                playing: false,
+                                cursor: Math.min(prev.allEvents.length, prev.cursor + 1),
+                              }
+                            : null
+                        )
+                      }
+                    >
+                      <SkipForwardIcon className="size-3.5" />
+                    </Button>
+                    <select
+                      aria-label="Replay speed"
+                      value={replayState.speed}
+                      onChange={(e) => {
+                        const val = Number(e.target.value) as 0.5 | 1 | 2 | 4
+                        setReplayState((prev) => (prev ? { ...prev, speed: val } : null))
+                      }}
+                      className="h-6 rounded-md border border-border bg-background px-1.5 font-mono text-[11px] text-foreground outline-none focus:border-blue-500"
+                    >
+                      <option value={0.5}>0.5x</option>
+                      <option value={1}>1x</option>
+                      <option value={2}>2x</option>
+                      <option value={4}>4x</option>
+                    </select>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() =>
+                        setReplayState((prev) =>
+                          prev
+                            ? { ...prev, playing: false, cursor: prev.allEvents.length }
+                            : null
+                        )
+                      }
+                    >
+                      Skip to End
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => setReplayState(null)}
+                    >
+                      Exit Replay
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    disabled={replayState.cursor <= 1}
-                    onClick={() =>
-                      setReplayState((prev) =>
-                        prev
-                          ? { ...prev, playing: false, cursor: Math.max(1, prev.cursor - 1) }
-                          : null
-                      )
-                    }
-                  >
-                    Prev
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="default"
-                    size="xs"
-                    onClick={() =>
-                      setReplayState((prev) => {
-                        if (!prev) return null
-                        if (prev.cursor >= prev.allEvents.length) {
-                          return { ...prev, cursor: 1, playing: true }
-                        }
-                        return { ...prev, playing: !prev.playing }
-                      })
-                    }
-                  >
-                    {replayState.playing
-                      ? "Pause"
-                      : replayState.cursor >= replayState.allEvents.length
-                        ? "Restart"
-                        : "Play"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    disabled={replayState.cursor >= replayState.allEvents.length}
-                    onClick={() =>
-                      setReplayState((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              playing: false,
-                              cursor: Math.min(prev.allEvents.length, prev.cursor + 1),
-                            }
-                          : null
-                      )
-                    }
-                  >
-                    Next
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    onClick={() =>
-                      setReplayState((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              speed: prev.speed === 1 ? 2 : prev.speed === 2 ? 4 : 1,
-                            }
-                          : null
-                      )
-                    }
-                  >
-                    {replayState.speed}x
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    onClick={() =>
-                      setReplayState((prev) =>
-                        prev
-                          ? { ...prev, playing: false, cursor: prev.allEvents.length }
-                          : null
-                      )
-                    }
-                  >
-                    Skip to End
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => setReplayState(null)}
-                  >
-                    Exit Replay
-                  </Button>
+                <div className="h-0.5 w-full bg-white/10">
+                  <div
+                    className="h-full bg-white transition-all duration-300 ease-out"
+                    style={{
+                      width: `${Math.round(
+                        (replayState.cursor / Math.max(1, replayState.allEvents.length)) * 100
+                      )}%`,
+                    }}
+                  />
                 </div>
               </div>
             )}
@@ -1088,9 +1125,17 @@ export function WorkspaceClient() {
                 <PromptInput
                   value={input}
                   onChange={setInput}
-                  onSubmit={() => submitQuery(input)}
+                  onSubmit={() => {
+                    if (!replayState) submitQuery(input)
+                  }}
                   onStop={() => abortRef.current?.abort()}
                   isStreaming={isBusy}
+                  disabled={Boolean(replayState)}
+                  placeholder={
+                    replayState
+                      ? "Chat replay is running — exit replay to send a message..."
+                      : undefined
+                  }
                   models={models}
                   selectedModelId={selectedModelId}
                   onModelChange={setSelectedModelId}

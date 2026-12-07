@@ -159,3 +159,8 @@ body {
 *::-webkit-scrollbar-thumb:hover {
   background-color: rgba(155, 155, 155, 0.55);
 }
+
+/* Smooth scrolling across internal panes to reduce jitter */
+.overflow-y-auto {
+  scroll-behavior: smooth;
+}
