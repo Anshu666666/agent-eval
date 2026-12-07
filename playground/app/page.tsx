@@ -95,7 +95,7 @@ export default function HomePage() {
         </header>
 
         {/* Hero Section (CloudSky + TypingText) */}
-        <section className="relative flex min-h-[78vh] w-full items-center justify-center overflow-hidden border-b border-border">
+        <section className="relative z-10 flex min-h-[78vh] w-full items-center justify-center overflow-hidden border-b border-border">
           <div className="absolute inset-0 z-0">
             <CloudSky
               background="#1B3B6F"
