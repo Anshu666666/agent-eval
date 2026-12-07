@@ -30,8 +30,8 @@
 | Optional large schema | **TPC-DS** (24 tables) | Used only for Day 5 schema-linking experiments |
 | Agent framework | **DeepAgents (LangGraph/LangChain)** | User has prior experience with it |
 | Final deliverable | **Public playground UI** (section 5A) built with the owner's shadcn/ui **AI Elements** library | Lets a recruiter see the agent run and the eval evidence without reading code |
-| Eval & observability platform | **Langfuse v5** (tracing + Datasets + Experiments + custom evaluators) | Replaced manual custom eval harness + `jevals` with industry-standard trace/experiment tracking |
-| Extra judge type | **LLM-as-Judge via Langfuse evaluator** (+ planned SQL-backed Verifier Judge & optional decision-model comparison) | Keeps evals unified in Langfuse Experiments & Annotation Queues |
+| Eval & observability platform | **Langfuse v5** (tracing + Datasets + Experiments + custom evaluators) | Replaced manual custom eval harness with industry-standard trace/experiment tracking |
+| Extra judge type | **LLM-as-Judge + SQL-backed Verifier Judge** | Keeps evals unified in Langfuse Experiments & Annotation Queues, plus live `/evals` UI |
 | Rejected options | OSS issue triage agent (point-in-time repo snapshots too complex for a learning project); Northwind/Chinook (too clean, agent barely fails); customer support, invoice extraction, helpdesk (weaker for trajectory or retrieval evals) | The OSS triage idea may come back as a second project later |
 
 **Governing rule:** *Keep the agent's complexity limited to features that create measurable failure modes. Make the evaluation's depth high.* Any feature that does not produce an evaluable behavior is decoration. Leave it out.
@@ -112,7 +112,7 @@ Each day builds on the same agent. Every day has a **deliverable file** and an *
 - Binary pass/fail with short reasoning (no 1-10 scores). One judge per failure mode.
 - Hand-label 100+ outputs. Few-shot / dev / held-out test split of labels.
 - Compute TPR, TNR, precision, recall, Cohen's kappa. Test position, verbosity, and self-preference bias. Apply Rogan-Gladen correction + bootstrap CI.
-- **Judge bake-off:** score the same labeled set with the Claude judge and Jev via `jevals` (section 5B). Compare TPR/TNR/kappa, variance across repeated runs, latency, and cost per 1k traces.
+- **Judge bake-off:** compare `llm_judge_evaluator` vs `verifier_judge_evaluator` on the same hand-labeled set (TPR/TNR/kappa, latency, cost).
 - **Deliverable:** `judge_calibration.md` with confusion matrices, prompt iteration history, and the judge bake-off table.
 - **Explain:** why an uncalibrated judge score is meaningless, and why a passive schema-only judge cannot catch data-level traps like join fan-out.
 
@@ -120,7 +120,7 @@ Each day builds on the same agent. Every day has a **deliverable file** and an *
 - Grade end state first (is the result set correct?). Then trajectory metrics: schema lookups, retries after SQL errors, looping, steps/tokens to completion, recovery after tool error.
 - Run each task k times; report **pass@k and pass^k**.
 - Simulated user for the clarification loop.
-- Adversarial cases: malicious instruction hidden inside a data cell (prompt injection via tool output), tool error, garbage tool output. Score injection with both a code check and the `security.indirect_injection` decision-model eval (section 5B), and compare them.
+- Adversarial cases: malicious instruction hidden inside a data cell (prompt injection via tool output), tool error, garbage tool output (`evals/trajectory_evals.py`).
 - **Deliverable:** trajectory report with pass@k vs pass^k.
 - **Explain:** why path-matching is brittle and why pass^k matters in production.
 
@@ -132,8 +132,7 @@ Each day builds on the same agent. Every day has a **deliverable file** and an *
 
 ### Day 6: Statistics, CI, monitoring
 - Bootstrap CIs, paired comparisons between configs, sample-size reasoning (a 4-point change on 50 cases is noise).
-- GitHub Actions in three tiers: deterministic code checks on every commit; decision-model (Jev) checks on every PR (posts results table as PR comment, fails on critical-category regression); Claude-judge tier nightly and when recalibrating. Cache LLM responses to control cost.
-- Online monitoring: sample live traces into a review queue; every real failure becomes a new test case. Decision-model checks are cheap enough to run on every live playground trace.
+- GitHub Actions: deterministic code checks (`pytest -v` + `npm run build` in `.github/workflows/ci.yml`) on every commit/PR, and nightly/manual LLM-judge & ablation runs.
 - **Deliverable:** green CI badge, example PR comment, `monitoring.md`.
 
 ### Day 7: Polish + write-up
@@ -173,7 +172,7 @@ Each day builds on the same agent. Every day has a **deliverable file** and an *
 
 1. **Chat tab (live run):** pick a preloaded question or type a custom one. Watch the run stream in: the orchestrator's plan, each subagent (schema-linker, SQL-writer, critic, analyst), every tool call, the exact SQL that ran, the result table, charts, the critic's verdict, and the final explanation with provenance.
 2. **Data tab:** browse all tables of the dataset (Olist: 9 tables), with schema, row counts, sample rows, and relationships, so recruiters can sanity-check answers themselves.
-3. **Evals tab:** failure taxonomy with counts, judge calibration (confusion matrices, kappa, the Jev vs Claude-judge bake-off), ablation tables with confidence intervals, pass@k vs pass^k, and CI status.
+3. **Evals tab (`/evals`):** live Evaluation Playground (`playground/components/evals-panel.tsx`) where recruiters or developers can filter all 100 benchmark cases, trigger any case live via `POST /api/evals/run/stream`, compare Gold SQL vs. Agent SQL tables side-by-side, watch the compact LLM & Verifier Judge Activity panel (Tier C/D), and click **Open Live Thread** to inspect the full agent trace.
 4. **Replay mode:** step through recorded runs of the golden set. Each run shows the code-check result, judge verdicts, and the human label side by side. This works with no API keys and no spend, and doubles as the fallback when the live budget is exhausted.
 5. **Ablation toggles:** switch critic on/off, semantic layer on/off, schema-linker on/off, and rerun the same question. This turns the ablation claims into something recruiters can see for themselves.
 
@@ -210,7 +209,7 @@ The owner has an AI Elements library: shadcn/ui compositions that are copied int
 
 ### Eval overlay in the UI
 
-- On live runs there is no ground truth, so show only what can honestly be computed: code checks (SQL valid, read-only, semantic-layer metric used) and cheap decision-model checks (grounded, indirect injection, scope). Label them clearly as "no ground truth for custom questions."
+- On live runs there is no ground truth, so show only what can honestly be computed: code checks (SQL valid, read-only, semantic-layer metric used). Label them clearly as "no ground truth for custom questions."
 - On golden-set replays, show everything: execution match, judge verdicts, human label, and whether judge and human agree.
 
 ### Safety and cost for a public demo

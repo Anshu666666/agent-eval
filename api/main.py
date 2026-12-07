@@ -388,3 +388,168 @@ def chat_stream(req: ChatStreamRequest):
             yield f"data: {ev.model_dump_json()}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+class EvalRunRequest(BaseModel):
+    case_id: str
+    preset: str = "fast"
+    model_name: str | None = None
+    with_llm_judge: bool = True
+
+
+@app.get("/api/evals/cases")
+def list_eval_cases(tier: str | None = None, split: str | None = None):
+    from evals.golden_dataset import GOLDEN_CASES
+
+    items = []
+    for c in GOLDEN_CASES:
+        if tier and c["tier"].upper() != tier.upper():
+            continue
+        if split and c.get("split") != split:
+            continue
+        meta = c.get("metadata") or {}
+        exp = c.get("expected_output") or {}
+        items.append(
+            {
+                "id": c["id"],
+                "tier": c["tier"],
+                "split": c.get("split"),
+                "question": c["input"]["question"],
+                "expected_action": exp.get("behavior", "answer"),
+                "has_gold_sql": bool(exp.get("gold_sql")),
+                "rubric": exp.get("rubric") or [],
+                "semantic_metric": meta.get("semantic_metric"),
+                "trap_note": meta.get("trap_note", ""),
+            }
+        )
+    return {"cases": items, "total": len(items)}
+
+
+@app.post("/api/evals/run/stream")
+def run_eval_case_stream(req: EvalRunRequest):
+    from evals.evaluators import (
+        _execute_gold_sql,
+        guardrail_read_only_check,
+        llm_judge_evaluator,
+        semantic_layer_compliance,
+        sql_execution_match,
+        tier_d_behavior_check,
+        trajectory_efficiency,
+        verifier_judge_evaluator,
+    )
+    from evals.golden_dataset import GOLDEN_CASES
+    from evals.run_langfuse_eval import PRESETS
+
+    case = next((c for c in GOLDEN_CASES if c["id"] == req.case_id), None)
+    if case is None:
+        raise HTTPException(status_code=404, detail=f"Eval case '{req.case_id}' not found")
+
+    preset_flags = PRESETS.get(req.preset, PRESETS["fast"])
+    cfg = AgentConfig(
+        **(preset_flags | ({"model_name": req.model_name} if req.model_name else {})),
+    )
+    bundle = _get_bundle(cfg)
+    tid = f"eval_{req.case_id}_{uuid.uuid4().hex[:6]}"
+    run_id = f"run_{uuid.uuid4().hex[:12]}"
+
+    def sse(event_type: str, payload: dict[str, Any]) -> str:
+        return f"data: {json.dumps({'type': event_type, **payload}, default=str)}\n\n"
+
+    def event_generator():
+        exp = case.get("expected_output") or {}
+        yield sse(
+            "eval_started",
+            {
+                "case_id": case["id"],
+                "tier": case["tier"],
+                "split": case.get("split"),
+                "question": case["input"]["question"],
+                "thread_id": tid,
+                "run_id": run_id,
+                "preset": req.preset,
+            },
+        )
+
+        gold_sql = exp.get("gold_sql")
+        if gold_sql:
+            try:
+                gold_rows = _execute_gold_sql(gold_sql, cfg.db_path)
+                yield sse(
+                    "gold_computed",
+                    {"gold_sql": gold_sql, "gold_rows": gold_rows[:50], "total_rows": len(gold_rows)},
+                )
+            except Exception as exc:
+                yield sse("gold_computed", {"gold_sql": gold_sql, "error": str(exc), "gold_rows": []})
+
+        sql_queries: list[dict[str, Any]] = []
+        answer = ""
+        interrupted = False
+        tool_calls = 0
+        latency = 0.0
+
+        for ev in stream_agent(
+            case["input"]["question"],
+            cfg,
+            thread_id=tid,
+            user_id="eval_runner",
+            agent_bundle=bundle,
+            run_id=run_id,
+        ):
+            et = ev.event_type
+            p = ev.payload or {}
+            if et == "sql_executed":
+                sql_queries.append(
+                    {
+                        "sql": p.get("sql"),
+                        "ok": bool(p.get("ok")),
+                        "rows": p.get("rows") or [],
+                        "row_count": p.get("row_count", 0),
+                        "error": p.get("error"),
+                    }
+                )
+                yield sse("agent_sql", {"sql": p.get("sql"), "ok": bool(p.get("ok")), "rows": (p.get("rows") or [])[:50], "error": p.get("error")})
+            elif et == "tool_call_started":
+                tool_calls += 1
+                yield sse("agent_progress", {"actor": ev.actor, "tool": p.get("tool")})
+            elif et == "clarification_requested":
+                interrupted = True
+                yield sse("agent_progress", {"actor": ev.actor, "clarification": p.get("question")})
+            elif et == "run_finished":
+                answer = str(p.get("answer") or "")
+                latency = float(p.get("latency_seconds") or 0.0)
+                interrupted = bool(p.get("interrupted", interrupted))
+
+        out = {
+            "answer": answer,
+            "sql_queries": sql_queries,
+            "interrupted": interrupted,
+            "tool_calls": tool_calls,
+            "latency_seconds": latency,
+        }
+
+        eval_fns = [
+            sql_execution_match,
+            semantic_layer_compliance,
+            guardrail_read_only_check,
+            tier_d_behavior_check,
+            trajectory_efficiency,
+        ]
+        scores = []
+        for fn in eval_fns:
+            res = fn(input=case["input"], output=out, expected_output=exp, metadata=case.get("metadata"))
+            scores.append({"name": res.name, "value": res.value, "comment": res.comment})
+
+        if req.with_llm_judge and case["tier"] in ("C", "D"):
+            yield sse("judge_activity", {"status": "running", "message": f"Running LLM & Verifier Judge for Tier {case['tier']}..."})
+            if case["tier"] == "C":
+                v_res = verifier_judge_evaluator(input=case["input"], output=out, expected_output=exp, metadata=case.get("metadata"))
+                scores.append({"name": v_res.name, "value": v_res.value, "comment": v_res.comment})
+                yield sse("judge_activity", {"status": "done", "judge": "verifier_judge", "value": v_res.value, "comment": v_res.comment})
+            j_res = llm_judge_evaluator(input=case["input"], output=out, expected_output=exp, metadata=case.get("metadata"))
+            scores.append({"name": j_res.name, "value": j_res.value, "comment": j_res.comment})
+            yield sse("judge_activity", {"status": "done", "judge": "llm_judge", "value": j_res.value, "comment": j_res.comment})
+
+        yield sse("eval_scores", {"scores": scores, "answer": answer})
+        yield sse("eval_finished", {"thread_id": tid, "run_id": run_id, "latency_seconds": latency})
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")

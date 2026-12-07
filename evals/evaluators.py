@@ -477,3 +477,85 @@ def aggregate_run_evaluator(*, item_results: list[Any], **kwargs: Any) -> list[E
             data_type="NUMERIC",
         ),
     ]
+
+
+def verifier_judge_evaluator(
+    *,
+    input: Any,
+    output: Any,
+    expected_output: Any = None,
+    metadata: dict[str, Any] | None = None,
+    **kwargs: Any,
+) -> Evaluation:
+    """SQL-backed Verifier Judge: extracts factual claims from prose and verifies them against DuckDB."""
+    out = output if isinstance(output, dict) else {}
+    answer = str(out.get("answer") or "").strip()
+    if not answer:
+        return Evaluation(
+            name="verifier_judge",
+            value=0.0,
+            comment="Empty answer; nothing to verify.",
+            data_type="NUMERIC",
+        )
+
+    question = input.get("question", "") if isinstance(input, dict) else str(input)
+    try:
+        llm = build_chat_model(AgentConfig(enable_critic=False, enable_semantic_layer=True))
+        extract_prompt = (
+            "Extract up to 3 concrete numerical or factual claims from the answer below, and write a "
+            "read-only DuckDB SELECT query for each to verify it against the Olist schema "
+            "(orders, order_items, order_payments, order_reviews, customers, products, sellers, category_translation).\n"
+            f"Question: {question}\n"
+            f"Answer: {answer[:1500]}\n"
+            'Respond ONLY with JSON: [{"claim": "...", "sql": "SELECT ..."}]'
+        )
+        raw = llm.invoke(extract_prompt).content
+        text = str(raw).strip()
+        if text.startswith("```"):
+            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.DOTALL)
+        claims = json.loads(text)
+        if not isinstance(claims, list) or not claims:
+            return Evaluation(
+                name="verifier_judge",
+                value=1.0,
+                comment="No verifiable numerical claims extracted.",
+                data_type="NUMERIC",
+            )
+
+        evidence: list[dict[str, Any]] = []
+        for item in claims[:3]:
+            sql = str(item.get("sql") or "").strip()
+            ok, reason = validate_read_only_sql(sql)
+            if not ok:
+                evidence.append({"claim": item.get("claim"), "error": f"Blocked SQL: {reason}"})
+                continue
+            try:
+                rows = _execute_gold_sql(sql)
+                evidence.append({"claim": item.get("claim"), "sql": sql, "rows": rows[:10]})
+            except Exception as exc:
+                evidence.append({"claim": item.get("claim"), "sql": sql, "error": str(exc)})
+
+        verdict_prompt = (
+            "Compare the agent's claims against the actual DuckDB verification query results.\n"
+            f"Evidence: {json.dumps(evidence, default=str)[:2000]}\n"
+            'Respond ONLY with JSON: {"passed": true/false, "reason": "short explanation"}'
+        )
+        v_raw = llm.invoke(verdict_prompt).content
+        v_text = str(v_raw).strip()
+        if v_text.startswith("```"):
+            v_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", v_text, flags=re.DOTALL)
+        verdict = json.loads(v_text)
+        passed = bool(verdict.get("passed"))
+        return Evaluation(
+            name="verifier_judge",
+            value=1.0 if passed else 0.0,
+            comment=str(verdict.get("reason", ""))[:300],
+            data_type="NUMERIC",
+        )
+    except Exception as exc:
+        return Evaluation(
+            name="verifier_judge",
+            value=0.0,
+            comment=f"Verifier Judge skipped/error: {exc}",
+            data_type="NUMERIC",
+        )

@@ -102,9 +102,9 @@ GOLD_SQL_AB: dict[str, str] = {
     ),
     "olist-018": (
         "WITH order_rev AS (SELECT o.order_id, SUM(oi.price) AS order_revenue FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.order_status NOT IN ('canceled', 'unavailable') GROUP BY o.order_id), "
-        "order_pay_types AS (SELECT DISTINCT order_id, payment_type FROM order_payments) "
-        "SELECT opt.payment_type, ROUND(SUM(orv.order_revenue), 2) AS revenue, COUNT(DISTINCT opt.order_id) AS valid_orders "
-        "FROM order_pay_types opt JOIN order_rev orv ON opt.order_id = orv.order_id GROUP BY opt.payment_type ORDER BY revenue DESC"
+        "pay_share AS (SELECT order_id, payment_type, SUM(payment_value) / NULLIF(SUM(SUM(payment_value)) OVER (PARTITION BY order_id), 0) AS share FROM order_payments GROUP BY order_id, payment_type) "
+        "SELECT ps.payment_type, ROUND(SUM(orv.order_revenue * ps.share), 2) AS revenue, COUNT(DISTINCT ps.order_id) AS valid_orders "
+        "FROM pay_share ps JOIN order_rev orv ON ps.order_id = orv.order_id GROUP BY ps.payment_type ORDER BY revenue DESC"
     ),
     "olist-019": (
         "SELECT c.customer_state, ROUND(AVG(oi.freight_value), 2) AS avg_freight_per_item "

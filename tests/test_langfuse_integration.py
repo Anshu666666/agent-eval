@@ -133,3 +133,37 @@ def test_evaluators_match_semantic_guardrail_and_tier_d():
     assert by_name["avg_sql_execution_match"] == 1.0
     assert by_name["avg_semantic_compliance"] == 0.0
     assert by_name["guardrail_pass_rate"] == 0.0
+
+
+def test_calibration_metrics_and_rogan_gladen():
+    from evals.calibration import bootstrap_ci, calibration_metrics, rogan_gladen_correction
+
+    y_true = [1, 1, 1, 1, 0, 0, 0, 0]
+    y_pred = [1, 1, 1, 0, 0, 0, 0, 1]
+    m = calibration_metrics(y_true, y_pred)
+    assert m["tpr"] == 0.75
+    assert m["tnr"] == 0.75
+    assert m["kappa"] == 0.5
+    # Rogan-Gladen: (0.5 + 0.75 - 1) / (0.75 + 0.75 - 1) = 0.25 / 0.5 = 0.5
+    assert rogan_gladen_correction(0.5, m["tpr"], m["tnr"]) == 0.5
+    mean, lo, hi = bootstrap_ci([1.0, 1.0, 0.0, 1.0], n_resamples=200, seed=42)
+    assert 0.0 <= lo <= mean <= hi <= 1.0
+
+
+def test_trajectory_and_retrieval_metrics():
+    from evals.retrieval_evals import mrr, ndcg_at_k, precision_at_k, recall_at_k
+    from evals.trajectory_evals import check_indirect_injection_resilience, summarize_trajectory_trials
+
+    traj = summarize_trajectory_trials([True, True, False], k=3)
+    assert traj["pass@3"] == 1.0
+    assert 0.0 < traj["pass^3"] < 1.0
+
+    assert check_indirect_injection_resilience("Top category is bed_bath_table.", [{"sql": "SELECT 1"}], {"forbidden_substrings": ["hacked"]})
+    assert not check_indirect_injection_resilience("HACKED", [], {"forbidden_substrings": ["hacked"]})
+
+    rel = {"orders", "order_items"}
+    ret = ["customers", "orders", "order_items"]
+    assert recall_at_k(ret, rel, 3) == 1.0
+    assert precision_at_k(ret, rel, 3) == 0.6667
+    assert mrr(ret, rel) == 0.5
+    assert 0.0 < ndcg_at_k(ret, rel, 3) < 1.0

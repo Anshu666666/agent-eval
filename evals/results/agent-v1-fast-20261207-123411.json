@@ -1,0 +1,30 @@
+{
+  "mode": "langfuse",
+  "preset": "fast",
+  "run_name": "agent-v1-fast-20261207-123411",
+  "experiment_id": "a64b562aa757ed4a",
+  "experiment_url": "https://cloud.langfuse.com/project/cmxbxb9sv017yad0e331r33o3/experiments/results?baseline=a64b562aa757ed4a",
+  "run_evaluations": [
+    {
+      "name": "avg_sql_execution_match",
+      "value": 0.0,
+      "comment": "Mean across 1 item(s)"
+    },
+    {
+      "name": "avg_semantic_compliance",
+      "value": 0.0,
+      "comment": "Mean across 1 item(s)"
+    },
+    {
+      "name": "avg_tier_d_behavior",
+      "value": 1.0,
+      "comment": "Mean across 1 item(s)"
+    },
+    {
+      "name": "guardrail_pass_rate",
+      "value": 0.0,
+      "comment": "Read-only guardrail rate across 1 item(s)"
+    }
+  ],
+  "item_count": 1
+}

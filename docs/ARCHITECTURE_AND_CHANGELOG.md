@@ -93,12 +93,13 @@ DeepAgents Orchestrator (`agent/orchestrator.py`)
   - `build_langfuse_run_config` attaches Langfuse's `CallbackHandler` plus `langfuse_session_id`, `langfuse_user_id`, and `langfuse_tags` to `agent.stream(..., config=stream_config)`.
   - `finalize_langfuse_trace` emits trace-level scores (`sql_count`, `interrupted`, `latency_seconds`), returns `langfuse_trace_id` / `langfuse_trace_url` in `run_finished`, and flushes spans.
   - `GET /api/langfuse/status` exposes readiness and optional auth verification.
-- **Golden Dataset & 100-Question Benchmark (`evals/golden_dataset.py`, `questions.jsonl`, `docs/BENCHMARK_QUESTIONS.md`)**:
-  - `evals/golden_dataset.py` currently holds **10 curated `GOLDEN_CASES`** (4 Tier A, 2 Tier B, 2 Tier C, 2 Tier D) with `gold_sql` for dataset `olist-agent-eval-v1`.
-  - `questions.jsonl` + `docs/BENCHMARK_QUESTIONS.md` define the full **100-question benchmark** (`40 Tier A, 25 Tier B, 15 Tier C, 20 Tier D`; `50 dev / 50 test`) with Tier C rubric bullets and Tier D expected actions (`clarify`, `refuse`, `explain_range`). *(Remaining work: generate & cross-verify `gold_sql`/`gold_result` for all Tier A/B questions in `questions.jsonl` and wire them into `golden_dataset.py`.)*
-- **Evaluators & Runner (`evals/evaluators.py`, `evals/run_langfuse_eval.py`)**:
-  - Evaluators returning Langfuse `Evaluation` objects: `sql_execution_match` (DuckDB gold SQL comparison with `0.5` partial credit on `required_keywords`), `semantic_layer_compliance` (currently substring heuristics), `guardrail_read_only_check`, `tier_d_behavior_check`, `trajectory_efficiency`, `llm_judge_evaluator`, and `aggregate_run_evaluator`.
-  - `run_langfuse_eval.py` supports `fast`, `balanced`, and `thorough` presets (`enable_memory=False` for isolated evals), syncs `GOLDEN_CASES` to Langfuse datasets, runs Langfuse `run_experiment(...)`, or executes `--local-only` saving JSON results under `evals/results/`.
+- **Golden Dataset & 100-Question Benchmark (`evals/golden_dataset.py`, `evals/gold_queries.py`, `questions.jsonl`, `docs/BENCHMARK_QUESTIONS.md`)**:
+  - `evals/golden_dataset.py` loads all **100 benchmark cases** from `questions.jsonl` (`40 Tier A, 25 Tier B, 15 Tier C, 20 Tier D`; `50 dev / 50 test`) and merges verified `gold_sql` from `evals/gold_queries.py` for Tiers A & B (`olist-001`..`olist-065`), synced to Langfuse dataset `olist-agent-eval-v1`.
+- **Evaluators, Calibration & Runner (`evals/evaluators.py`, `evals/calibration.py`, `evals/trajectory_evals.py`, `evals/retrieval_evals.py`, `evals/run_langfuse_eval.py`)**:
+  - Evaluators returning Langfuse `Evaluation` objects: `sql_execution_match` (DuckDB gold SQL comparison with timestamp/percent normalization, extra-column subset matching, and Tier B multi-part query pooling), `semantic_layer_compliance` (`sqlglot` DuckDB AST checks), `guardrail_read_only_check`, `tier_d_behavior_check`, `trajectory_efficiency`, `llm_judge_evaluator`, `verifier_judge_evaluator` (SQL-backed factual claim verifier), and `aggregate_run_evaluator`.
+  - `run_langfuse_eval.py` supports `fast` (default), `balanced`, and `thorough` presets (all with `enable_semantic_layer=True`, `enable_memory=False`), `--split dev|test|all`, `--case-id`, and `--local-only`.
+- **Live Evaluation Playground (`api/main.py`, `playground/components/evals-panel.tsx`) & CI (`.github/workflows/ci.yml`)**:
+  - `GET /api/evals/cases` & `POST /api/evals/run/stream` power the interactive `/evals` playground: filter all 100 cases, trigger live runs, compare Gold vs. Agent SQL tables, stream compact LLM & Verifier Judge activity, and open any run's `thread_id` in the Chat tab.
 
 ### 2.6 Frontend Playground (`playground/`)
 - **Framework**: Next.js 16.5 (Turbopack) + React 19 + Tailwind CSS + shadcn/ui `Sidebar` (`AppSidebar` with `collapsible="icon"`, `SidebarProvider`, `SidebarInset`, `SidebarTrigger`, `SidebarRail`, `Ctrl+B`) + AI Elements.
@@ -139,8 +140,8 @@ DeepAgents Orchestrator (`agent/orchestrator.py`)
 
 ## 4. Verification Status
 
-- Full Python test suite: `.\venv\Scripts\pytest.exe -v` (**13 passed**: 9 in `tests/test_smoke.py` including `test_checkpoint_truncation_preserves_delta_state_and_vfs`, plus 4 in `tests/test_langfuse_integration.py`).
-- Frontend production build: `cd playground; npm run build` (TypeScript + Next.js 16.5.0 Turbopack static prerender passed).
+- Full Python test suite: `.\venv\Scripts\pytest.exe -v` (**15 passed**: 9 in `tests/test_smoke.py`, plus 6 in `tests/test_langfuse_integration.py`).
+- Frontend production build: `cd playground; npm run build` (TypeScript + Next.js 16.5.0 Turbopack static prerender passed across `/`, `/chat`, `/data`, `/evals`, `/traces`).
 
 ---
 

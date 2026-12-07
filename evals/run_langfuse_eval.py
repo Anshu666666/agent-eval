@@ -15,9 +15,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+# Suppress noisy OpenTelemetry/Langfuse warning when LangChain emits lc_agent_name=None
+logging.getLogger("langfuse").setLevel(logging.ERROR)
+logging.getLogger("opentelemetry").setLevel(logging.ERROR)
 
 from agent.config import AgentConfig
 from agent.observability import is_langfuse_enabled
@@ -36,7 +41,7 @@ from evals.golden_dataset import DATASET_DESCRIPTION, DATASET_NAME, GOLDEN_CASES
 PRESETS: dict[str, dict[str, bool]] = {
     "fast": {
         "enable_critic": False,
-        "enable_semantic_layer": False,
+        "enable_semantic_layer": True,
         "enable_clarification": True,
         "enable_memory": False,
     },
@@ -98,6 +103,8 @@ def sync_golden_dataset(
 def run_single_case(item: Any, cfg: AgentConfig) -> dict[str, Any]:
     """Execute one eval item through `stream_agent` and collect structured outputs."""
     inp, _, meta = _extract_item_fields(item)
+    case_id = meta.get("case_id") or (item.get("id") if isinstance(item, dict) else "case")
+    print(f"[eval] Running {case_id}...", flush=True)
     question = inp.get("question") if isinstance(inp, dict) else str(inp)
     case_id = str(meta.get("case_id") or "case")
 
@@ -140,6 +147,7 @@ def run_experiment_preset(
     *,
     tiers: set[str] | None = None,
     split: str = "all",
+    case_id: str | None = None,
     model_name: str | None = None,
     with_llm_judge: bool = False,
     max_concurrency: int = 2,
@@ -157,6 +165,7 @@ def run_experiment_preset(
         for c in GOLDEN_CASES
         if (not tiers or c["tier"].upper() in tiers)
         and (split == "all" or c.get("split") == split)
+        and (not case_id or c["id"] == case_id)
     ]
 
     evaluators: list[Any] = [
@@ -175,17 +184,18 @@ def run_experiment_preset(
         from langfuse import get_client
 
         dataset = sync_golden_dataset(dataset_name=dataset_name, cases=GOLDEN_CASES)
-        if tiers:
-            # Filter items locally via langfuse.run_experiment if running a tier subset
+        if tiers or split != "all" or case_id:
             selected_items = [
                 it
                 for it in dataset.items
-                if (getattr(it, "metadata", None) or {}).get("tier", "").upper() in tiers
+                if (not tiers or (getattr(it, "metadata", None) or {}).get("tier", "").upper() in tiers)
+                and (split == "all" or (getattr(it, "metadata", None) or {}).get("split") == split)
+                and (not case_id or (getattr(it, "metadata", None) or {}).get("case_id") == case_id)
             ]
             result = get_client().run_experiment(
                 name=f"olist-{preset_name}",
                 run_name=run_name,
-                description=f"Olist agent-v1 ablation preset={preset_name}, tiers={sorted(tiers)}",
+                description=f"Olist agent-v1 ablation preset={preset_name}, split={split}, case_id={case_id}",
                 data=selected_items,
                 task=lambda *, item, **kw: run_single_case(item, cfg),
                 evaluators=evaluators,
@@ -227,7 +237,9 @@ def run_experiment_preset(
                 self.evaluations = evaluations
 
         local_results = []
-        for case in filtered_cases:
+        total = len(filtered_cases)
+        for idx, case in enumerate(filtered_cases, 1):
+            print(f"[{idx}/{total}] Running {case['id']} (Tier {case['tier']})...", flush=True)
             out = run_single_case(case, cfg)
             evals: list[Any] = []
             for fn in evaluators:
@@ -269,8 +281,8 @@ def main() -> None:
     parser.add_argument(
         "--preset",
         choices=sorted(PRESETS.keys()),
-        default="balanced",
-        help="Ablation preset to evaluate.",
+        default="fast",
+        help="Ablation preset to evaluate (default: fast).",
     )
     parser.add_argument(
         "--all-presets",
@@ -289,6 +301,11 @@ def main() -> None:
         default="dev",
         help="Dataset split to evaluate (default: dev).",
     )
+    parser.add_argument(
+        "--case-id",
+        default=None,
+        help="Optional single case ID to run (e.g. olist-017).",
+    )
     parser.add_argument("--model", default=None, help="Override OpenRouter model name.")
     parser.add_argument("--with-llm-judge", action="store_true", help="Enable LLM-as-a-Judge evaluator.")
     parser.add_argument("--max-concurrency", type=int, default=2)
@@ -306,7 +323,8 @@ def main() -> None:
         res = run_experiment_preset(
             p,
             tiers=tiers,
-            split=args.split,
+            split="all" if args.case_id else args.split,
+            case_id=args.case_id,
             model_name=args.model,
             with_llm_judge=args.with_llm_judge,
             max_concurrency=args.max_concurrency,

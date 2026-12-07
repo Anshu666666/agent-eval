@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Annotated, Any, NotRequired
@@ -20,6 +21,7 @@ from langchain.tools.tool_node import ToolCallRequest
 from langgraph.runtime import Runtime
 
 _TABLES_TAG_RE = re.compile(r"\[TABLES:\s*([^\]]+)\]", re.IGNORECASE)
+logger = logging.getLogger(__name__)
 
 
 class OlistAgentState(DeepAgentState):
@@ -149,7 +151,14 @@ class SchemaAttachmentMiddleware(AgentMiddleware):
             args = request.tool_call.get("args") or {}
             desc = str(args.get("description") or "")
             tables = parse_requested_tables(desc)
-            schemas = load_duckdb_table_schemas(self.db_path, tables) if tables else {}
+            if not tables:
+                logger.warning(
+                    "SchemaAttachmentMiddleware: no [TABLES: ...] tag found in task description; "
+                    "falling back to all DuckDB table schemas."
+                )
+            schemas = load_duckdb_table_schemas(
+                self.db_path, tables if tables else None
+            )
             if isinstance(request.state, dict):
                 request.state["attached_schemas"] = schemas
         return handler(request)
