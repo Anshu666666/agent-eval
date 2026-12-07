@@ -114,12 +114,12 @@ export default function HomePage() {
             />
           </div>
 
-          <div className="relative z-10 mx-auto max-w-4xl px-6 py-20 text-center text-white drop-shadow-sm">
-            <p className="mb-4 font-mono text-xs uppercase tracking-[0.25em] text-amber-300">
+          <div className="relative z-10 mx-auto max-w-4xl px-5 py-20 text-left sm:px-6 sm:text-center text-white drop-shadow-sm">
+            <p className="mb-3 inline-block rounded-full border border-amber-300/30 bg-black/25 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.2em] text-amber-300 backdrop-blur-xs sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:text-xs sm:tracking-[0.25em]">
               eval_lens · Text-to-SQL &amp; Evaluation Harness
             </p>
 
-            <h1 className="mx-auto flex min-h-[4.5rem] items-center justify-center text-4xl font-extrabold tracking-tight sm:text-6xl">
+            <h1 className="flex min-h-[4.5rem] items-center justify-start text-4xl font-extrabold tracking-tight sm:mx-auto sm:justify-center sm:text-6xl">
               <TypingText
                 text={["Measure.", "Calibrate.", "Verify."]}
                 loop
@@ -138,7 +138,7 @@ export default function HomePage() {
               over ~100k Olist orders.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+            <div className="mt-8 flex flex-wrap items-center justify-start gap-3 sm:justify-center sm:gap-4">
               <Link
                 href="/chat"
                 className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-400"
@@ -158,49 +158,35 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Asymmetric Floating Metric Strip */}
-        <section className="relative z-20 mx-auto -mt-10 max-w-5xl px-4 sm:px-6">
-          <div className="grid grid-cols-12 gap-3 sm:gap-4">
-            <div className="col-span-7 rounded-2xl border border-border bg-card/95 p-4 shadow-lg backdrop-blur-md sm:p-6">
-              <p className="font-mono text-[10px] uppercase tracking-widest text-amber-500">
-                Verifiable Accuracy
-              </p>
-              <p className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                83.7% <span className="text-sm font-normal text-muted-foreground">(36/43)</span>
-              </p>
-            </div>
-            <div className="col-span-5 translate-y-2 rounded-2xl border border-amber-500/30 bg-card/95 p-4 shadow-lg backdrop-blur-md sm:p-6">
-              <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-                Silent Bugs
-              </p>
-              <p className="mt-1 text-2xl font-extrabold tracking-tight text-amber-500 sm:text-3xl">
-                4 Caught
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Interactive Typing Keyboard (Offset Left) */}
-        <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-20">
-          <div className="mb-6 border-l-2 border-amber-500 pl-4 text-left">
+        {/* Interactive Typing Keyboard (Asymmetric offset on mobile) */}
+        <section className="mx-auto max-w-4xl px-5 py-16 sm:px-6 sm:py-20">
+          <div className="mb-6 text-left sm:text-center">
             <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
               Natural Language to Verified SQL
             </p>
-            <h2 className="mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">
+            <h2 className="mt-2 text-2xl font-bold tracking-tight">
               Ask complex analytical questions. Audit every join.
             </h2>
           </div>
-          <TypingKeyboard
-            autoTypeText="Compare monthly revenue vs. canceled-order rate by Brazilian state for 2018"
-            typingSpeed={[35, 80]}
-          />
+          <div className="relative">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 font-mono text-[11px] text-amber-400 sm:hidden">
+              <span>●</span> Live DuckDB + AST Audit
+            </div>
+            <TypingKeyboard
+              autoTypeText="Compare monthly revenue vs. canceled-order rate by Brazilian state for 2018"
+              typingSpeed={[35, 80]}
+              className="-rotate-1 sm:rotate-0"
+            />
+          </div>
         </section>
 
-        {/* Scroll TextReveal */}
-        <section className="mx-auto max-w-3xl px-6 py-16">
-          <TextReveal
-            body="A query that runs without errors can still double-count payments, ignore canceled orders, or join at the wrong grain. Rigorous evaluation catches what syntax checks miss."
-          />
+        {/* Scroll TextReveal (Left-accented editorial quote on mobile) */}
+        <section className="mx-auto max-w-3xl px-5 py-12 sm:px-6 sm:py-16">
+          <div className="border-l-2 border-amber-500/60 pl-4 sm:border-l-0 sm:pl-0">
+            <TextReveal
+              body="A query that runs without errors can still double-count payments, ignore canceled orders, or join at the wrong grain. Rigorous evaluation catches what syntax checks miss."
+            />
+          </div>
         </section>
 
         {/* Core Capabilities Bento (ScrollReveal) */}
@@ -227,25 +213,22 @@ export default function HomePage() {
           </ScrollReveal>
         </section>
 
-        {/* Asymmetric MarkerText Key Findings + TapReveal */}
-        <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-stretch">
-            <div className="rounded-2xl border border-border bg-card p-6 md:col-span-7 sm:p-8">
-              <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
-                Day 1 Error Analysis · 50 Dev Cases
-              </p>
-              <p className="mt-4 text-lg leading-relaxed text-foreground sm:text-xl">
-                True agent accuracy reached <MarkerText>36 / 43 (83.7%)</MarkerText> verifiable
-                cases, uncovering <MarkerText>4 silent wrong-answer bugs</MarkerText> where SQL
-                ran cleanly, and resolving <MarkerText>14 / 18</MarkerText> initial harness false
-                negatives.
-              </p>
-            </div>
-            <div className="flex items-center md:col-span-5 md:translate-y-3">
+        {/* MarkerText Key Findings + TapReveal (Asymmetric split on mobile) */}
+        <section className="mx-auto max-w-4xl px-5 py-14 sm:px-6 sm:py-16">
+          <div className="rounded-2xl border border-border border-l-4 border-l-amber-500 bg-card p-6 sm:border-l sm:p-8">
+            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+              Day 1 Error Analysis · 50 Dev Cases
+            </p>
+            <p className="mt-4 text-lg leading-relaxed text-foreground sm:text-xl">
+              True agent accuracy reached <MarkerText>36 / 43 (83.7%)</MarkerText> verifiable
+              cases, uncovering <MarkerText>4 silent wrong-answer bugs</MarkerText> where SQL
+              ran cleanly, and resolving <MarkerText>14 / 18</MarkerText> initial harness false
+              negatives.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-4 sm:justify-end">
               <TapReveal
                 label="Repository & Dataset"
                 value="github.com/Anshu666666/agent-eval · Olist DuckDB (CC BY-NC-SA 4.0)"
-                className="h-full -rotate-1 transition hover:rotate-0"
               />
             </div>
           </div>
