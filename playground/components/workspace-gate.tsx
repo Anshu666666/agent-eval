@@ -13,7 +13,7 @@ export function WorkspaceGate() {
 
   if (!isPlayground) return null;
   return (
-    <div className="relative z-10">
+    <div className="relative z-10 [&>div]:bg-transparent">
       <WorkspaceClient />
     </div>
   );
