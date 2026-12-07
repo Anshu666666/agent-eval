@@ -90,6 +90,14 @@ export default function HomePage() {
               >
                 Playground
               </Link>
+              <a
+                href="https://github.com/Anshu666666/agent-eval"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/30 px-3 py-1 font-mono text-xs text-white backdrop-blur-sm transition hover:bg-black/50"
+              >
+                GitHub
+              </a>
             </nav>
           </div>
         </header>
@@ -252,7 +260,7 @@ export default function HomePage() {
                 eval<span className="text-amber-400">_lens</span>
               </div>
               <p className="mt-1 text-xs text-zinc-400">
-                Text-to-SQL &amp; Visual Analytics Agent · Calibrated Evaluation Harness
+                Built by <span className="font-mono text-zinc-200">@Anshu666666</span> · Text-to-SQL &amp; Visual Analytics Agent
               </p>
             </div>
             <div className="flex flex-wrap gap-6 text-sm text-zinc-300">
