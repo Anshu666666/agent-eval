@@ -86,24 +86,30 @@ The backend uses **three** local SQLite databases (all configured with `PRAGMA j
 
 ---
 
-## 4. ChatGPT-Style URL Routing (`/c/<thread_id>`)
+## 4. URL Routing & Anonymous Per-Browser Isolation
 
-### Current State
-- `activeThreadId` in `playground/components/workspace-client.tsx` is local React state (`useState<string | undefined>()`).
-- Clicking a past thread in the sidebar loads `fetchThreadDetail(thread.thread_id)` in-memory without changing the browser URL from `/`.
-- Refreshing the page loses the active thread selection.
-
-### Target Behavior & Compatibility
+### URL Routing (`?threadId=` and `?traceId=`)
 | Action | URL Behavior | Backend / SQLite Impact |
 | :--- | :--- | :--- |
 | Open app / New Chat | `/` | `activeThreadId = undefined` (no DB row until first message) |
-| Send first message on `/` | `POST /api/chat/stream` returns `run_started` with `thread_id` → URL updates to `/c/<thread_id>` via `router.replace` | `conversations.db` + `checkpoints.db` create rows for `thread_id` |
-| Send follow-up on `/c/<thread_id>` | Stays on `/c/<thread_id>`; sends `thread_id` in `POST /api/chat/stream` | Appends new `run_id` + checkpoint to the same `thread_id` |
-| Click past thread in sidebar | Navigates to `/c/<thread_id>` and calls `fetchThreadDetail(thread_id)` | Read-only `GET /api/threads/{thread_id}` |
-| Refresh `/c/<thread_id>` | Reads `threadId` from URL param and hydrates via `fetchThreadDetail(threadId)` | Read-only `GET /api/threads/{thread_id}` |
+| Send first message on `/` | `POST /api/chat/stream` returns `run_started` with `thread_id` → URL updates to `/?threadId=<thread_id>` via `window.history.replaceState` | `conversations.db` + `checkpoints.db` create rows for `thread_id` |
+| Send follow-up on `/?threadId=<thread_id>` | Stays on `/?threadId=<thread_id>`; sends `thread_id` in `POST /api/chat/stream` | Appends new `run_id` + checkpoint to the same `thread_id` |
+| Click past thread in sidebar | Navigates to `/?threadId=<thread_id>` and calls `fetchThreadDetail(thread_id)` | Read-only `GET /api/threads/{thread_id}` |
+| Refresh `/?threadId=<thread_id>` | Reads `threadId` from URL query param and hydrates via `fetchThreadDetail(threadId)` | Read-only `GET /api/threads/{thread_id}` |
+| Switch tabs | `/`, `/chat`, `/data`, `/traces`, `/evals` | `WorkspaceClient` is mounted in `playground/app/layout.tsx`, preserving state |
+| Replay a trace | Navigates to `/?traceId=<run_id>` and replays events | Read-only `GET /api/traces/{run_id}` |
 
-### Why This Does Not Break Existing Features
-1. **SQLite Checkpointing (`checkpoints.db`):** Already keyed by `thread_id`. Passing `thread_id` from `/c/<thread_id>` is identical to passing `activeThreadId` from React state.
-2. **Long-Term Memory (`memory.db`):** Scoped by `user_id` (`/memories/`), so it continues to work seamlessly across all `/c/<thread_id>` threads.
-3. **Checkpoint Restore (`POST /api/threads/{thread_id}/restore`):** Already uses `thread_id` + `run_id`.
-4. **Other Tabs (`/data`, `/traces`, `/evals`):** `WorkspaceClient` is mounted in `playground/app/layout.tsx`, so switching tabs preserves `activeThreadId` and `turns` in memory.
+### Anonymous Per-Browser Isolation (No Login Required)
+- `playground/lib/backend.ts` (`getAnonUserId()`) generates a persistent `olist_anon_user_id` (`anon_<uuid>`) in `localStorage`.
+- `fetchThreads()` calls `GET /api/threads?user_id=<anon_user_id>`, and `list_conversations()` in `agent/persistence.py` filters `WHERE user_id = ?`, so each visitor/recruiter only sees their own conversations.
+- **Traces** (`/traces`) and **Evals** (`/evals`) remain shared across all visitors as proof of evaluation.
+
+---
+
+## 5. Exploring This Codebase with Graphify
+
+This repository includes a local [Graphify](https://github.com/Graphify-Labs/graphify) knowledge graph (`graphify-out/graph.json` and `graphify-out/graph.html`) built with deterministic local AST parsing.
+
+- **Query architecture:** `graphify query "<question>"`
+- **Symbol lookup:** `graphify explain "<symbol>"`, `graphify callers <name>`, `graphify path "<A>" "<B>"`
+- **Refresh after edits:** `graphify update .` (also runs automatically via `.git/hooks/`).

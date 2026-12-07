@@ -34,3 +34,13 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+
+## Routes & Features
+- `/` & `/chat` — Live chat workspace (`/?threadId=<thread_id>` for saved threads, `/?traceId=<run_id>` for trace replays)
+- `/data` — Data Explorer with warehouse KPIs, row-volume bars, and interactive table previews
+- `/traces` — Past run traces & anonymous per-browser saved conversations (`olist_anon_user_id` in `localStorage`)
+- `/evals` — Evaluation suite & benchmark results
+
+## Codebase Graph (Graphify)
+Open `graphify-out/graph.html` in the repo root to explore the architecture visually, or run `graphify query "<question>"` in the terminal.

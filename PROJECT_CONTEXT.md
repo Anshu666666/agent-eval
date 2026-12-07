@@ -452,3 +452,16 @@ agent-eval/
 - The owner jokingly called the sophisticated agent design "larping." The intent is the opposite: build it, measure it, and keep only what the numbers justify. Features the owner cannot defend in an interview should be cut.
 - Prefer honest negative results ("the critic added 40% latency for a 2-point gain") over inflated claims. That is what makes the project credible.
 - Target resume line: *"Built an eval framework for a multi-agent text-to-SQL analytics agent over a 9-table Olist dataset: failure taxonomy from 100+ traces, calibrated LLM judges (kappa = X, TPR/TNR = Y/Z), trajectory evals reporting pass^k, ablations of critic and semantic layer, CI regression gate. Found [specific failure] in N% of runs and reduced it from A% to B%."* Fill with real numbers only.
+
+
+---
+
+## Knowledge Graph Navigation (Graphify)
+
+This project maintains a local **Graphify** knowledge graph in `graphify-out/` (`graph.json`, `graph.html`, `GRAPH_REPORT.md`) with automatic git hooks.
+
+- **Before reading raw files** for architecture or cross-module questions, query the graph:
+  - `graphify query "<question>"`
+  - `graphify explain "<symbol>"` / `graphify callers <name>` / `graphify path "<A>" "<B>"`
+- **After modifying code:** run `graphify update .` (or let the `post-commit` hook rebuild it automatically).
+- **Visual explorer:** open `graphify-out/graph.html` in any browser.

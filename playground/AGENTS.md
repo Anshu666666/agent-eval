@@ -15,3 +15,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+
+## Graphify Knowledge Graph
+
+Use `graphify` (`graphify-out/graph.json`) before grepping or reading multiple files in `playground/`:
+- `graphify query "playground tabs routing"`
+- `graphify outline playground/components/workspace-client.tsx`
+- Run `graphify update .` after code changes.
