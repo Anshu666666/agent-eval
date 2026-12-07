@@ -72,7 +72,7 @@ export default function HomePage() {
 
       <div className="min-h-screen bg-background text-foreground">
         {/* Top Nav */}
-        <header className="sticky top-0 z-40">
+        <header className="fixed inset-x-0 top-0 z-40">
           <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
             <Link href="/" className="font-mono text-base font-bold tracking-tight">
               eval<span className="text-amber-500">_lens</span>
