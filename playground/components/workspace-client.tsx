@@ -190,6 +190,7 @@ export function WorkspaceClient() {
   const [threads, setThreads] = React.useState<ThreadSummary[]>([])
   const [traces, setTraces] = React.useState<TraceSummary[]>([])
   const [isLoadingHistory, setIsLoadingHistory] = React.useState(true)
+  const replayBottomRef = React.useRef<HTMLDivElement>(null)
   const [replayState, setReplayState] = React.useState<{
     turnId: string
     runId: string
@@ -218,6 +219,11 @@ export function WorkspaceClient() {
       replayTurn.status = "running"
     }
     setTurns([replayTurn])
+    if (replayState.playing) {
+      setTimeout(() => {
+        replayBottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
+      }, 50)
+    }
   }, [replayState])
 
   React.useEffect(() => {
@@ -1035,7 +1041,13 @@ export function WorkspaceClient() {
             )}
           <div className="flex min-h-0 flex-1 flex-col">
             <MessageScrollerProvider autoScroll>
-              <MessageScroller className="min-h-0 flex-1">
+              <MessageScroller
+                className={
+                  replayState?.playing
+                    ? "min-h-0 flex-1 overflow-hidden"
+                    : "min-h-0 flex-1"
+                }
+              >
                 <MessageScrollerViewport className="px-4 py-6">
                   <MessageScrollerContent className="mx-auto w-full max-w-4xl">
                     {turns.length === 0 ? (
@@ -1108,6 +1120,7 @@ export function WorkspaceClient() {
                   </MessageScrollerContent>
                 </MessageScrollerViewport>
 
+                <div ref={replayBottomRef} />
                 <MessageScrollerButton direction="end" />
               </MessageScroller>
             </MessageScrollerProvider>
@@ -1117,7 +1130,7 @@ export function WorkspaceClient() {
               <div className="mx-auto flex w-full max-w-4xl flex-col gap-2">
                 <SuggestionBar
                   suggestions={SUGGESTED_PROMPTS}
-                  disabled={isBusy}
+                  disabled={isBusy || Boolean(replayState)}
                   onSelect={(prompt) => {
                     setInput(prompt)
                   }}
