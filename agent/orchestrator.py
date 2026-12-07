@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from deepagents import create_deep_agent
-from deepagents.backends import CompositeBackend, StateBackend, StoreBackend
+from deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend, StoreBackend
 from deepagents.backends.utils import create_file_data
 from deepagents.profiles.harness.harness_profiles import (
     GeneralPurposeSubagentProfile,
@@ -83,7 +83,7 @@ def _load_semantic_layer_text(config: AgentConfig) -> str:
 def _register_olist_profile(model_name: str) -> None:
     """Disable general-purpose subagent and filesystem discovery tools for Olist models."""
     profile = HarnessProfile(
-        excluded_tools=frozenset({"ls", "glob", "grep", "delete", "write_file", "execute"}),
+        excluded_tools=frozenset({"ls", "glob", "grep", "delete", "execute"}),
         general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False),
     )
     for key in (f"openai:{model_name}", model_name):
@@ -230,17 +230,24 @@ def build_agent(
         "context_schema": RunContext,
     }
 
+    routes: dict[str, Any] = {
+        "/semantic_layer/": FilesystemBackend(
+            root_dir=cfg.metrics_path.parent,
+            virtual_mode=True,
+        ),
+    }
+
     if cfg.enable_memory:
         kwargs["store"] = mem_store
         kwargs["memory"] = ["/memories/preferences.md"]
-        kwargs["backend"] = CompositeBackend(
-            default=StateBackend(),
-            routes={
-                "/memories/": StoreBackend(
-                    namespace=lambda rt: (rt.context.user_id,)
-                ),
-            },
+        routes["/memories/"] = StoreBackend(
+            namespace=lambda rt: (rt.context.user_id,)
         )
+
+    kwargs["backend"] = CompositeBackend(
+        default=StateBackend(),
+        routes=routes,
+    )
 
     agent = create_deep_agent(**kwargs)
     return agent, ckpt, mem_store
