@@ -129,6 +129,11 @@
   }
 }
 
+.bg-card {
+  background-color: color-mix(in oklab, var(--card) 82%, transparent);
+  backdrop-filter: blur(8px);
+}
+
 /* Allow document scrolling on landing & blog; internal panes handle their own overflow */
 html,
 body {
