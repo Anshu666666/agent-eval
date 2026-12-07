@@ -12,5 +12,9 @@ export function WorkspaceGate() {
   );
 
   if (!isPlayground) return null;
-  return <WorkspaceClient />;
+  return (
+    <div className="relative z-10">
+      <WorkspaceClient />
+    </div>
+  );
 }
