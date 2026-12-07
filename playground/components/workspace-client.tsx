@@ -184,7 +184,7 @@ export function WorkspaceClient() {
 
   const setActiveTab = React.useCallback(
     (tab: WorkspaceTab) => {
-      const target = tab === "chat" ? "/" : `/${tab}`
+      const target = `/${tab}`
       if (pathname !== target) {
         router.push(target)
       }
