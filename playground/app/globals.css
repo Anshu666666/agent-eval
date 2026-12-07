@@ -147,7 +147,25 @@ body {
 /* Sleek custom scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(155, 155, 155, 0.35) transparent;
+  scrollbar-color: rgba(212, 163, 89, 0.35) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 163, 89, 0.75);
 }
 
 *::-webkit-scrollbar {
