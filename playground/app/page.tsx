@@ -158,13 +158,35 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Interactive Typing Keyboard */}
-        <section className="mx-auto max-w-4xl px-6 py-20">
-          <div className="mb-6 text-center">
+        {/* Asymmetric Floating Metric Strip */}
+        <section className="relative z-20 mx-auto -mt-10 max-w-5xl px-4 sm:px-6">
+          <div className="grid grid-cols-12 gap-3 sm:gap-4">
+            <div className="col-span-7 rounded-2xl border border-border bg-card/95 p-4 shadow-lg backdrop-blur-md sm:p-6">
+              <p className="font-mono text-[10px] uppercase tracking-widest text-amber-500">
+                Verifiable Accuracy
+              </p>
+              <p className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                83.7% <span className="text-sm font-normal text-muted-foreground">(36/43)</span>
+              </p>
+            </div>
+            <div className="col-span-5 translate-y-2 rounded-2xl border border-amber-500/30 bg-card/95 p-4 shadow-lg backdrop-blur-md sm:p-6">
+              <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                Silent Bugs
+              </p>
+              <p className="mt-1 text-2xl font-extrabold tracking-tight text-amber-500 sm:text-3xl">
+                4 Caught
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Interactive Typing Keyboard (Offset Left) */}
+        <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-20">
+          <div className="mb-6 border-l-2 border-amber-500 pl-4 text-left">
             <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
               Natural Language to Verified SQL
             </p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight">
+            <h2 className="mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">
               Ask complex analytical questions. Audit every join.
             </h2>
           </div>
@@ -205,22 +227,25 @@ export default function HomePage() {
           </ScrollReveal>
         </section>
 
-        {/* MarkerText Key Findings + TapReveal */}
-        <section className="mx-auto max-w-4xl px-6 py-16">
-          <div className="rounded-2xl border border-border bg-card p-8">
-            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
-              Day 1 Error Analysis · 50 Dev Cases
-            </p>
-            <p className="mt-4 text-xl leading-relaxed text-foreground">
-              True agent accuracy reached <MarkerText>36 / 43 (83.7%)</MarkerText> verifiable
-              cases, uncovering <MarkerText>4 silent wrong-answer bugs</MarkerText> where SQL
-              ran cleanly, and resolving <MarkerText>14 / 18</MarkerText> initial harness false
-              negatives.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-4">
+        {/* Asymmetric MarkerText Key Findings + TapReveal */}
+        <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-stretch">
+            <div className="rounded-2xl border border-border bg-card p-6 md:col-span-7 sm:p-8">
+              <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+                Day 1 Error Analysis · 50 Dev Cases
+              </p>
+              <p className="mt-4 text-lg leading-relaxed text-foreground sm:text-xl">
+                True agent accuracy reached <MarkerText>36 / 43 (83.7%)</MarkerText> verifiable
+                cases, uncovering <MarkerText>4 silent wrong-answer bugs</MarkerText> where SQL
+                ran cleanly, and resolving <MarkerText>14 / 18</MarkerText> initial harness false
+                negatives.
+              </p>
+            </div>
+            <div className="flex items-center md:col-span-5 md:translate-y-3">
               <TapReveal
                 label="Repository & Dataset"
                 value="github.com/Anshu666666/agent-eval · Olist DuckDB (CC BY-NC-SA 4.0)"
+                className="h-full -rotate-1 transition hover:rotate-0"
               />
             </div>
           </div>
