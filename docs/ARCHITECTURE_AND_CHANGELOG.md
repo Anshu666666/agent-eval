@@ -226,3 +226,37 @@ sequenceDiagram
 - **Clarification Interrupts & Checkpoint Safety**:
   - `ask_clarification(question, options)` pauses the graph via LangGraph `interrupt()` and resumes via `Command(resume=...)` on the exact SQLite checkpoint.
   - `truncate_sqlite_checkpoints` safely prunes history while preserving `DeltaChannel` state and `StateBackend` VFS files.
+
+---
+
+## 5. Deep Dive: Selective Table Schema Propagation (`Orchestrator → Subagent`)
+
+To prevent subagents (`sql_writer`, `critic`) from wasting tool calls on exploratory `SELECT *` or `information_schema` queries—while keeping the orchestrator's `task(...)` description clean—the system propagates **only the relevant table schemas** through a 4-stage LangGraph middleware pipeline (`agent/middleware.py`):
+
+```mermaid
+sequenceDiagram
+    participant Orc as Orchestrator
+    participant SCM as SemanticContextMiddleware
+    participant SAM as SchemaAttachmentMiddleware
+    participant SSM as SubagentSchemaMiddleware
+    participant Sub as sql_writer / critic
+
+    SCM->>Orc: before_agent(): loads full semantic_context into OlistAgentState
+    Orc->>SAM: task(subagent_type="sql_writer", description="[TABLES: orders, customers]\n...")
+    SAM->>SAM: Parses [TABLES: orders, customers], slices semantic_context -> attached_schemas
+    SAM-->>Orc: Emits schema_attached event (traces, logs, Langfuse)
+    SAM->>SSM: Forwards state with attached_schemas
+    SSM->>Sub: wrap_model_call(): injects attached_schemas into subagent system_prompt
+    Sub->>Sub: Executes one-shot SQL without exploratory SELECT *
+```
+
+### Stage-by-Stage Breakdown
+1. **State Schema (`OlistAgentState` in `agent/middleware.py`):**
+   - Extends `AgentState` with `semantic_context: dict[str, Any]` and `attached_schemas: dict[str, Any]`.
+2. **Pre-Run Loading (`SemanticContextMiddleware.before_agent`):**
+   - Runs once before the orchestrator's first model call, loading `semantic_layer/metrics.yaml` and DuckDB table/column metadata into `state["semantic_context"]`.
+3. **Interception & Slicing (`SchemaAttachmentMiddleware.wrap_tool_call`):**
+   - Intercepts `task(...)` calls targeting `sql_writer` or `critic`.
+   - Parses the `[TABLES: t1, t2, ...]` header from `description`, extracts only those tables from `state["semantic_context"]`, populates `attached_schemas`, and emits a `schema_attached` `RunEvent` so Langfuse and the UI Chain of Thought record exactly which tables were attached.
+4. **Prompt Injection (`SubagentSchemaMiddleware.wrap_model_call`):**
+   - Attached to `sql_writer` and `critic`. On every model call inside the subagent, it reads `state["attached_schemas"]` and appends the exact column types, join keys, and semantic rules to the subagent's system message—keeping the `task` description concise and enabling **One-Shot SQL Mode**.
