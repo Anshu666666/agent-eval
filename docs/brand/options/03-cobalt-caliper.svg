@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t03">
+  <title id="t03">03 — Cobalt Caliper (Deep Cobalt, Warm Paper, Vermilion)</title>
+  <rect width="256" height="256" rx="48" fill="#F4F1EA"/>
+  <path fill="#1B3B6F" d="M52 44 H108 V76 H84 V180 H108 V212 H52 Z"/>
+  <path fill="#1B3B6F" d="M148 44 H204 V212 H148 V180 H172 V76 H148 Z"/>
+  <circle cx="128" cy="128" r="18" fill="#D94E34"/>
+</svg>

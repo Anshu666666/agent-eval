@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title-a">
+  <title id="title-a">EvalLens Concept A — The Calibrated Reticle</title>
+  <!-- Precision optical reticle: solid architectural geometry, zero gradients -->
+  <path fill="#ECEFF4" fill-rule="evenodd" d="M128 32 C74.98 32 32 74.98 32 128 C32 181.02 74.98 224 128 224 C181.02 224 224 181.02 224 128 C224 74.98 181.02 32 128 32 Z M128 56 C167.76 56 200 88.24 200 128 C200 167.76 167.76 200 128 200 C88.24 200 56 167.76 56 128 C56 88.24 88.24 56 128 56 Z"/>
+  <!-- Calibrated crosshair ticks -->
+  <rect x="122" y="16" width="12" height="28" fill="#ECEFF4"/>
+  <rect x="122" y="212" width="12" height="28" fill="#ECEFF4"/>
+  <rect x="16" y="122" width="28" height="12" fill="#ECEFF4"/>
+  <rect x="212" y="122" width="28" height="12" fill="#ECEFF4"/>
+  <!-- Brass focal point -->
+  <circle cx="128" cy="128" r="20" fill="#D4A359"/>
+</svg>

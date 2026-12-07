@@ -1,4 +1,8 @@
-# EvalLens
+<p align="center">
+  <img src="docs/brand/evallens-banner-light.svg" alt="eval_lens — Text-to-SQL & Visual Analytics Agent + Evaluation Harness" width="460">
+</p>
+
+<h3 align="center">End-to-End Text-to-SQL &amp; Visual Analytics Agent Paired with an AST &amp; Verifier Evaluation Harness</h3>
 
 **EvalLens** is an end-to-end **Text-to-SQL & Visual Analytics Agent (`agent-v1`)** paired with a **rigorous evaluation harness, statistical judge calibration, and live Evaluation Playground** over the [Olist Brazilian E-Commerce dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) (~100k orders, 9 tables, DuckDB).
 
@@ -6,7 +10,23 @@
 
 ---
 
+## How It Works
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme-assets/flow.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme-assets/flow-light.svg">
+    <img src="docs/readme-assets/flow.svg" width="100%" alt="How EvalLens works: Schema inspection, DeepAgents orchestration, sql_writer subagent, parallel Critic audit, sqlglot AST check, DuckDB Verifier Judge, and Rogan-Gladen calibration">
+  </picture>
+</p>
+
+---
+
 ## System Architecture
+
+<p align="center">
+  <img src="docs/architecture-high-level.svg" width="100%" alt="EvalLens High-Level System Architecture">
+</p>
 
 ```mermaid
 flowchart TD

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title-m">
+  <title id="title-m">EvalLens Concept M — The Radar Sweep</title>
+  <rect x="24" y="24" width="208" height="208" rx="48" fill="#141413"/>
+  <circle cx="128" cy="128" r="72" fill="none" stroke="#2A2A28" stroke-width="12"/>
+  <circle cx="128" cy="128" r="44" fill="none" stroke="#2A2A28" stroke-width="12"/>
+  <path d="M128 128 L128 56 A72 72 0 0 1 190 92 Z" fill="#00C48C"/>
+  <circle cx="128" cy="128" r="14" fill="#FAF8F5"/>
+  <circle cx="164" cy="162" r="12" fill="#FF4D2E"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t08">
+  <title id="t08">08 — Olive Bracket (Olive Drab, Cream, Clay)</title>
+  <rect width="256" height="256" rx="48" fill="#3A4A3D"/>
+  <path fill="#F2EFE9" d="M96 48 L48 128 L96 208 H124 L76 128 L124 48 Z"/>
+  <path fill="#F2EFE9" d="M160 48 L208 128 L160 208 H132 L180 128 L132 48 Z"/>
+  <rect x="114" y="114" width="28" height="28" rx="6" fill="#E07A5F"/>
+</svg>

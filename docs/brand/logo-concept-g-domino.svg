@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title-g">
+  <title id="title-g">EvalLens Concept G — The Domino Check</title>
+  <rect x="24" y="24" width="208" height="208" rx="48" fill="#141413"/>
+  <rect x="52" y="52" width="68" height="152" rx="20" fill="#FAF8F5"/>
+  <rect x="136" y="52" width="68" height="152" rx="20" fill="#FF4D2E"/>
+  <circle cx="86" cy="96" r="14" fill="#141413"/>
+  <circle cx="86" cy="160" r="14" fill="#141413"/>
+  <circle cx="170" cy="128" r="16" fill="#FAF8F5"/>
+</svg>

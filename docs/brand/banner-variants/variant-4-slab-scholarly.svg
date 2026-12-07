@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 200" width="840" height="200" role="img" aria-label="EvalLens — Variant 4: Scholarly Slab Serif">
+  <title>EvalLens — Variant 4: Scholarly Slab Serif</title>
+  <rect width="840" height="200" rx="16" fill="#2B2D42" stroke="#3D405B" stroke-width="2"/>
+  <g transform="translate(52, 36) scale(0.5)">
+    <polygon points="128,40 212,188 128,188" fill="#EDF2F4"/>
+    <polygon points="128,40 44,188 128,188" fill="#D4A359"/>
+  </g>
+  <text x="206" y="108" font-family="'Rockwell','Roboto Slab','Courier New',serif" font-size="64" font-weight="700" letter-spacing="-0.5" fill="#EDF2F4">Eval<tspan fill="#D4A359">Lens</tspan></text>
+  <text x="208" y="144" font-family="'JetBrains Mono','Cascadia Mono',monospace" font-size="13.5" font-weight="600" letter-spacing="2.2" fill="#8D99AE">TEXT-TO-SQL AGENT · CALIBRATED EVAL HARNESS</text>
+</svg>

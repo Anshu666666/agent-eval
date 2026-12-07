@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t02">
+  <title id="t02">02 — Terracotta AST (Charcoal, Terracotta, Bone)</title>
+  <rect width="256" height="256" rx="48" fill="#1F2421"/>
+  <path fill="#EAE6DF" d="M116 44 H140 V116 H116 Z"/>
+  <path fill="#EAE6DF" d="M64 116 H192 V140 H64 Z"/>
+  <rect x="52" y="140" width="44" height="68" rx="8" fill="#C85A32"/>
+  <rect x="160" y="140" width="44" height="68" rx="8" fill="#EAE6DF"/>
+</svg>

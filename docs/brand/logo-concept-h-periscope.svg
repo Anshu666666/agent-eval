@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title-h">
+  <title id="title-h">EvalLens Concept H — The Periscope</title>
+  <rect x="24" y="24" width="208" height="208" rx="48" fill="#2563EB"/>
+  <path d="M84 196 V108 C84 82 104 62 130 62 H178" fill="none" stroke="#FAF8F5" stroke-width="28" stroke-linecap="round"/>
+  <circle cx="178" cy="62" r="24" fill="#FFB800"/>
+  <circle cx="178" cy="62" r="10" fill="#141413"/>
+  <rect x="64" y="182" width="40" height="24" rx="12" fill="#00C48C"/>
+</svg>

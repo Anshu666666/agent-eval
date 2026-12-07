@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title-k">
+  <title id="title-k">EvalLens Concept K — The Pixel Eye</title>
+  <rect x="24" y="24" width="208" height="208" rx="48" fill="#00C48C"/>
+  <path d="M48 128 Q128 54 208 128 Q128 202 48 128 Z" fill="#FAF8F5"/>
+  <circle cx="128" cy="128" r="34" fill="#141413"/>
+  <circle cx="138" cy="118" r="11" fill="#FFB800"/>
+</svg>

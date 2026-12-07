@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title-i">
+  <title id="title-i">EvalLens Concept I — The Aperture Shutter</title>
+  <rect x="24" y="24" width="208" height="208" rx="48" fill="#FAF8F5"/>
+  <circle cx="128" cy="128" r="74" fill="#141413"/>
+  <polygon points="128,72 178,128 128,184 78,128" fill="#00C48C"/>
+  <circle cx="128" cy="128" r="24" fill="#FAF8F5"/>
+  <circle cx="128" cy="128" r="10" fill="#FF4D2E"/>
+</svg>

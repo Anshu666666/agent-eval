@@ -4,7 +4,8 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Suspense } from "react";
 import { Toaster } from "@/components/ui/toast";
-import { WorkspaceClient } from "@/components/workspace-client";
+import { WorkspaceGate } from "@/components/workspace-gate";
+import { GridPattern } from "@/components/landing/GridPattern";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -43,8 +44,9 @@ export default function RootLayout({
         >
           <TooltipProvider>
             <Toaster>
+              <GridPattern />
               <Suspense fallback={null}>
-                <WorkspaceClient />
+                <WorkspaceGate />
               </Suspense>
               {children}
             </Toaster>

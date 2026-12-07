@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t06">
+  <title id="t06">06 — Slate Lattice (Nordic Slate, Copper, Frost)</title>
+  <rect width="256" height="256" rx="48" fill="#2E3440"/>
+  <rect x="48" y="48" width="44" height="44" rx="6" fill="#D8DEE9"/>
+  <rect x="106" y="48" width="44" height="44" rx="6" fill="#4C566A"/>
+  <rect x="164" y="48" width="44" height="44" rx="6" fill="#D8DEE9"/>
+  <rect x="48" y="106" width="44" height="44" rx="6" fill="#4C566A"/>
+  <rect x="106" y="106" width="44" height="44" rx="6" fill="#B87333"/>
+  <rect x="164" y="106" width="44" height="44" rx="6" fill="#4C566A"/>
+  <rect x="48" y="164" width="44" height="44" rx="6" fill="#D8DEE9"/>
+  <rect x="106" y="164" width="44" height="44" rx="6" fill="#4C566A"/>
+  <rect x="164" y="164" width="44" height="44" rx="6" fill="#D8DEE9"/>
+</svg>

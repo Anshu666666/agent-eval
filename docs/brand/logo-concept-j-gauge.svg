@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title-j">
+  <title id="title-j">EvalLens Concept J — The Gauge Dial</title>
+  <rect x="24" y="24" width="208" height="208" rx="48" fill="#141413"/>
+  <!-- 3-color arc gauge -->
+  <path d="M56 156 A76 76 0 0 1 92 78" fill="none" stroke="#FF4D2E" stroke-width="24" stroke-linecap="round"/>
+  <path d="M110 66 A76 76 0 0 1 164 78" fill="none" stroke="#FFB800" stroke-width="24" stroke-linecap="round"/>
+  <path d="M180 94 A76 76 0 0 1 200 156" fill="none" stroke="#00C48C" stroke-width="24" stroke-linecap="round"/>
+  <!-- Needle -->
+  <circle cx="128" cy="158" r="18" fill="#FAF8F5"/>
+  <path d="M128 158 L168 108" stroke="#FAF8F5" stroke-width="14" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title-e">
+  <title id="title-e">EvalLens Concept E — The Venn Audit</title>
+  <rect x="24" y="24" width="208" height="208" rx="48" fill="#141413"/>
+  <circle cx="102" cy="128" r="52" fill="#2563EB"/>
+  <circle cx="154" cy="128" r="52" fill="#00C48C"/>
+  <!-- Overlap lens diamond -->
+  <path d="M128 84 A52 52 0 0 1 128 172 A52 52 0 0 1 128 84 Z" fill="#FFB800"/>
+</svg>

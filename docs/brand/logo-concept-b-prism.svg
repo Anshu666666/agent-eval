@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title-b">
+  <title id="title-b">EvalLens Concept B — The Confusion Matrix</title>
+  <!-- 2x2 truth-table / confusion-matrix mark: symbolizes TPR/TNR & calibration -->
+  <rect x="36" y="36" width="84" height="84" rx="10" fill="#ECEFF4"/>
+  <rect x="136" y="36" width="84" height="84" rx="10" fill="#2A2F3A"/>
+  <rect x="36" y="136" width="84" height="84" rx="10" fill="#2A2F3A"/>
+  <rect x="136" y="136" width="84" height="84" rx="10" fill="#D4A359"/>
+</svg>

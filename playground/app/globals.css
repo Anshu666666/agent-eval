@@ -129,11 +129,12 @@
   }
 }
 
-/* Prevent outer document scrollbar; only internal panes scroll */
+/* Allow document scrolling on landing & blog; internal panes handle their own overflow */
 html,
 body {
-  height: 100%;
-  overflow: hidden;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* Sleek custom scrollbars */
