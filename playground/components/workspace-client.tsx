@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
   PauseIcon,
   PlayIcon,
@@ -172,6 +172,7 @@ export function WorkspaceClient() {
 
   const pathname = usePathname()
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   const activeTab: WorkspaceTab = React.useMemo(() => {
     const segment = pathname?.split("/")[1]
@@ -495,7 +496,15 @@ export function WorkspaceClient() {
         signal: controller.signal,
         onEvent: (ev) => {
           if (ev.event_type === "run_started" && ev.payload?.thread_id) {
-            setActiveThreadId(String(ev.payload.thread_id))
+            const tid = String(ev.payload.thread_id)
+            setActiveThreadId(tid)
+            if (typeof window !== "undefined") {
+              window.history.replaceState(
+                null,
+                "",
+                `/?threadId=${encodeURIComponent(tid)}`
+              )
+            }
           }
 
           setTurns((prev) =>
@@ -615,18 +624,17 @@ export function WorkspaceClient() {
     }
   }
 
-  const handleLoadThread = async (thread: ThreadSummary) => {
-    setActiveThreadId(thread.thread_id)
+  const loadThreadById = React.useCallback(async (threadId: string) => {
+    setActiveThreadId(threadId)
     setActiveTraceId(undefined)
-    setActiveTab("chat")
 
     try {
-      const detail = await fetchThreadDetail(thread.thread_id)
+      const detail = await fetchThreadDetail(threadId)
       const rawTurns = detail.runs.map((run, idx) =>
         buildTurnFromEvents(
-          `thread_${thread.thread_id}_${run.run_id}_${idx}`,
+          `thread_${threadId}_${run.run_id}_${idx}`,
           run.run_id,
-          thread.thread_id,
+          threadId,
           run.events,
           `Turn #${idx + 1} saved checkpoint`
         )
@@ -672,7 +680,19 @@ export function WorkspaceClient() {
         type: "error",
       })
     }
+  }, [toast])
+
+  const handleLoadThread = async (thread: ThreadSummary) => {
+    router.push(`/?threadId=${encodeURIComponent(thread.thread_id)}`)
+    await loadThreadById(thread.thread_id)
   }
+
+  React.useEffect(() => {
+    const urlThreadId = searchParams.get("threadId")
+    if (urlThreadId && urlThreadId !== activeThreadId) {
+      void loadThreadById(urlThreadId)
+    }
+  }, [searchParams, activeThreadId, loadThreadById])
 
   const handleLoadTrace = async (trace: TraceSummary) => {
     setActiveTraceId(trace.run_id)

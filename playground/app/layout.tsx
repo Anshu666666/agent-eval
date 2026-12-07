@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Suspense } from "react";
 import { Toaster } from "@/components/ui/toast";
 import { WorkspaceClient } from "@/components/workspace-client";
 import "./globals.css";
@@ -42,7 +43,9 @@ export default function RootLayout({
         >
           <TooltipProvider>
             <Toaster>
-              <WorkspaceClient />
+              <Suspense fallback={null}>
+                <WorkspaceClient />
+              </Suspense>
               {children}
             </Toaster>
           </TooltipProvider>

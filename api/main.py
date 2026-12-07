@@ -333,8 +333,8 @@ def run_smoke_tests():
 
 
 @app.get("/api/threads")
-def get_threads():
-    return {"threads": list_conversations(limit=50)}
+def get_threads(user_id: str | None = None):
+    return {"threads": list_conversations(limit=50, user_id=user_id)}
 
 
 @app.get("/api/threads/{thread_id}")

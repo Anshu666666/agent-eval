@@ -443,20 +443,34 @@ def truncate_conversation_to_run(
 
 
 def list_conversations(
-    limit: int = 50, config: AgentConfig | None = None
+    limit: int = 50,
+    user_id: str | None = None,
+    config: AgentConfig | None = None,
 ) -> list[dict[str, Any]]:
     """List saved conversations ordered by most recently updated."""
     conn = _get_conv_conn(config)
     with _LOCK:
-        rows = conn.execute(
-            """
-            SELECT thread_id, user_id, title, model, run_ids_json, status, created_at, updated_at
-            FROM conversations
-            ORDER BY updated_at DESC
-            LIMIT ?
-            """,
-            (limit,),
-        ).fetchall()
+        if user_id:
+            rows = conn.execute(
+                """
+                SELECT thread_id, user_id, title, model, run_ids_json, status, created_at, updated_at
+                FROM conversations
+                WHERE user_id = ?
+                ORDER BY updated_at DESC
+                LIMIT ?
+                """,
+                (user_id, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT thread_id, user_id, title, model, run_ids_json, status, created_at, updated_at
+                FROM conversations
+                ORDER BY updated_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
     return [
         {
             "thread_id": r[0],

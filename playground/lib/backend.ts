@@ -91,8 +91,20 @@ export async function fetchRunLog(runId: string): Promise<RunLogPayload> {
   return res.json();
 }
 
+export function getAnonUserId(): string {
+  if (typeof window === "undefined") return "recruiter_demo";
+  const key = "olist_anon_user_id";
+  let id = window.localStorage.getItem(key);
+  if (!id) {
+    id = `anon_${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2, 12)}`;
+    window.localStorage.setItem(key, id);
+  }
+  return id;
+}
+
 export async function fetchThreads(): Promise<ThreadSummary[]> {
-  const res = await fetch(`${API_BASE}/api/threads`);
+  const userId = getAnonUserId();
+  const res = await fetch(`${API_BASE}/api/threads?user_id=${encodeURIComponent(userId)}`);
   if (!res.ok) throw new Error(`Failed to fetch /api/threads (${res.status})`);
   const data = await res.json();
   return Array.isArray(data?.threads) ? data.threads : [];
@@ -190,7 +202,7 @@ export async function streamChatRun(params: {
       question: params.question,
       model_name: params.modelName,
       thread_id: params.threadId ?? null,
-      user_id: params.userId ?? "recruiter_demo",
+      user_id: params.userId ?? getAnonUserId(),
       resume_value: params.resumeValue ?? null,
       flags: params.flags,
     }),
