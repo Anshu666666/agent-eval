@@ -455,9 +455,23 @@ export function MessageTurn({
                       const thoughtEl = document.getElementById(`thought-table-${tableName}`)
                       if (thoughtEl) {
                         thoughtEl.scrollIntoView({ behavior: "smooth", block: "center" })
-                        thoughtEl.classList.add("ring-2", "ring-blue-500", "rounded-lg")
+                        thoughtEl.classList.add(
+                          "ring-2",
+                          "ring-amber-400",
+                          "border-amber-400",
+                          "shadow-lg",
+                          "shadow-amber-500/20",
+                          "rounded-lg"
+                        )
                         setTimeout(() => {
-                          thoughtEl.classList.remove("ring-2", "ring-blue-500", "rounded-lg")
+                          thoughtEl.classList.remove(
+                            "ring-2",
+                            "ring-amber-400",
+                            "border-amber-400",
+                            "shadow-lg",
+                            "shadow-amber-500/20",
+                            "rounded-lg"
+                          )
                         }, 2000)
                       }
                     }, 120)
@@ -482,9 +496,48 @@ export function MessageTurn({
           {sources.length > 0 && (
             <Sources
               sources={sources}
-              onSelectSource={(src) =>
-                onInspectSource?.(src.tableName ?? src.artifactFile ?? src.title)
-              }
+              onSelectSource={(src) => {
+                const name = src.tableName ?? src.artifactFile ?? src.title
+                const resultEl = document.getElementById(`result-table-${name}`)
+                if (resultEl) {
+                  resultEl.scrollIntoView({ behavior: "smooth", block: "center" })
+                  setHighlightedTable(name)
+                  setTimeout(() => setHighlightedTable(null), 2000)
+                  return
+                }
+                const thoughtEl = document.getElementById(`thought-table-${name}`)
+                if (thoughtEl || src.kind === "sql") {
+                  setCotOpen(true)
+                  setTimeout(() => {
+                    const el = document.getElementById(`thought-table-${name}`)
+                    if (el) {
+                      el.scrollIntoView({ behavior: "smooth", block: "center" })
+                      el.classList.add(
+                        "ring-2",
+                        "ring-amber-400",
+                        "border-amber-400",
+                        "shadow-lg",
+                        "shadow-amber-500/20",
+                        "rounded-lg"
+                      )
+                      setTimeout(() => {
+                        el.classList.remove(
+                          "ring-2",
+                          "ring-amber-400",
+                          "border-amber-400",
+                          "shadow-lg",
+                          "shadow-amber-500/20",
+                          "rounded-lg"
+                        )
+                      }, 2000)
+                      return
+                    }
+                    onInspectSource?.(name)
+                  }, 120)
+                  return
+                }
+                onInspectSource?.(name)
+              }}
             />
           )}
 

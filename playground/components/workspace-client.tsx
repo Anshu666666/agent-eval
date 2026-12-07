@@ -1073,7 +1073,7 @@ export function WorkspaceClient() {
                           <MessageTurn
                             turn={turn}
                             mode={mode}
-                            isBusy={isBusy}
+                            isBusy={isBusy || Boolean(replayState)}
                             tables={tables}
                             onAnswerClarification={(turnId, answer) =>
                               submitQuery(turn.question, {
