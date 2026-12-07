@@ -506,7 +506,7 @@ export function MessageTurn({
                   return
                 }
                 const thoughtEl = document.getElementById(`thought-table-${name}`)
-                if (thoughtEl || src.kind === "sql") {
+                if (thoughtEl || src.kind === "artifact") {
                   setCotOpen(true)
                   setTimeout(() => {
                     const el = document.getElementById(`thought-table-${name}`)
