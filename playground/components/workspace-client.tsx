@@ -694,31 +694,45 @@ export function WorkspaceClient() {
     }
   }, [searchParams, activeThreadId, loadThreadById])
 
-  const handleLoadTrace = async (trace: TraceSummary) => {
-    setActiveTraceId(trace.run_id)
-    setActiveThreadId(undefined)
-    setActiveTab("chat")
+  const loadTraceById = React.useCallback(
+    async (runId: string, question = "", model = activeModel.id) => {
+      setActiveTraceId(runId)
+      setActiveThreadId(undefined)
 
-    try {
-      const events = await fetchTraceEvents(trace.run_id)
-      setReplayState({
-        turnId: `replay_${trace.run_id}_${createTurnId()}`,
-        runId: trace.run_id,
-        question: trace.question ?? "",
-        model: trace.model,
-        allEvents: events,
-        cursor: events.length > 0 ? 1 : 0,
-        playing: events.length > 1,
-        speed: 1,
-      })
-    } catch (err) {
-      toast.add({
-        title: "Failed to replay trace",
-        description: err instanceof Error ? err.message : "Network error",
-        type: "error",
-      })
-    }
+      try {
+        const events = await fetchTraceEvents(runId)
+        setReplayState({
+          turnId: `replay_${runId}_${createTurnId()}`,
+          runId,
+          question,
+          model,
+          allEvents: events,
+          cursor: events.length > 0 ? 1 : 0,
+          playing: events.length > 1,
+          speed: 1,
+        })
+      } catch (err) {
+        toast.add({
+          title: "Failed to replay trace",
+          description: err instanceof Error ? err.message : "Network error",
+          type: "error",
+        })
+      }
+    },
+    [activeModel, toast]
+  )
+
+  const handleLoadTrace = async (trace: TraceSummary) => {
+    router.push(`/traces?traceId=${encodeURIComponent(trace.run_id)}`)
+    await loadTraceById(trace.run_id, trace.question ?? "", trace.model)
   }
+
+  React.useEffect(() => {
+    const urlTraceId = searchParams.get("traceId")
+    if (urlTraceId && urlTraceId !== activeTraceId) {
+      void loadTraceById(urlTraceId)
+    }
+  }, [searchParams, activeTraceId, loadTraceById])
 
   const handleApprovalDecision = (
     turnId: string,
