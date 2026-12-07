@@ -220,9 +220,9 @@ export function WorkspaceClient() {
     }
     setTurns([replayTurn])
     if (replayState.playing) {
-      setTimeout(() => {
-        replayBottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
-      }, 50)
+      requestAnimationFrame(() => {
+        replayBottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+      })
     }
   }, [replayState])
 
@@ -1040,7 +1040,7 @@ export function WorkspaceClient() {
               </div>
             )}
           <div className="flex min-h-0 flex-1 flex-col">
-            <MessageScrollerProvider autoScroll>
+            <MessageScrollerProvider autoScroll={!replayState}>
               <MessageScroller
                 className={
                   replayState?.playing

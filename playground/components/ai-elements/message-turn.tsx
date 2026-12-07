@@ -436,7 +436,7 @@ export function MessageTurn({
 
           {/* Verified Markdown Answer + Inline Citations */}
           {turn.answer && (
-            <Bubble variant="ghost" className="w-full max-w-full">
+            <Bubble variant="ghost" className="w-full max-w-full animate-in fade-in-0 duration-300">
               <BubbleContent>
                 <MarkdownAnswer
                   content={turn.answer}
