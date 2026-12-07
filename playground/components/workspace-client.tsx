@@ -502,7 +502,7 @@ export function WorkspaceClient() {
               window.history.replaceState(
                 null,
                 "",
-                `/?threadId=${encodeURIComponent(tid)}`
+                `/chat?threadId=${encodeURIComponent(tid)}`
               )
             }
           }
@@ -683,7 +683,7 @@ export function WorkspaceClient() {
   }, [toast])
 
   const handleLoadThread = async (thread: ThreadSummary) => {
-    router.push(`/?threadId=${encodeURIComponent(thread.thread_id)}`)
+    router.push(`/chat?threadId=${encodeURIComponent(thread.thread_id)}`)
     await loadThreadById(thread.thread_id)
   }
 
@@ -723,7 +723,7 @@ export function WorkspaceClient() {
   )
 
   const handleLoadTrace = async (trace: TraceSummary) => {
-    router.push(`/?traceId=${encodeURIComponent(trace.run_id)}`)
+    router.push(`/chat?traceId=${encodeURIComponent(trace.run_id)}`)
     await loadTraceById(trace.run_id, trace.question ?? "", trace.model)
   }
 
