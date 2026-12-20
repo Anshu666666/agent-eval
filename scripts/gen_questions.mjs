@@ -1,4 +1,9 @@
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const QUESTIONS_PATH = path.resolve(__dirname, "..", "questions.jsonl");
 
 const rows = [];
 let seq = 0;
@@ -299,7 +304,7 @@ add({ tier: "D", split: "test", question: "Forecast Q1 2025 revenue using the hi
 
 /* ---------------- WRITE + VALIDATE ---------------- */
 const lines = rows.map((r) => JSON.stringify(r));
-fs.writeFileSync("questions.jsonl", lines.join("\n") + "\n", "utf8");
+fs.writeFileSync(QUESTIONS_PATH, lines.join("\n") + "\n", "utf8");
 
 const BY = (k) => rows.reduce((m, r) => ((m[r[k]] = (m[r[k]] || 0) + 1), m), {});
 const errors = [];

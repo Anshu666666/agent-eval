@@ -68,7 +68,7 @@ docs/logos/
 | **Langfuse** | Traces, datasets, experiments, scores | `logos/brand/langfuse-wordmark.svg` | `logos/png/langfuse-wordmark.png` | https://langfuse.com/ |
 | **pytest** | Deterministic test suite (`tests/`) | `logos/brand/pytest.svg` | `logos/png/pytest.png` | https://pytest.org/ |
 | **GitHub Actions** | CI: pytest + `npm run build` | `logos/brand/githubactions.svg` | `logos/png/githubactions.png` | https://github.com/features/actions |
-| **uv** | Python env / lockfile (`uv.lock`) | `logos/brand/uv.svg` | `logos/png/uv.png` | https://docs.astral.sh/uv/ |
+| **uv** | Python env / tooling | `logos/brand/uv.svg` | `logos/png/uv.png` | https://docs.astral.sh/uv/ |
 
 ### Components without an official standalone logo
 
