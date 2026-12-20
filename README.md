@@ -99,7 +99,10 @@ Full report: [reports/failure_taxonomy.md](reports/failure_taxonomy.md)
 .\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset fast --case-id olist-017
 .\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset fast --split dev
 
-# 3. Start FastAPI backend + Next.js playground
+# 3. Start FastAPI backend + Next.js playground in two separate terminals
+.\start.bat
+
+# (Or run manually in separate terminals)
 .\venv\Scripts\uvicorn.exe api.main:app --reload --port 8000
 cd playground; npm run dev
 ```
