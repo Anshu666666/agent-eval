@@ -109,7 +109,8 @@ also looked like a refusal. *(2026-12-21.)*
 **3.6 "Any query matched" is lenient; record which one.** If execution-match passes when any of the agent's queries
 equals gold, an agent can explore correctly and then answer from a different query. Don't silently change the scoring
 mid-study. Record the matching query and whether the answer cited it, and count how often that happens.
-*(2026-12-21.)*
+*(2026-12-21. Evidence: 2 of 65 SQL passes were false. In both, an earlier query found 3.04% and the final answer
+said 0.0%.)*
 
 **3.7 Empty answers are errors, not silent zeros.** A run that ends with no answer (truncation, a crash) should get
 a terminal error status and a warning in the trace, so it can't pass, or fail, quietly. *(2026-12-20.)*
@@ -204,3 +205,8 @@ the agent saw them. Display exactly what was injected, and snapshot it per run, 
 **6.8 Attribute latency before optimising.** A slow preset turned out to be almost entirely model latency in one
 subagent's verification loop (about 20 queries over about 9 rounds), plus a chart nobody asked for. Find the loop
 before tuning anything. *(2026-12-20.)*
+
+**6.9 Re-score stored runs before paying to re-run them.** When grading rules change, the same stored answers can be
+re-graded offline. First prove the re-grader reproduces the original scores exactly, then apply the new rules. Here
+this showed the deterministic behaviour grader agreed with reference labels on only 62% of trials, with errors in
+both directions, all without a single new model call. *(2026-12-21.)*
