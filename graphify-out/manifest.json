@@ -2387,6 +2387,42 @@
     "ast_hash": "1a6835397486385e33cd6a871caacb09",
     "semantic_hash": ""
   },
+  "pyproject.toml": {
+    "mtime": 1796311008.3386633,
+    "seen": 1797844109.0418591,
+    "ast_hash": "e231a794b8ccd3f4190873cbed795d5d",
+    "semantic_hash": ""
+  },
+  "docs/archive/ARCHITECTURE_AND_CHANGELOG.md": {
+    "mtime": 1797792464.2790558,
+    "seen": 1797844109.0418591,
+    "ast_hash": "0d83cc239b913a28e063e83911e7e6d7",
+    "semantic_hash": ""
+  },
+  "docs/archive/BENCHMARK_QUESTIONS.md": {
+    "mtime": 1796566449.8939605,
+    "seen": 1797844109.0418591,
+    "ast_hash": "ed301fec534bc739b4525b678d4b6fdd",
+    "semantic_hash": ""
+  },
+  "docs/archive/DATA_MODEL.md": {
+    "mtime": 1796653489.7548053,
+    "seen": 1797844109.0418591,
+    "ast_hash": "14b8e722d5ca8a17d5ec69e6ba2491a3",
+    "semantic_hash": ""
+  },
+  "docs/archive/DEEPAGENTS_IMPLEMENTATION_GUIDE.md": {
+    "mtime": 1796310348.4538827,
+    "seen": 1797844109.0418591,
+    "ast_hash": "7f66f872ebe9056162fbdfcb0f117162",
+    "semantic_hash": ""
+  },
+  "docs/archive/PROJECT_CONTEXT.md": {
+    "mtime": 1797792464.5692642,
+    "seen": 1797844109.0418591,
+    "ast_hash": "13a5350b8bd2fe22efb61defbf32514d",
+    "semantic_hash": ""
+  },
   "playground/package-lock.json": {
     "mtime": 1797786833.3136005,
     "seen": 1797789435.960061,
