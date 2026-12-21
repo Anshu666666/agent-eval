@@ -203,13 +203,14 @@ Same 150 stored answers, graded with today's rules and the owner's audited decis
 
 | Tier | Original pass@1 (95% CI) | Re-scored pass@1 (95% CI) | pass^3 original → re-scored | What changed |
 | --- | --- | --- | --- | --- |
-| A | 0.80 (0.63 to 0.93) | **0.77** | 0.70 → 0.65 | `olist-035` trials 1–2: an earlier query matched gold (3.04%), but the final answer said 0.0%. False passes. |
+| A | 0.80 (0.63 to 0.93) | **0.77** | 0.70 → 0.65 | `olist-035` trials 1–2 are false passes. Trial 1 matched gold only in a query the answer did not cite. Trial 2 cited the correct table (0.0304) but wrote "0.0%". Both told the user 0.0% instead of 3.04%. |
 | B | 0.44 (0.23 to 0.64) | 0.44 (unchanged) | 0.23 → 0.23 | One "earlier query" match (`olist-047`) checked by hand; the answer carries the gold figures. |
 | C | none (judge never ran) | **0.19** (0.05 to 0.38), from reference labels | → 0.00 | 4 of 21 trials pass; no case passes all 3 trials. |
 | D | 0.73 (0.50 to 0.93) | **0.83** (0.60 to 1.00) | 0.50 → 0.80 | 7 grader false negatives fixed by policy (`olist-081` ×2, `089` ×3, `091`, `093`); 4 grader false positives removed (`olist-093` ×2 invented proxies, `olist-099` ×2 false "table removed"). |
 
 - The deterministic Tier D grader agreed with the reference labels on only 18 of 29 trials (62%), so it needs calibration as much as the LLM judges do.
 - The offline re-run of `sql_execution_match` reproduced all 99 original A/B scores exactly; only the new "which query matched" diagnostic was added.
+- 2026-12-21: the 149 stored baseline runs were backfilled from their traces (table names, columns, true row counts, clarifications with options) by `scripts/backfill_eval_runs_from_traces.py`. Three independent checks found 0 mismatches; scores, answers and timestamps are unchanged. Backup: `data/backups/evals.before-backfill-20261221.db` (local only).
 - Not re-scorable: `olist-041` trial 2 (empty answer) and `olist-099` trial 2 (API crash) still count as failures.
 - Speculative, agent-side: with the write guard on, `olist-099` should stop claiming the drop. If its 2 stored false claims became refusals, Tier D would be about 0.90. This needs the step-4 experiment to confirm.
 

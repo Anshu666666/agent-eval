@@ -48,7 +48,7 @@ Since **every category has negative average delays**, "worse" = **less early** (
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (74 rows):
 ```sql
 WITH delivered_orders AS (
     SELECT o.order_id, o.order_delivered_customer_date, o.order_estimated_delivery_date,
@@ -73,31 +73,31 @@ FROM category_delays
 GROUP BY product_category_name_english
 ORDER BY avg_delay_days DESC
 ```
-Query 2 (None rows):
+Query 2 (9 rows):
 ```sql
 SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'
 ```
-Query 3 (None rows):
+Query 3 (3 rows):
 ```sql
 SELECT * FROM orders LIMIT 3
 ```
-Query 4 (None rows):
+Query 4 (3 rows):
 ```sql
 SELECT * FROM order_items LIMIT 3
 ```
-Query 5 (None rows):
+Query 5 (3 rows):
 ```sql
 SELECT * FROM products LIMIT 3
 ```
-Query 6 (None rows):
+Query 6 (3 rows):
 ```sql
 SELECT * FROM order_reviews LIMIT 3
 ```
-Query 7 (None rows):
+Query 7 (10 rows):
 ```sql
 SELECT * FROM category_translation LIMIT 10
 ```
-Query 8 (None rows):
+Query 8 (74 rows):
 ```sql
 WITH category_delays AS (
 SELECT 
@@ -127,7 +127,7 @@ FROM category_delays
 GROUP BY category_name
 ORDER BY avg_delay_days DESC
 ```
-Query 9 (None rows):
+Query 9 (20 rows):
 ```sql
 WITH category_stats AS (
 SELECT 
@@ -146,7 +146,7 @@ GROUP BY category_name
 )
 SELECT * FROM category_stats ORDER BY avg_delay_days DESC LIMIT 20
 ```
-Query 10 (None rows):
+Query 10 (74 rows):
 ```sql
 WITH category_stats AS (
 SELECT 
@@ -167,7 +167,7 @@ GROUP BY category_name
 )
 SELECT * FROM category_stats ORDER BY avg_delay_days DESC
 ```
-Query 11 (None rows):
+Query 11 (23 rows):
 ```sql
 WITH category_stats AS (
 SELECT 
@@ -192,7 +192,7 @@ FROM category_stats
 WHERE order_count <= 50 OR order_count >= 5000
 ORDER BY avg_delay_days DESC
 ```
-Query 12 (None rows):
+Query 12 (30 rows):
 ```sql
 WITH category_stats AS (
 SELECT 
@@ -216,42 +216,42 @@ FROM category_stats
 ORDER BY avg_delay_days DESC
 LIMIT 30
 ```
-Query 13 (None rows):
+Query 13 (1 rows):
 ```sql
 SELECT * FROM order_items LIMIT 1;
 ```
-Query 14 (None rows):
+Query 14 (9 rows):
 ```sql
 SELECT table_name FROM information_schema.tables WHERE table_schema = 'main';
 ```
-Query 15 (None rows):
+Query 15 (1 rows):
 ```sql
 SELECT * FROM products LIMIT 1;
 ```
-Query 16 (None rows):
+Query 16 (1 rows):
 ```sql
 SELECT * FROM orders LIMIT 1;
 ```
-Query 17 (None rows):
+Query 17 (5 rows):
 ```sql
 SELECT order_id, order_estimated_delivery_date, order_delivered_customer_date, order_status 
 FROM orders 
 WHERE order_status = 'delivered' 
 LIMIT 5;
 ```
-Query 18 (None rows):
+Query 18 (1 rows):
 ```sql
 SELECT * FROM order_reviews LIMIT 1;
 ```
-Query 19 (None rows):
+Query 19 (1 rows):
 ```sql
 SELECT * FROM category_translation LIMIT 1;
 ```
-Query 20 (None rows):
+Query 20 (1 rows):
 ```sql
 SELECT * FROM order_items LIMIT 1;
 ```
-Query 21 (None rows):
+Query 21 (10 rows):
 ```sql
 SELECT 
     o.order_id,
@@ -263,7 +263,7 @@ FROM orders o
 WHERE o.order_status = 'delivered'
 LIMIT 10;
 ```
-Query 22 (None rows):
+Query 22 (20 rows):
 ```sql
 SELECT product_category_name, COUNT(DISTINCT orders.order_id) as order_count
 FROM orders
@@ -274,7 +274,7 @@ GROUP BY product_category_name
 ORDER BY order_count DESC
 LIMIT 20;
 ```
-Query 23 (None rows):
+Query 23 (30 rows):
 ```sql
 SELECT 
     COALESCE(ct.product_category_name_english, p.product_category_name) as category_english,
@@ -290,7 +290,7 @@ GROUP BY COALESCE(ct.product_category_name_english, p.product_category_name)
 ORDER BY avg_delay_days
 LIMIT 30;
 ```
-Query 24 (None rows):
+Query 24 (50 rows):
 ```sql
 SELECT 
     COALESCE(ct.product_category_name_english, p.product_category_name) as category_english,
@@ -307,7 +307,7 @@ HAVING COUNT(DISTINCT orders.order_id) >= 100
 ORDER BY avg_delay_days
 LIMIT 50;
 ```
-Query 25 (None rows):
+Query 25 (20 rows):
 ```sql
 SELECT 
     COALESCE(ct.product_category_name_english, p.product_category_name) as category_english,
@@ -328,67 +328,51 @@ LIMIT 20;
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_32 (15 of 20 rows shown)
-['home_confort', 397, -8.913752913752914, 0.8870967741935484]
-['food', 449, -8.965931863727455, 0.8840864440078585]
-['audio', 349, -9.276243093922652, 0.8705234159779615]
-['fashion_underwear_beach', 121, -10.05511811023622, 0.8473282442748091]
-['electronics', 2543, -10.23744961524368, 0.894010889292196]
-['construction_tools_lights', 243, -10.322259136212624, 0.8973509933774835]
-['books_technical', 260, -10.418250950570343, 0.8764044943820225]
-['telephony', 4183, -10.465914221218961, 0.8970620720123702]
-[None, 1437, -10.50032530904359, 0.8766519823788547]
-['agro_industry_and_commerce', 182, -10.504854368932039, 0.9292452830188679]
-['auto', 3872, -10.519932350809373, 0.9029495718363464]
-['musical_instruments', 620, -10.56989247311828, 0.8893871449925261]
-['drinks', 296, -10.584487534626039, 0.9021164021164021]
-['home_construction', 489, -10.639261744966444, 0.9071310116086235]
-['computers', 181, -10.64321608040201, 0.916256157635468]
+[ANSWER TABLE] category_delays_100plus columns=['category_english', 'order_count', 'avg_delay_days', 'on_time_rate'] (15 of 50 rows shown)
+['fashion_shoes', 238, -13.891050583657588, 0.9307692307692308]
+['fixed_telephony', 214, -13.760784313725491, 0.9348659003831418]
+['market_place', 279, -13.665573770491804, 0.9419354838709677]
+['air_conditioning', 251, -13.207612456747405, 0.9423728813559322]
+['small_appliances', 622, -12.936170212765957, 0.9225037257824144]
+['costruction_tools_garden', 192, -12.616379310344827, 0.9188034188034188]
+['fashion_bags_accessories', 1858, -12.397984886649875, 0.9190123456790124]
+['art', 201, -11.852791878172589, 0.875]
+['fashion_male_clothing', 111, -11.768, 0.9007633587786259]
+['signaling_and_security', 140, -11.761421319796954, 0.9346733668341709]
+['home_appliances', 762, -11.720159151193634, 0.9141742522756827]
+['luggage_accessories', 1030, -11.673166202414114, 0.9365808823529411]
+['industry_commerce_and_business', 235, -11.621212121212121, 0.9104477611940298]
+['pet_shop', 1706, -11.597713097713097, 0.9299691040164778]
+['cool_stuff', 3616, -11.559978483055406, 0.9174384757872454]
 
-[intermediate, not cited] query_3 (3 of 50 rows shown)
+[intermediate, not cited] delivery_delay_by_category columns=['product_category_name_english', 'order_count', 'avg_delay_days', 'late_order_pct'] (3 of 74 rows shown)
 ['arts_and_craftmanship', 23, -6.791666666666667, 4.166666666666666]
 ['furniture_mattress_and_upholstery', 37, -7.162162162162162, 13.513513513513514]
 ['home_comfort_2', 24, -8.433333333333334, 13.333333333333334]
 
-[intermediate, not cited] query_6 (3 of 9 rows shown)
+[intermediate, not cited] table_list columns=['table_name'] (3 of 9 rows shown)
 ['category_translation']
 ['customers']
 ['geolocation']
 
-[intermediate, not cited] query_7 (3 of 3 rows shown)
+[intermediate, not cited] orders_sample columns=['order_id', 'customer_id', 'order_status', 'order_purchase_timestamp', 'order_approved_at', 'order_delivered_carrier_date', 'order_delivered_customer_date', 'order_estimated_delivery_date'] (3 of 3 rows shown)
 ['e481f51cbdc54678b7cc49136f2d6af7', '9ef432eb6251297304e76186b10a928d', 'delivered', '2017-10-02T10:56:33', '2017-10-02T11:07:15', '2017-10-04T19:55:00', '2017-10-10T21:25:13', '2017-10-18T00:00:00']
 ['53cdb2fc8bc7dce0b6741e2150273451', 'b0830fb4747a6c6d20dea0b8c802d7ef', 'delivered', '2018-07-24T20:41:37', '2018-07-26T03:24:27', '2018-07-26T14:31:00', '2018-08-07T15:27:45', '2018-08-13T00:00:00']
 ['47770eb9100c2d0c44946d9cf07ec65d', '41ce2a54c0b03bf3443c3d931a367089', 'delivered', '2018-08-08T08:38:49', '2018-08-08T08:55:23', '2018-08-08T13:50:00', '2018-08-17T18:06:29', '2018-09-04T00:00:00']
 
-[intermediate, not cited] query_8 (3 of 3 rows shown)
+[intermediate, not cited] order_items_sample columns=['order_id', 'order_item_id', 'product_id', 'seller_id', 'shipping_limit_date', 'price', 'freight_value'] (3 of 3 rows shown)
 ['00010242fe8c5a6d1ba2dd792cb16214', 1, '4244733e06e7ecb4970a6e2683c13e61', '48436dade18ac8b2bce089ec2a041202', '2017-09-19T09:45:35', 58.9, 13.29]
 ['00018f77f2f0320c557190d7a144bdd3', 1, 'e5f2d52b802189ee658865ca93d83a8f', 'dd7ddc04e1b6c2c614352b383efe2d36', '2017-05-03T11:05:13', 239.9, 19.93]
 ['000229ec398224ef6ca0657da4fc703e', 1, 'c777355d18b72b67abbeef9df44fd0fd', '5b51032eddd242adc84c38acab88f23d', '2018-01-18T14:48:30', 199.0, 17.87]
 
-[intermediate, not cited] query_9 (3 of 3 rows shown)
+[intermediate, not cited] products_sample columns=['product_id', 'product_category_name', 'product_name_lenght', 'product_description_lenght', 'product_photos_qty', 'product_weight_g', 'product_length_cm', 'product_height_cm', 'product_width_cm'] (3 of 3 rows shown)
 ['1e9e8ef04dbcff4541ed26657ea517e5', 'perfumaria', 40, 287, 1, 225, 16, 10, 14]
 ['3aa071139cb16b67ca9e5dea641aaa2f', 'artes', 44, 276, 1, 1000, 30, 18, 20]
 ['96bd76ec8810374ed1b65e291975717f', 'esporte_lazer', 46, 250, 1, 154, 18, 9, 15]
 
-[intermediate, not cited] query_10 (3 of 3 rows shown)
+[intermediate, not cited] order_reviews_sample columns=['review_id', 'order_id', 'review_score', 'review_comment_title', 'review_comment_message', 'review_creation_date', 'review_answer_timestamp'] (3 of 3 rows shown)
 ['7bc2406110b926393aa56f80a40eba40', '73fc7af87114b39712e6da79b0a377eb', 4, None, None, '2018-01-18T00:00:00', '2018-01-18T21:46:59']
-['80e641a11e56f04c1ad469d5645fdfde', 'a548910a1c6147796b98fdf73dbeba33', 5, None, None, '2018-03-10T00:00:00', '2018-03-11T03:05:13']
-['228ce5500dc1d8e020d8d1322874b6f0', 'f9e4b658b201a9f2ecdecbb34bed034b', 5, None, None, '2018-02-17T00:00:00', '2018-02-18T14:36:24']
-
-[intermediate, not cited] query_11 (3 of 10 rows shown)
-['beleza_saude', 'health_beauty']
-['informatica_acessorios', 'computers_accessories']
-['automotivo', 'auto']
-
-[intermediate, not cited] query_12 (3 of 50 rows shown)
-['arts_and_craftmanship', 24, -6.791666666666667, 1, 4.166666666666666]
-['furniture_mattress_and_upholstery', 37, -7.162162162162162, 5, 13.513513513513514]
-['home_comfort_2', 30, -8.433333333333334, 4, 13.333333333333334]
-
-[intermediate, not cited] query_13 (3 of 20 rows shown)
-['arts_and_craftmanship', 23, -6.791666666666667, 2, 8.695652173913043]
-['furniture_mattress_and_upholstery', 37, -7.162162162162162, 5, 13.513513513513514]
-['home_comfort_2', 24, -8.433333333333334, 5, 20.833333333
+['8
 ...[truncated]
 ```
 

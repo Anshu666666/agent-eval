@@ -60,7 +60,7 @@
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (24 rows):
 ```sql
 SELECT 
     EXTRACT(YEAR FROM DATE_TRUNC('month', order_purchase_timestamp)) AS year,
@@ -71,7 +71,7 @@ WHERE order_status NOT IN ('canceled', 'unavailable')
 GROUP BY year, month
 ORDER BY year, month;
 ```
-Query 2 (None rows):
+Query 2 (12 rows):
 ```sql
 WITH monthly_counts AS (
     SELECT 
@@ -92,7 +92,7 @@ avg_per_month AS (
 )
 SELECT * FROM avg_per_month;
 ```
-Query 3 (None rows):
+Query 3 (24 rows):
 ```sql
 WITH monthly_counts AS (
     SELECT 
@@ -106,7 +106,7 @@ WITH monthly_counts AS (
 )
 SELECT * FROM monthly_counts ORDER BY year, month_num LIMIT 30;
 ```
-Query 4 (None rows):
+Query 4 (24 rows):
 ```sql
 WITH monthly_counts AS (
     SELECT 
@@ -140,7 +140,7 @@ monthly_growth AS (
 )
 SELECT * FROM monthly_growth ORDER BY year, month_num;
 ```
-Query 5 (None rows):
+Query 5 (12 rows):
 ```sql
 SELECT EXTRACT(MONTH FROM o.order_purchase_timestamp) AS month_of_year,
        SUM(oi.price) AS monthly_revenue,
@@ -156,7 +156,21 @@ ORDER BY month_of_year
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_7 (12 of 12 rows shown)
+[ANSWER TABLE] avg_order_count_per_month columns=['month_num', 'avg_order_count'] (12 of 12 rows shown)
+[1, 3987.0]
+[2, 4171.5]
+[3, 4892.5]
+[4, 4648.0]
+[5, 5236.5]
+[6, 4675.0]
+[7, 5089.5]
+[8, 5346.5]
+[9, 1410.0]
+[10, 2420.0]
+[11, 7423.0]
+[12, 2810.5]
+
+[ANSWER TABLE] monthly_revenue_gmv columns=['month_of_year', 'monthly_revenue', 'monthly_gmv', 'order_count'] (12 of 12 rows shown)
 [1, 1065554.5600000394, 1238863.4700000095, 7974]
 [2, 1082854.7800000305, 1263047.8500000066, 8342]
 [3, 1349392.3799999484, 1578274.9499999904, 9785]
@@ -170,22 +184,17 @@ ORDER BY month_of_year
 [11, 1003862.1400000372, 1172191.6800000013, 7421]
 [12, 742194.69000002, 861546.3899999994, 5619]
 
-[intermediate, not cited] query_1 (3 of 24 rows shown)
+[intermediate, not cited] monthly_order_volume columns=['year', 'month', 'order_count'] (3 of 24 rows shown)
 [2016, 9, 2]
 [2016, 10, 293]
 [2016, 12, 1]
 
-[intermediate, not cited] query_2 (3 of 12 rows shown)
-[1, 3987.0]
-[2, 4171.5]
-[3, 4892.5]
-
-[intermediate, not cited] query_3 (3 of 24 rows shown)
+[intermediate, not cited] monthly_order_counts columns=['year', 'month_num', 'order_count'] (3 of 24 rows shown)
 [2016, 9, 2]
 [2016, 10, 293]
 [2016, 12, 1]
 
-[intermediate, not cited] query_5 (3 of 24 rows shown)
+[intermediate, not cited] monthly_growth_rates columns=['year', 'month_num', 'order_count', 'prev_order_count', 'mom_growth_pct'] (3 of 24 rows shown)
 [2016, 9, 2, None, None]
 [2016, 10, 293, 2, 14550.0]
 [2016, 12, 1, 293, -99.65870307167235]

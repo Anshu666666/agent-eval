@@ -42,7 +42,7 @@ Tables touched: **orders**, **order_items**, **order_payments**, **customers**. 
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (4 rows):
 ```sql
 WITH valid_orders AS (
     SELECT o.order_id, o.customer_id
@@ -75,7 +75,7 @@ ORDER BY total_revenue DESC
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_1 (4 of 4 rows shown)
+[ANSWER TABLE] payment_type_revenue columns=['payment_type', 'total_revenue', 'distinct_customers', 'avg_revenue_per_customer'] (4 of 4 rows shown)
 ['credit_card', 10803504.810009304, 73267, 147.4538988904869]
 ['boleto', 2377567.7099996908, 19052, 124.79360224646707]
 ['voucher', 411475.32000000443, 3654, 112.60955665024751]

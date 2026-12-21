@@ -6,7 +6,7 @@
 
 ## Agent answer
 
-**Asked the user (ask_clarification):** What metric should be used to determine the "top products"? Please specify (e.g., highest revenue, most units sold, highest average review score, etc.).
+**Asked the user (ask_clarification):** What metric should be used to determine the "top products"? Please specify (e.g., highest revenue, most units sold, highest average review score, etc.). Options: Revenue (SUM of order_items.price); Units sold (COUNT of order_items); Order count (number of distinct orders containing the product); Average review score; GMV (price + freight)
 
 ## SQL the agent ran
 

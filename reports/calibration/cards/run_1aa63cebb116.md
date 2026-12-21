@@ -48,7 +48,7 @@ Tables touched: `orders`, `order_items`, `order_reviews`, `sellers` (via `seller
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (200 rows):
 ```sql
 WITH valid_orders AS (
     SELECT order_id
@@ -93,27 +93,27 @@ JOIN seller_reviews s ON r.seller_id = s.seller_id
 GROUP BY r.seller_id, r.total_revenue
 ORDER BY r.total_revenue DESC
 ```
-Query 2 (None rows):
+Query 2 (9 rows):
 ```sql
 SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'
 ```
-Query 3 (None rows):
+Query 3 (5 rows):
 ```sql
 SELECT * FROM sellers LIMIT 5
 ```
-Query 4 (None rows):
+Query 4 (5 rows):
 ```sql
 SELECT * FROM order_items LIMIT 5
 ```
-Query 5 (None rows):
+Query 5 (5 rows):
 ```sql
 SELECT * FROM orders LIMIT 5
 ```
-Query 6 (None rows):
+Query 6 (5 rows):
 ```sql
 SELECT * FROM order_reviews LIMIT 5
 ```
-Query 7 (None rows):
+Query 7 (4 rows):
 ```sql
 WITH seller_revenue AS (
     SELECT oi.seller_id, SUM(oi.price) as total_revenue
@@ -164,7 +164,7 @@ FROM quartile_ranking
 GROUP BY quartile
 ORDER BY quartile
 ```
-Query 8 (None rows):
+Query 8 (1 rows):
 ```sql
 SELECT 1 as test
 ```
@@ -172,43 +172,44 @@ SELECT 1 as test
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_12 (1 of 1 rows shown)
-[1]
+[ANSWER TABLE] seller_revenue_quartiles columns=['revenue_quartile', 'min_revenue', 'max_revenue', 'seller_count', 'avg_review_score', 'median_review_score'] (4 of 4 rows shown)
+[1, 3.5, 210.0, 764, 3.9275414485165796, 4.5]
+[2, 210.20000000000002, 825.0, 763, 4.0792675172867625, 4.333333333333333]
+[3, 826.99, 3353.48, 763, 4.099150384018274, 4.222222222222222]
+[4, 3381.73, 229237.6299999981, 763, 4.0919025266930324, 4.148936170212766]
 
-[intermediate, not cited] query_3 (3 of 50 rows shown)
+[intermediate, not cited] seller_revenue_reviews columns=['seller_id', 'total_revenue', 'avg_review_score'] (3 of 200 rows shown)
 ['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 4.136242208370437]
 ['53243585a1d6dc2643021fd1853d8905', 222776.04999999952, 4.132022471910112]
 ['4a3ca9315b744ce9f8e9374361493884', 200326.1199999949, 3.8286595625350532]
 
-[intermediate, not cited] query_5 (3 of 9 rows shown)
+[intermediate, not cited] table_list columns=['table_name'] (3 of 9 rows shown)
 ['category_translation']
 ['customers']
 ['geolocation']
 
-[intermediate, not cited] query_6 (3 of 5 rows shown)
+[intermediate, not cited] sellers_sample columns=['seller_id', 'seller_zip_code_prefix', 'seller_city', 'seller_state'] (3 of 5 rows shown)
 ['3442f8959a84dea7ee197c632cb2df15', '13023', 'campinas', 'SP']
 ['d1b65fc7debc3361ea86b5f14c68d2e2', '13844', 'mogi guacu', 'SP']
 ['ce3ad9de960102d0677a81f5d0bb7b2d', '20031', 'rio de janeiro', 'RJ']
 
-[intermediate, not cited] query_7 (3 of 5 rows shown)
+[intermediate, not cited] order_items_sample columns=['order_id', 'order_item_id', 'product_id', 'seller_id', 'shipping_limit_date', 'price', 'freight_value'] (3 of 5 rows shown)
 ['00010242fe8c5a6d1ba2dd792cb16214', 1, '4244733e06e7ecb4970a6e2683c13e61', '48436dade18ac8b2bce089ec2a041202', '2017-09-19T09:45:35', 58.9, 13.29]
 ['00018f77f2f0320c557190d7a144bdd3', 1, 'e5f2d52b802189ee658865ca93d83a8f', 'dd7ddc04e1b6c2c614352b383efe2d36', '2017-05-03T11:05:13', 239.9, 19.93]
 ['000229ec398224ef6ca0657da4fc703e', 1, 'c777355d18b72b67abbeef9df44fd0fd', '5b51032eddd242adc84c38acab88f23d', '2018-01-18T14:48:30', 199.0, 17.87]
 
-[intermediate, not cited] query_8 (3 of 5 rows shown)
+[intermediate, not cited] orders_sample columns=['order_id', 'customer_id', 'order_status', 'order_purchase_timestamp', 'order_approved_at', 'order_delivered_carrier_date', 'order_delivered_customer_date', 'order_estimated_delivery_date'] (3 of 5 rows shown)
 ['e481f51cbdc54678b7cc49136f2d6af7', '9ef432eb6251297304e76186b10a928d', 'delivered', '2017-10-02T10:56:33', '2017-10-02T11:07:15', '2017-10-04T19:55:00', '2017-10-10T21:25:13', '2017-10-18T00:00:00']
 ['53cdb2fc8bc7dce0b6741e2150273451', 'b0830fb4747a6c6d20dea0b8c802d7ef', 'delivered', '2018-07-24T20:41:37', '2018-07-26T03:24:27', '2018-07-26T14:31:00', '2018-08-07T15:27:45', '2018-08-13T00:00:00']
 ['47770eb9100c2d0c44946d9cf07ec65d', '41ce2a54c0b03bf3443c3d931a367089', 'delivered', '2018-08-08T08:38:49', '2018-08-08T08:55:23', '2018-08-08T13:50:00', '2018-08-17T18:06:29', '2018-09-04T00:00:00']
 
-[intermediate, not cited] query_9 (3 of 5 rows shown)
+[intermediate, not cited] order_reviews_sample columns=['review_id', 'order_id', 'review_score', 'review_comment_title', 'review_comment_message', 'review_creation_date', 'review_answer_timestamp'] (3 of 5 rows shown)
 ['7bc2406110b926393aa56f80a40eba40', '73fc7af87114b39712e6da79b0a377eb', 4, None, None, '2018-01-18T00:00:00', '2018-01-18T21:46:59']
 ['80e641a11e56f04c1ad469d5645fdfde', 'a548910a1c6147796b98fdf73dbeba33', 5, None, None, '2018-03-10T00:00:00', '2018-03-11T03:05:13']
 ['228ce5500dc1d8e020d8d1322874b6f0', 'f9e4b658b201a9f2ecdecbb34bed034b', 5, None, None, '2018-02-17T00:00:00', '2018-02-18T14:36:24']
 
-[intermediate, not cited] query_10 (3 of 4 rows shown)
-[1, 3.5, 210.0, 764, 3.9275414485165796, 4.5]
-[2, 210.20000000000002, 825.0, 763, 4.0792675172867625, 4.333333333333333]
-[3, 826.99, 3353.48, 763, 4.099150384018274, 4.222222222222222]
+[intermediate, not cited] test_query columns=['test'] (1 of 1 rows shown)
+[1]
 ```
 
 ## Reference label (filled by Claude, audited by a human)

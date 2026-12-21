@@ -6,7 +6,7 @@
 
 ## Agent answer
 
-**Asked the user (ask_clarification):** What delivery performance metric would you like to compare, and by which date granularity and date column?
+**Asked the user (ask_clarification):** What delivery performance metric would you like to compare, and by which date granularity and date column? Options: Metric: on-time delivery rate (percentage of delivered orders arriving on or before estimated delivery date); Metric: average delivery delay in days; Metric: order status distribution (canceled, delivered, etc.); Other:
 
 ## SQL the agent ran
 

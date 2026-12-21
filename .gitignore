@@ -35,3 +35,6 @@ playground/next-env.d.ts
 # Graphify ephemeral cache & lock
 graphify-out/.rebuild.lock
 graphify-out/cache/
+
+# Local database backups
+data/backups/

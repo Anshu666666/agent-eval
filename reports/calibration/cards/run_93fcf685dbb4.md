@@ -16,7 +16,7 @@ As shown in [[table:total_revenue]], this figure excludes freight value and canc
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (1 rows):
 ```sql
 SELECT SUM(order_items.price) AS total_revenue
 FROM orders
@@ -27,7 +27,7 @@ WHERE orders.order_status NOT IN ('canceled', 'unavailable')
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_1 (1 of 1 rows shown)
+[ANSWER TABLE] total_revenue columns=['total_revenue'] (1 of 1 rows shown)
 [13494400.74001409]
 ```
 

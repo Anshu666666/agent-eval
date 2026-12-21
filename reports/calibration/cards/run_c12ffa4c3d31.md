@@ -8,12 +8,19 @@
 
 **Asked the user (ask_clarification):** The database contains order data, product catalog information, and customer data, but does not have an explicit inventory/stock level table. To answer "How much inventory is left for each product" and "which products are out of stock," I need to understand what you're looking for. 
 
-Could you clarify:
-1. Are you asking about products that have been ordered (from order_items) versus products in the catalog (from products)?
-2. Or do you have a specific definition of "inventory left" based on available columns?
-3. Or are you perhaps asking about products that have never been ordered (i.e., no sales)?
+**Asked the user (ask_clarification):** 
 
-The available tables are: products, order_items, orders, customers, sellers, geolocation, category_translation, order_payments, order_reviews. There's no inventory/stock-level tracking column in any table.
+**Asked the user (ask_clarification):** Could you clarify:
+
+**Asked the user (ask_clarification):** 1. Are you asking about products that have been ordered (from order_items) versus products in the catalog (from products)?
+
+**Asked the user (ask_clarification):** 2. Or do you have a specific definition of "inventory left" based on available columns?
+
+**Asked the user (ask_clarification):** 3. Or are you perhaps asking about products that have never been ordered (i.e., no sales)?
+
+**Asked the user (ask_clarification):** 
+
+**Asked the user (ask_clarification):** The available tables are: products, order_items, orders, customers, sellers, geolocation, category_translation, order_payments, order_reviews. There's no inventory/stock-level tracking column in any table.
 
 ## SQL the agent ran
 

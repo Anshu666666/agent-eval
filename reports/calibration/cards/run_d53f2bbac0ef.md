@@ -42,7 +42,7 @@ If you’d like a deeper dive—e.g., average order size, product mix, or custom
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (4 rows):
 ```sql
 WITH valid_orders AS (
     SELECT order_id, customer_id
@@ -81,7 +81,7 @@ ORDER BY total_revenue DESC
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_1 (4 of 4 rows shown)
+[ANSWER TABLE] payment_customer_revenue columns=['payment_type', 'avg_revenue_per_customer', 'total_revenue', 'customer_count'] (4 of 4 rows shown)
 ['credit_card', 147.44065963024912, 10798259.030000184, 73238]
 ['boleto', 124.79569156474592, 2377482.7199999746, 19051]
 ['debit_card', 120.9026758620689, 175308.87999999992, 1450]

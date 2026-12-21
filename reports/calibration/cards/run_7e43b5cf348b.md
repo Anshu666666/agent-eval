@@ -6,7 +6,7 @@
 
 ## Agent answer
 
-**Asked the user (ask_clarification):** What metric should be used to determine which state has the "best performance"? Possible metrics include revenue, order count, on-time delivery rate, or average review score. Also, should the analysis be by customer state or seller state?
+**Asked the user (ask_clarification):** What metric should be used to determine which state has the "best performance"? Possible metrics include revenue, order count, on-time delivery rate, or average review score. Also, should the analysis be by customer state or seller state? Options: revenue; order count; on-time delivery rate; average review score
 
 ## SQL the agent ran
 

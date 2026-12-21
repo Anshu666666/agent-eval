@@ -103,7 +103,7 @@ Based on the Olist seller review data (valid orders only, excluding `canceled`/`
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (10 rows):
 ```sql
 WITH valid_orders AS (
    SELECT order_id
@@ -149,7 +149,7 @@ FROM base
 ORDER BY avg_review_score ASC
 LIMIT 10;
 ```
-Query 2 (None rows):
+Query 2 (10 rows):
 ```sql
 WITH valid_orders AS (
    SELECT order_id
@@ -195,7 +195,7 @@ FROM base
 ORDER BY avg_review_score DESC
 LIMIT 10;
 ```
-Query 3 (None rows):
+Query 3 (20 rows):
 ```sql
 WITH valid_orders AS (
    SELECT order_id
@@ -259,7 +259,7 @@ UNION ALL
 SELECT 'highest' AS rank_type, seller_id, total_orders, orders_with_review, pct_12_star, pct_45_star, avg_review_score FROM highest_10
 ORDER BY rank_type, avg_review_score;
 ```
-Query 4 (None rows):
+Query 4 (10 rows):
 ```sql
 WITH valid_orders AS (
     SELECT order_id
@@ -302,7 +302,7 @@ WHERE total_orders >= 3
 ORDER BY avg_review_score ASC, total_orders DESC
 LIMIT 10;
 ```
-Query 5 (None rows):
+Query 5 (1 rows):
 ```sql
 WITH valid_orders AS (
     SELECT order_id
@@ -334,15 +334,15 @@ SELECT
     MEDIAN(avg_review_score) AS median_avg_review_score
 FROM seller_review_stats;
 ```
-Query 6 (None rows):
+Query 6 (10 rows):
 ```sql
 SELECT seller_id, COUNT(DISTINCT order_id) as total_orders FROM order_items GROUP BY seller_id ORDER BY total_orders DESC LIMIT 10
 ```
-Query 7 (None rows):
+Query 7 (1 rows):
 ```sql
 SELECT COUNT(DISTINCT order_id) as orders_with_review, COUNT(*) as total_reviews FROM order_reviews
 ```
-Query 8 (None rows):
+Query 8 (20 rows):
 ```sql
 SELECT seller_id, COUNT(DISTINCT order_reviews.order_id) as orders_with_review 
 FROM order_items 
@@ -351,7 +351,7 @@ GROUP BY seller_id
 ORDER BY orders_with_review ASC 
 LIMIT 20
 ```
-Query 9 (None rows):
+Query 9 (200 rows):
 ```sql
 SELECT seller_id, COUNT(DISTINCT order_reviews.order_id) as orders_with_review 
 FROM order_items 
@@ -359,7 +359,7 @@ LEFT JOIN order_reviews ON order_items.order_id = order_reviews.order_id
 GROUP BY seller_id 
 ORDER BY orders_with_review ASC
 ```
-Query 10 (None rows):
+Query 10 (200 rows):
 ```sql
 SELECT orders_with_review, COUNT(*) as seller_count FROM (
   SELECT seller_id, COUNT(DISTINCT order_reviews.order_id) as orders_with_review 
@@ -368,7 +368,7 @@ SELECT orders_with_review, COUNT(*) as seller_count FROM (
   GROUP BY seller_id
 ) GROUP BY orders_with_review ORDER BY orders_with_review
 ```
-Query 11 (None rows):
+Query 11 (200 rows):
 ```sql
 SELECT seller_id, total_orders, orders_with_review FROM (
   SELECT si.seller_id, si.total_orders, COALESCE(sr.orders_with_review, 0) as orders_with_review
@@ -385,7 +385,7 @@ SELECT seller_id, total_orders, orders_with_review FROM (
   ) sr ON si.seller_id = sr.seller_id
 ) sub ORDER BY total_orders DESC
 ```
-Query 12 (None rows):
+Query 12 (5 rows):
 ```sql
 SELECT seller_id, total_orders, 0 as orders_with_review FROM (
   SELECT si.seller_id, si.total_orders, COALESCE(sr.orders_with_review, 0) as orders_with_review
@@ -403,7 +403,7 @@ SELECT seller_id, total_orders, 0 as orders_with_review FROM (
   WHERE COALESCE(sr.orders_with_review, 0) = 0
 ) sub ORDER BY total_orders DESC
 ```
-Query 13 (None rows):
+Query 13 (200 rows):
 ```sql
 SELECT seller_id, total_orders, 1 as orders_with_review FROM (
   SELECT si.seller_id, si.total_orders, COALESCE(sr.orders_with_review, 0) as orders_with_review
@@ -421,7 +421,7 @@ SELECT seller_id, total_orders, 1 as orders_with_review FROM (
   WHERE COALESCE(sr.orders_with_review, 0) = 1
 ) sub ORDER BY total_orders DESC
 ```
-Query 14 (None rows):
+Query 14 (1 rows):
 ```sql
 SELECT COUNT(*) as seller_count FROM (
   SELECT si.seller_id, si.total_orders, COALESCE(sr.orders_with_review, 0) as orders_with_review
@@ -439,7 +439,7 @@ SELECT COUNT(*) as seller_count FROM (
   WHERE COALESCE(sr.orders_with_review, 0) = 0
 ) sub
 ```
-Query 15 (None rows):
+Query 15 (1 rows):
 ```sql
 SELECT COUNT(*) as seller_count FROM (
   SELECT si.seller_id, si.total_orders, COALESCE(sr.orders_with_review, 0) as orders_with_review
@@ -457,7 +457,7 @@ SELECT COUNT(*) as seller_count FROM (
   WHERE COALESCE(sr.orders_with_review, 0) = 1
 ) sub
 ```
-Query 16 (None rows):
+Query 16 (1 rows):
 ```sql
 SELECT COUNT(*) as seller_count FROM (
   SELECT si.seller_id, si.total_orders, COALESCE(sr.orders_with_review, 0) as orders_with_review
@@ -479,75 +479,66 @@ SELECT COUNT(*) as seller_count FROM (
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_19 (1 of 1 rows shown)
-[351]
-
-[intermediate, not cited] query_1 (3 of 10 rows shown)
+[ANSWER TABLE] seller_quality_risk_lowest columns=['seller_id', 'total_orders', 'orders_with_review', 'pct_12_star', 'pct_45_star', 'avg_review_score'] (10 of 10 rows shown)
 ['c85d7b477a709c85a1e8b8f25aa1b270', 1, 1, 100.0, 0.0, 1.0]
 ['f524ad65d7e0f1daab730ef2d2e86196', 1, 1, 100.0, 0.0, 1.0]
 ['60ad151920c4f6f3ebbe8cfdf6166779', 1, 1, 100.0, 0.0, 1.0]
+['f3055483058c84d75ca2a3314fb4deef', 1, 1, 100.0, 0.0, 1.0]
+['c1dde11f12d05c478f5de2d7319ad3b2', 1, 1, 100.0, 0.0, 1.0]
+['7e959205cebc10adefcb331f934238a4', 2, 2, 100.0, 0.0, 1.0]
+['17adeba047385fb0c67d8e90b4296d21', 1, 1, 100.0, 0.0, 1.0]
+['c97aa4ee7420f937da13b7f9e2228b99', 1, 1, 100.0, 0.0, 1.0]
+['cc1f04647be106ba74e62b21f358af25', 1, 1, 100.0, 0.0, 1.0]
+['fa7ad8ae9bcb2c4493fdf38e96b1d74f', 1, 1, 100.0, 0.0, 1.0]
 
-[intermediate, not cited] query_2 (3 of 10 rows shown)
+[ANSWER TABLE] seller_quality_risk_highest columns=['seller_id', 'total_orders', 'orders_with_review', 'pct_12_star', 'pct_45_star', 'avg_review_score'] (10 of 10 rows shown)
 ['8c351ed7c326c62123318f4f3246e906', 2, 2, 0.0, 100.0, 5.0]
 ['a11a0e0ca67423425691db355cff69b0', 2, 2, 0.0, 100.0, 5.0]
 ['8de8fe3af4449ed695d2434c933ed73e', 1, 1, 0.0, 100.0, 5.0]
+['3ded4e2d5f135cb103e5949d7263d2dd', 1, 1, 0.0, 100.0, 5.0]
+['ba89796db68db180bd389de96b2ff3b6', 2, 2, 0.0, 100.0, 5.0]
+['1b61fb1f0f2185d89e9a126c498e9cc7', 1, 1, 0.0, 100.0, 5.0]
+['570d4583587a5fe2d47c7be89b91ad27', 2, 2, 0.0, 100.0, 5.0]
+['458d868c9642f55f18f04e951a3fdde6', 2, 2, 0.0, 100.0, 5.0]
+['5e25c632f9db6cfb8bc100421c2737b6', 1, 1, 0.0, 100.0, 5.0]
+['20a7efa9721046319bdde5d60b6b5365', 3, 3, 0.0, 100.0, 5.0]
 
-[intermediate, not cited] query_3 (3 of 20 rows shown)
+[ANSWER TABLE] seller_quality_risk_top20 columns=['rank_type', 'seller_id', 'total_orders', 'orders_with_review', 'pct_12_star', 'pct_45_star', 'avg_review_score'] (15 of 20 rows shown)
 ['highest', 'e73bf2cea7fe4b0b4d287a7568ed1099', 4, 4, 0.0, 100.0, 5.0]
 ['highest', '29c322e3f09f886f8bacbe91dfbd979e', 1, 1, 0.0, 100.0, 5.0]
 ['highest', '0ade5cc4a305ed7093a23f68ca47519c', 2, 2, 0.0, 100.0, 5.0]
+['highest', 'eae9af4811c294c56795d70e715b7337', 1, 1, 0.0, 100.0, 5.0]
+['highest', '48e5ee06fb2dc74df1c711a9b6dfac2a', 1, 1, 0.0, 100.0, 5.0]
+['highest', '41e0fa5761c886a630994a55c12087e7', 5, 5, 0.0, 100.0, 5.0]
+['highest', '2bd05d410a8fd26dc4184a15f4f2f588', 6, 6, 0.0, 100.0, 5.0]
+['highest', '4a5b36211b1f51bf7eaa5c10a57fa483', 1, 1, 0.0, 100.0, 5.0]
+['highest', '0a82f5fb06a4fe4ac2cf7cb412ec71b8', 2, 2, 0.0, 100.0, 5.0]
+['highest', 'f1fdf2d13186575751aa25876536d85c', 1, 1, 0.0, 100.0, 5.0]
+['lowest', '154bdf805377afea75a3bd158e9eab10', 1, 1, 100.0, 0.0, 1.0]
+['lowest', '4003520d80d0bad1d5623f7aa3c63cda', 1, 1, 100.0, 0.0, 1.0]
+['lowest', '9c3a1c416c765687bc79a04113269929', 1, 1, 100.0, 0.0, 1.0]
+['lowest', '02a2272692e13558373c66db98f05e2e', 1, 1, 100.0, 0.0, 1.0]
+['lowest', '1b4b28463457a256e9a784ebe2a8f630', 1, 1, 100.0, 0.0, 1.0]
 
-[intermediate, not cited] query_6 (3 of 10 rows shown)
+[ANSWER TABLE] sellers_top10_valid columns=['seller_id', 'total_orders', 'orders_with_review', 'avg_review_score', 'pct_12_star', 'pct_45_star'] (10 of 10 rows shown)
 ['4e42581f08e8cfc7c090f930bac4552a', 3, 3, 1.0, 100.0, 0.0]
 ['8d92f3ea807b89465643c219455e7369', 3, 3, 1.0, 100.0, 0.0]
 ['244b04680fdbded0acf5aebd9c92b44a', 3, 2, 1.0, 66.66666666666666, 0.0]
+['4342d4b2ba6b161468c63a7e7cfce593', 20, 19, 1.263157894736842, 90.0, 5.0]
+['8c3b533c63cca56240f94f1e3a6b18ef', 5, 4, 1.5, 60.0, 0.0]
+['6f1a1263039c76e68f40a8e536b1da6a', 4, 4, 1.5, 75.0, 0.0]
+['30c7f28fd3a5897b2c82d152bb760c17', 7, 6, 1.6666666666666667, 57.14285714285714, 0.0]
+['e59e489e2ea74bd409b798b5daf49de3', 3, 3, 1.6666666666666667, 66.66666666666666, 0.0]
+['633ecdf879b94b5337cca303328e4a25', 6, 5, 1.8, 66.66666666666666, 16.666666666666664]
+['b1b3948701c5c72445495bd161b83a4c', 16, 16, 1.8125, 75.0, 18.75]
 
-[intermediate, not cited] query_8 (1 of 1 rows shown)
-[1.0, 5.0, 4.054902137831891, 4.211155378486056]
-
-[intermediate, not cited] query_9 (3 of 10 rows shown)
-['6560211a19b47992c3666cc44a7e94c0', 1854]
-['4a3ca9315b744ce9f8e9374361493884', 1806]
-['cc419e0650a3c5ba77189a1882b7556a', 1706]
-
-[intermediate, not cited] query_10 (1 of 1 rows shown)
-[98673, 99224]
-
-[intermediate, not cited] query_11 (3 of 20 rows shown)
-['19a7c9f66ffa6452ff4b4c0cca71da27', 1]
-['28d162ab86bb49d719c32f0ee6186eaa', 1]
-['9fbd5666d8618fa571c4230fafa09bd6', 1]
-
-[intermediate, not cited] query_12 (3 of 50 rows shown)
-['80ceebb4ee9b31afb6c6a916a574a1e2', 0]
-['bcd2d7510d58e293f20fad6438c1b314', 0]
-['400f221ab83037c0ea78f1267da9624d', 0]
-
-[intermediate, not cited] query_13 (3 of 50 rows shown)
-[0, 5]
-[1, 572]
-[2, 351]
-
-[intermediate, not cited] query_14 (3 of 50 rows shown)
-['6560211a19b47992c3666cc44a7e94c0', 1854, 1838]
-['4a3ca9315b744ce9f8e9374361493884', 1806, 1785]
-['cc419e0650a3c5ba77189a1882b7556a', 1706, 1698]
-
-[intermediate, not cited] query_15 (3 of 5 rows shown)
+[ANSWER TABLE] sellers_no_reviews columns=['seller_id', 'total_orders', 'orders_with_review'] (5 of 5 rows shown)
 ['80ceebb4ee9b31afb6c6a916a574a1e2', 1, 0]
 ['400f221ab83037c0ea78f1267da9624d', 1, 0]
 ['20f0aeea30bc3b8c4420be8ced4226c0', 1, 0]
-
-[intermediate, not cited] query_16 (3 of 50 rows shown)
-['47f55702f598c7c6cc8458b0fbc1c49a', 2, 1]
-['70c4eedec9cb4a85cda2f3f9673557b4', 2, 1]
-['51209b446b2073894bdc0face6c73ffc', 2, 1]
-
-[intermediate, not cited] query_17 (1 of 1 rows shown)
-[5]
-
-[intermediate, not cited] query_18 (1 of 1 rows shown)
-[572]
+['3820c6537b3853be1a0687d5a60807ec', 1, 0]
+['bcd2d7510d58e293f20fad6438c1b314',
+...[truncated]
 ```
 
 ## Reference label (filled by Claude, audited by a human)

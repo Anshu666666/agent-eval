@@ -48,7 +48,7 @@
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (74 rows):
 ```sql
 WITH order_delay AS (
     SELECT order_id,
@@ -85,7 +85,7 @@ ORDER BY delay_rate DESC;
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_2 (15 of 50 rows shown)
+[ANSWER TABLE] delivery_delay_rate_by_category columns=['category', 'total_orders', 'delayed_orders', 'delay_rate'] (15 of 74 rows shown)
 ['home_comfort_2', 24, 4, 0.16666666666666666]
 ['furniture_mattress_and_upholstery', 37, 5, 0.13513513513513514]
 ['audio', 348, 45, 0.12931034482758622]

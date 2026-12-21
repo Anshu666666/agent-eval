@@ -109,8 +109,12 @@ also looked like a refusal. *(2026-12-21.)*
 **3.6 "Any query matched" is lenient; record which one.** If execution-match passes when any of the agent's queries
 equals gold, an agent can explore correctly and then answer from a different query. Don't silently change the scoring
 mid-study. Record the matching query and whether the answer cited it, and count how often that happens.
-*(2026-12-21. Evidence: 2 of 65 SQL passes were false. In both, an earlier query found 3.04% and the final answer
-said 0.0%.)*
+*(2026-12-21. Evidence: 2 of 65 SQL passes were false. One matched only in an uncited query. The other cited the
+correct table (0.0304) and then wrote "0.0%".)*
+
+**3.8 Row matching does not grade the answer the user reads.** A result table can be exactly right while the prose
+misreports it, for example a fraction rendered as a percentage. Execution match needs a companion check that the
+key gold values appear correctly in the final answer. *(2026-12-21, `olist-035`.)*
 
 **3.7 Empty answers are errors, not silent zeros.** A run that ends with no answer (truncation, a crash) should get
 a terminal error status and a warning in the trace, so it can't pass, or fail, quietly. *(2026-12-20.)*
@@ -210,3 +214,8 @@ before tuning anything. *(2026-12-20.)*
 re-graded offline. First prove the re-grader reproduces the original scores exactly, then apply the new rules. Here
 this showed the deterministic behaviour grader agreed with reference labels on only 62% of trials, with errors in
 both directions, all without a single new model call. *(2026-12-21.)*
+
+**6.10 Keep a complete event log per run; it makes the database repairable.** When the results schema gained new
+fields, older runs were backfilled from their trace files instead of re-run: 149 runs, zero model calls. Back up
+first, update a run only if its trace matches what is already stored, make the backfill idempotent, and verify it
+independently of the code that wrote it. *(2026-12-21.)*

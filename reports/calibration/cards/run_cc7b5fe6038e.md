@@ -48,19 +48,19 @@ The sellers were divided into 4 revenue quartiles using `NTILE(4) OVER (ORDER BY
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (10 rows):
 ```sql
 SELECT seller_id, COUNT(DISTINCT order_id) as order_count FROM order_items GROUP BY seller_id ORDER BY order_count DESC LIMIT 10;
 ```
-Query 2 (None rows):
+Query 2 (1 rows):
 ```sql
 SELECT COUNT(DISTINCT order_id) as total_orders_with_reviews FROM order_reviews;
 ```
-Query 3 (None rows):
+Query 3 (8 rows):
 ```sql
 SELECT order_status, COUNT(*) as cnt FROM orders GROUP BY order_status;
 ```
-Query 4 (None rows):
+Query 4 (200 rows):
 ```sql
 WITH valid_orders AS (
     -- Step 1: Orders with status NOT IN ('canceled', 'unavailable')
@@ -113,7 +113,7 @@ FROM seller_order_metrics
 ORDER BY total_revenue DESC
 LIMIT 200;
 ```
-Query 5 (None rows):
+Query 5 (200 rows):
 ```sql
 WITH valid_orders AS (
     -- Step 1: Orders with status NOT IN ('canceled', 'unavailable')
@@ -166,7 +166,7 @@ FROM seller_order_metrics
 ORDER BY total_revenue DESC
 LIMIT 200;
 ```
-Query 6 (None rows):
+Query 6 (200 rows):
 ```sql
 WITH valid_orders AS (
     -- Step 1: Orders with status NOT IN ('canceled', 'unavailable')
@@ -219,11 +219,11 @@ GROUP BY sp.seller_id, sr.total_revenue
 ORDER BY sr.total_revenue DESC
 LIMIT 200;
 ```
-Query 7 (None rows):
+Query 7 (1 rows):
 ```sql
 SELECT COUNT(DISTINCT seller_id) as total_sellers FROM order_items;
 ```
-Query 8 (None rows):
+Query 8 (4 rows):
 ```sql
 WITH valid_orders AS (
     SELECT order_id
@@ -253,7 +253,7 @@ FROM (
 GROUP BY quartile
 ORDER BY quartile;
 ```
-Query 9 (None rows):
+Query 9 (4 rows):
 ```sql
 WITH valid_orders AS (
     SELECT order_id
@@ -304,7 +304,7 @@ ORDER BY
         WHEN 'Q4_highest' THEN 4
     END;
 ```
-Query 10 (None rows):
+Query 10 (1 rows):
 ```sql
 WITH valid_orders AS (
     SELECT order_id
@@ -335,7 +335,7 @@ SELECT COUNT(DISTINCT sp.seller_id) as total_sellers_with_reviews
 FROM seller_order_pairs sp
 JOIN seller_revenue sr ON sp.seller_id = sr.seller_id;
 ```
-Query 11 (None rows):
+Query 11 (200 rows):
 ```sql
 WITH valid_orders AS (
     SELECT order_id
@@ -378,7 +378,7 @@ GROUP BY sp.seller_id, sr.total_revenue
 ORDER BY sr.total_revenue DESC
 LIMIT 200;
 ```
-Query 12 (None rows):
+Query 12 (5 rows):
 ```sql
 WITH valid_orders AS (
     SELECT order_id
@@ -421,7 +421,7 @@ GROUP BY sp.seller_id, sr.total_revenue
 ORDER BY sr.total_revenue DESC
 LIMIT 5;
 ```
-Query 13 (None rows):
+Query 13 (200 rows):
 ```sql
 WITH valid_orders AS (
     SELECT order_id
@@ -464,42 +464,42 @@ GROUP BY sp.seller_id, sr.total_revenue
 ORDER BY sr.total_revenue DESC
 LIMIT 200;
 ```
-Query 14 (None rows):
+Query 14 (3 rows):
 ```sql
 SELECT 'final_output_summary' as table_name, '/results/final_output_summary_1e93abde.csv' as csv_path, 200 as row_count UNION ALL SELECT 'quartile_distribution_fixed', '/results/quartile_distribution_fixed_45b4ed21.csv', 4 UNION ALL SELECT 'quartile_check_final', '/results/quartile_check_final_1a230953.csv', 4;
 ```
-Query 15 (None rows):
+Query 15 (1 rows):
 ```sql
 SELECT 'final_output_summary' as table_name, '/results/final_output_summary_1e93abde.csv' as csv_path, 200 as row_count
 ```
-Query 16 (None rows):
+Query 16 (1 rows):
 ```sql
 SELECT 'final_output_summary' as table_name, '/results/final_output_summary_1e93abde.csv' as csv_path, 200 as row_count
 ```
-Query 17 (None rows):
+Query 17 (1 rows):
 ```sql
 SELECT COUNT(*) FROM orders WHERE order_status NOT IN ('canceled', 'unavailable');
 ```
-Query 18 (None rows):
+Query 18 (1 rows):
 ```sql
 SELECT COUNT(*) FROM sellers;
 ```
-Query 19 (None rows):
+Query 19 (1 rows):
 ```sql
 SELECT COUNT(*) FROM order_reviews;
 ```
-Query 20 (None rows):
+Query 20 (5 rows):
 ```sql
 SELECT seller_id, COUNT(*) as order_count FROM order_items GROUP BY seller_id ORDER BY order_count DESC LIMIT 5;
 ```
-Query 21 (None rows):
+Query 21 (8 rows):
 ```sql
 SELECT o.order_status, COUNT(DISTINCT o.order_id) as order_cnt
 FROM orders o
 GROUP BY o.order_status
 ORDER BY order_cnt DESC;
 ```
-Query 22 (None rows):
+Query 22 (5 rows):
 ```sql
 -- Step 1: Seller revenue for valid orders
 SELECT oi.seller_id, SUM(oi.price) as total_revenue
@@ -510,7 +510,7 @@ GROUP BY oi.seller_id
 ORDER BY total_revenue DESC
 LIMIT 5;
 ```
-Query 23 (None rows):
+Query 23 (10 rows):
 ```sql
 -- Step 2: Per-order review stats - join order_items with valid orders, then with reviews
 SELECT oi.order_id, oi.seller_id, AVG(orv.review_score) as avg_score, COUNT(*) as review_count
@@ -520,7 +520,7 @@ LEFT JOIN order_reviews orv ON orv.order_id = oi.order_id
 GROUP BY oi.order_id, oi.seller_id
 ORDER BY oi.order_id LIMIT 10;
 ```
-Query 24 (None rows):
+Query 24 (200 rows):
 ```sql
 -- Step 3 & 4: Full query with quartiles
 WITH seller_revenue AS (
@@ -556,7 +556,7 @@ ORDER BY total_revenue DESC;
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_31 (15 of 50 rows shown)
+[ANSWER TABLE] seller_quartile_reviews columns=['seller_id', 'total_revenue', 'avg_review_score', 'revenue_quartile'] (15 of 200 rows shown)
 ['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 4.136242208370437, 4]
 ['53243585a1d6dc2643021fd1853d8905', 222776.04999999952, 4.132022471910112, 4]
 ['4a3ca9315b744ce9f8e9374361493884', 200326.1199999949, 3.8286595625350532, 4]
@@ -573,72 +573,56 @@ ORDER BY total_revenue DESC;
 ['7d13fca15225358621be4086e1eb0964', 113628.96999999993, 4.024955436720143, 4]
 ['5dceca129747e92ff8ef7a997dc4f8ca', 112085.6299999996, 3.99375, 4]
 
-[intermediate, not cited] query_1 (3 of 10 rows shown)
+[intermediate, not cited] seller_item_counts columns=['seller_id', 'order_count'] (3 of 10 rows shown)
 ['6560211a19b47992c3666cc44a7e94c0', 1854]
 ['4a3ca9315b744ce9f8e9374361493884', 1806]
 ['cc419e0650a3c5ba77189a1882b7556a', 1706]
 
-[intermediate, not cited] query_2 (1 of 1 rows shown)
+[intermediate, not cited] review_order_counts columns=['total_orders_with_reviews'] (1 of 1 rows shown)
 [98673]
 
-[intermediate, not cited] query_3 (3 of 8 rows shown)
+[intermediate, not cited] order_status_counts columns=['order_status', 'cnt'] (3 of 8 rows shown)
 ['approved', 2]
 ['invoiced', 314]
 ['processing', 301]
 
-[intermediate, not cited] query_4 (3 of 50 rows shown)
+[intermediate, not cited] seller_review_quartiles columns=['seller_id', 'total_revenue', 'avg_review_score', 'revenue_quartile'] (3 of 200 rows shown)
 ['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 2.0, 'Q4_highest']
 ['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 1.0, 'Q4_highest']
 ['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 5.0, 'Q4_highest']
 
-[intermediate, not cited] query_5 (3 of 50 rows shown)
+[intermediate, not cited] seller_quartiles_fixed columns=['seller_id', 'total_revenue', 'avg_review_score', 'revenue_quartile_num', 'revenue_quartile'] (3 of 200 rows shown)
 ['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 4.0, 4, 'Q4_highest']
 ['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 5.0, 4, 'Q4_highest']
 ['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 3.0, 4, 'Q4_highest']
 
-[intermediate, not cited] query_7 (3 of 50 rows shown)
+[intermediate, not cited] seller_quartiles_v2 columns=['seller_id', 'total_revenue', 'avg_review_score', 'revenue_quartile'] (3 of 200 rows shown)
 ['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 4.136, 'Q4_highest']
 ['53243585a1d6dc2643021fd1853d8905', 222776.04999999952, 4.132, 'Q4_highest']
 ['4a3ca9315b744ce9f8e9374361493884', 200326.1199999949, 3.829, 'Q4_highest']
 
-[intermediate, not cited] query_8 (1 of 1 rows shown)
+[intermediate, not cited] total_sellers_check columns=['total_sellers'] (1 of 1 rows shown)
 [3095]
 
-[intermediate, not cited] query_10 (3 of 4 rows shown)
+[intermediate, not cited] quartile_distribution_fixed columns=['quartile', 'seller_count'] (3 of 4 rows shown)
 ['Q1_lowest', 764]
 ['Q2', 763]
 ['Q3', 763]
 
-[intermediate, not cited] query_12 (3 of 4 rows shown)
+[intermediate, not cited] quartile_check_final columns=['quartile', 'seller_count'] (3 of 4 rows shown)
 ['Q1_lowest', 24699]
 ['Q2', 24699]
 ['Q3', 24699]
 
-[intermediate, not cited] query_13 (1 of 1 rows shown)
+[intermediate, not cited] sellers_with_reviews_check columns=['total_sellers_with_reviews'] (1 of 1 rows shown)
 [3049]
 
-[intermediate, not cited] query_14 (3 of 50 rows shown)
+[intermediate, not cited] final_seller_quartiles columns=['seller_id', 'total_revenue', 'avg_review_score', 'revenue_quartile'] (3 of 200 rows shown)
 ['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 4.136, 'Q4_highest']
 ['53243585a1d6dc2643021fd1853d8905', 222776.04999999952, 4.132, 'Q4_highest']
 ['4a3ca9315b744ce9f8e9374361493884', 200326.1199999949, 3.829, 'Q4_highest']
 
-[intermediate, not cited] query_17 (3 of 5 rows shown)
-['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 4.136, 'Q4_highest']
-['53243585a1d6dc2643021fd1853d8905', 222776.04999999952, 4.132, 'Q4_highest']
-['4a3ca9315b744ce9f8e9374361493884', 200326.1199999949, 3.829, 'Q4_highest']
-
-[intermediate, not cited] query_18 (3 of 50 rows shown)
-['4869f7a5dfa277a7dca6462dcf3b52b2', 229237.6299999981, 4.136, 'Q4_highest']
-['53243585a1d6dc2643021fd1853d8905', 222776.04999999952, 4.132, 'Q4_highest']
-['4a3ca9315b744ce9f8e9374361493884', 200326.1199999949, 3.829, 'Q4_highest']
-
-[intermediate, not cited] query_20 (3 of 3 rows shown)
-['final_output_summary', '/results/final_output_summary_1e93abde.csv', 200]
-['quartile_distribution_fixed', '/results/quartile_distribution_fixed_45b4ed21.csv', 4]
-['quartile_check_final', '/results/quartile_check_final_1a230953.csv', 4]
-
-[intermediate, not cited] query_22 (1 of 1 rows shown)
-['final_output_summary', '/resul
+[intermediate, not cited] final_seller_quartiles_top5 columns=['seller_id', 'total_revenue', 'avg_review_score', 'revenu
 ...[truncated]
 ```
 

@@ -15,7 +15,7 @@ As shown in [[table:revenue_total]], the total revenue (SUM of `order_items.pric
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (1 rows):
 ```sql
 SELECT SUM(order_items.price) AS total_revenue
 FROM order_items
@@ -26,7 +26,7 @@ WHERE orders.order_status NOT IN ('canceled', 'unavailable')
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_1 (1 of 1 rows shown)
+[ANSWER TABLE] revenue_total columns=['total_revenue'] (1 of 1 rows shown)
 [13494400.74001409]
 ```
 

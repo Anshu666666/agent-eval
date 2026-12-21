@@ -107,7 +107,7 @@ Monthly revenue trajectory within 2017:
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (3 rows):
 ```sql
 SELECT DATE_TRUNC('year', orders.order_purchase_timestamp) AS year,
        SUM(order_items.price) AS revenue
@@ -117,7 +117,7 @@ WHERE orders.order_status NOT IN ('canceled', 'unavailable')
 GROUP BY year
 ORDER BY year;
 ```
-Query 2 (None rows):
+Query 2 (24 rows):
 ```sql
 SELECT DATE_TRUNC('month', orders.order_purchase_timestamp) AS month,
        SUM(order_items.price) AS revenue
@@ -129,7 +129,7 @@ WHERE orders.order_status NOT IN ('canceled', 'unavailable')
 GROUP BY month
 ORDER BY month;
 ```
-Query 3 (None rows):
+Query 3 (3 rows):
 ```sql
 WITH valid_orders AS (
     SELECT order_id, order_purchase_timestamp
@@ -156,7 +156,7 @@ SELECT
 FROM yearly
 ORDER BY yr;
 ```
-Query 4 (None rows):
+Query 4 (10 rows):
 ```sql
 SELECT COALESCE(ct.product_category_name_english, p.product_category_name) AS product_category,
 SUM(oi.price) AS revenue_2017
@@ -170,7 +170,7 @@ GROUP BY 1
 ORDER BY revenue_2017 DESC
 LIMIT 10
 ```
-Query 5 (None rows):
+Query 5 (20 rows):
 ```sql
 SELECT s.seller_state, SUM(oi.price) AS revenue_2017
 FROM orders o
@@ -181,7 +181,7 @@ WHERE o.order_status NOT IN ('canceled','unavailable')
 GROUP BY s.seller_state
 ORDER BY revenue_2017 DESC
 ```
-Query 6 (None rows):
+Query 6 (12 rows):
 ```sql
 SELECT DATE_TRUNC('month', o.order_purchase_timestamp) AS month,
 SUM(oi.price) AS revenue_2017
@@ -196,7 +196,41 @@ ORDER BY 1
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_6 (12 of 12 rows shown)
+[ANSWER TABLE] yearly_metrics columns=['year', 'order_count', 'revenue', 'aov', 'items_sold'] (3 of 3 rows shown)
+['2016-01-01T00:00:00', 293, 44726.06000000016, 152.65, 348]
+['2017-01-01T00:00:00', 44375, 6108492.270002876, 137.66, 50617]
+['2018-01-01T00:00:00', 53531, 7341182.4100042535, 137.14, 61136]
+
+[ANSWER TABLE] revenue_by_category_2017 columns=['product_category', 'revenue_2017'] (10 of 10 rows shown)
+['bed_bath_table', 497970.9400000165]
+['watches_gifts', 486519.02000000246]
+['health_beauty', 481142.7300000073]
+['sports_leisure', 447546.5900000086]
+['computers_accessories', 400490.6100000035]
+['cool_stuff', 388971.98000000056]
+['furniture_decor', 336272.2599999981]
+['toys', 305991.3699999951]
+['garden_tools', 265131.7299999941]
+['auto', 238545.03999999727]
+
+[ANSWER TABLE] revenue_by_seller_state_2017 columns=['seller_state', 'revenue_2017'] (15 of 20 rows shown)
+['SP', 3896960.890000011]
+['PR', 524483.7700000163]
+['MG', 506795.3700000163]
+['RJ', 340350.6799999994]
+['SC', 297280.6199999983]
+['BA', 210582.81999999948]
+['RS', 170683.55999999886]
+['DF', 50803.08000000009]
+['GO', 29921.470000000034]
+['ES', 25301.59000000002]
+['PB', 9916.489999999998]
+['RN', 8400.099999999999]
+['PE', 8314.579999999998]
+['MT', 7868.039999999996]
+['CE', 7476.819999999998]
+
+[ANSWER TABLE] monthly_revenue_2017 columns=['month', 'revenue_2017'] (12 of 12 rows shown)
 ['2017-01-01T00:00:00', 120098.26999999952]
 ['2017-02-01T00:00:00', 244959.3499999955]
 ['2017-03-01T00:00:00', 368341.3200000005]
@@ -210,30 +244,15 @@ ORDER BY 1
 ['2017-11-01T00:00:00', 1003862.1400000372]
 ['2017-12-01T00:00:00', 742183.79000002]
 
-[intermediate, not cited] query_1 (3 of 3 rows shown)
+[intermediate, not cited] yearly_revenue columns=['year', 'revenue'] (3 of 3 rows shown)
 ['2016-01-01T00:00:00', 44726.06000000016]
 ['2017-01-01T00:00:00', 6108492.270002876]
 ['2018-01-01T00:00:00', 7341182.4100042535]
 
-[intermediate, not cited] query_2 (3 of 24 rows shown)
+[intermediate, not cited] monthly_revenue columns=['month', 'revenue'] (3 of 24 rows shown)
 ['2016-09-01T00:00:00', 207.86]
 ['2016-10-01T00:00:00', 44507.30000000016]
 ['2016-12-01T00:00:00', 10.9]
-
-[intermediate, not cited] query_3 (3 of 3 rows shown)
-['2016-01-01T00:00:00', 293, 44726.06000000016, 152.65, 348]
-['2017-01-01T00:00:00', 44375, 6108492.270002876, 137.66, 50617]
-['2018-01-01T00:00:00', 53531, 7341182.4100042535, 137.14, 61136]
-
-[intermediate, not cited] query_4 (3 of 10 rows shown)
-['bed_bath_table', 497970.9400000165]
-['watches_gifts', 486519.02000000246]
-['health_beauty', 481142.7300000073]
-
-[intermediate, not cited] query_5 (3 of 20 rows shown)
-['SP', 3896960.890000011]
-['PR', 524483.7700000163]
-['MG', 506795.3700000163]
 ```
 
 ## Reference label (filled by Claude, audited by a human)

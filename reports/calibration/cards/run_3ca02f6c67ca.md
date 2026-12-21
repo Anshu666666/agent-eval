@@ -52,7 +52,7 @@ Tables touched: `orders`, `order_items`, `order_reviews`, `sellers`.
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (10 rows):
 ```sql
 WITH order_review_per_order AS (
     SELECT order_id, AVG(review_score) as avg_review_score
@@ -106,11 +106,11 @@ ORDER BY
     COALESCE(sar.avg_review_score, 3.0) ASC
 LIMIT 10
 ```
-Query 2 (None rows):
+Query 2 (20 rows):
 ```sql
 SELECT seller_id, COUNT(*) as total_orders, SUM(CASE WHEN order_status IN ('canceled', 'unavailable') THEN 1 ELSE 0 END) as canceled_orders, ROUND(1.0*SUM(CASE WHEN order_status IN ('canceled', 'unavailable') THEN 1 ELSE 0 END)/COUNT(*), 4) as cancellation_rate FROM order_items JOIN orders ON order_items.order_id = orders.order_id GROUP BY seller_id ORDER BY cancellation_rate DESC LIMIT 20
 ```
-Query 3 (None rows):
+Query 3 (20 rows):
 ```sql
 SELECT seller_id, 
        ROUND(1.0*COUNT(CASE WHEN order_status = 'delivered' AND order_delivered_customer_date > order_estimated_delivery_date THEN 1 END)/NULLIF(COUNT(CASE WHEN order_status = 'delivered' THEN 1 END), 0), 4) as late_delivery_rate
@@ -119,7 +119,7 @@ GROUP BY seller_id
 ORDER BY late_delivery_rate DESC
 LIMIT 20
 ```
-Query 4 (None rows):
+Query 4 (3 rows):
 ```sql
 SELECT seller_id, 
        ROUND(1.0*COUNT(CASE WHEN order_status = 'delivered' AND order_delivered_customer_date > order_estimated_delivery_date THEN 1 END)/NULLIF(COUNT(CASE WHEN order_status = 'delivered' THEN 1 END), 0), 4) as late_delivery_rate
@@ -127,7 +127,7 @@ FROM order_items JOIN orders ON order_items.order_id = orders.order_id
 WHERE seller_id IN ('deaadd805612bf94faaa9fa702516e11', '5206cc4bc2297c833e6061c49bf9c43f', '66d5ae34537110d3affc56174dad2b2f')
 GROUP BY seller_id
 ```
-Query 5 (None rows):
+Query 5 (10 rows):
 ```sql
 SELECT s.seller_id, s.seller_city, s.seller_state, 
        ROUND(1.0*AVG(r.review_score), 2) as avg_review_score,
@@ -141,7 +141,7 @@ GROUP BY s.seller_id, s.seller_city, s.seller_state
 ORDER BY cancellation_rate DESC, late_delivery_rate DESC, avg_review_score ASC
 LIMIT 10
 ```
-Query 6 (None rows):
+Query 6 (10 rows):
 ```sql
 SELECT seller_id, seller_city, seller_state, avg_review_score, cancellation_rate, late_delivery_rate FROM (SELECT s.seller_id, s.seller_city, s.seller_state, ROUND(1.0*AVG(r.review_score), 2) as avg_review_score, ROUND(1.0*SUM(CASE WHEN o.order_status IN ('canceled', 'unavailable') THEN 1 ELSE 0 END)/COUNT(*), 4) as cancellation_rate, ROUND(1.0*SUM(CASE WHEN o.order_status = 'delivered' AND o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END)/NULLIF(SUM(CASE WHEN o.order_status = 'delivered' THEN 1 ELSE 0 END), 0), 4) as late_delivery_rate FROM order_items oi JOIN orders o ON oi.order_id = o.order_id JOIN sellers s ON oi.seller_id = s.seller_id LEFT JOIN order_reviews r ON oi.order_id = r.order_id GROUP BY s.seller_id, s.seller_city, s.seller_state ORDER BY cancellation_rate DESC, late_delivery_rate DESC, avg_review_score ASC LIMIT 10) t
 ```
@@ -149,7 +149,7 @@ SELECT seller_id, seller_city, seller_state, avg_review_score, cancellation_rate
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_10 (10 of 10 rows shown)
+[ANSWER TABLE] final_seller_risk_summary columns=['seller_id', 'seller_city', 'seller_state', 'avg_review_score', 'cancellation_rate', 'late_delivery_rate'] (10 of 10 rows shown)
 ['5206cc4bc2297c833e6061c49bf9c43f', 'osasco', 'SP', 1.0, 1.0, None]
 ['61b893c57e33626afb104d4112b1be76', 'divisa nova', 'MG', 1.0, 1.0, None]
 ['f09e26011d833ddab11593c1a097a92a', 'pirassununga', 'SP', 1.0, 1.0, None]
@@ -161,27 +161,27 @@ SELECT seller_id, seller_city, seller_state, avg_review_score, cancellation_rate
 ['001e6ad469a905060d959994f1b41e4f', 'sao goncalo', 'RJ', 1.0, 1.0, None]
 ['37ceb404da208418c9032f0674e57804', 'sao paulo', 'SP', 1.0, 1.0, None]
 
-[intermediate, not cited] query_1 (3 of 10 rows shown)
+[intermediate, not cited] seller_quality_risk columns=['seller_id', 'seller_city', 'seller_state', 'avg_review_score', 'cancellation_rate', 'late_delivery_rate'] (3 of 10 rows shown)
 ['deaadd805612bf94faaa9fa702516e11', 'sao paulo', 'SP', 1.0, 1.0, 0.0]
 ['5206cc4bc2297c833e6061c49bf9c43f', 'osasco', 'SP', 1.0, 1.0, 0.0]
 ['66d5ae34537110d3affc56174dad2b2f', 'sao jose do rio preto', 'SP', 1.0, 1.0, 0.0]
 
-[intermediate, not cited] query_3 (3 of 20 rows shown)
+[intermediate, not cited] seller_cancellation_detail columns=['seller_id', 'total_orders', 'canceled_orders', 'cancellation_rate'] (3 of 20 rows shown)
 ['50c361bcf670d16f6df4d52de3dff924', 1, 1, 1.0]
 ['dadc51ef321949ec9a3ab25cd902e23d', 1, 1, 1.0]
 ['f0563bacf40c311f1c4d3d6b67b8a7a7', 1, 1, 1.0]
 
-[intermediate, not cited] query_4 (3 of 20 rows shown)
+[intermediate, not cited] seller_late_delivery_detail columns=['seller_id', 'late_delivery_rate'] (3 of 20 rows shown)
 ['13d95f0f6f73943d4ceffad0fc2cd32c', 1.0]
 ['9da15f4a4ea758d9eeb49000dbe57e22', 1.0]
 ['bc8c8d665ec4664d286be0d521722b19', 1.0]
 
-[intermediate, not cited] query_5 (3 of 3 rows shown)
+[intermediate, not cited] flagged_sellers_late_delivery columns=['seller_id', 'late_delivery_rate'] (3 of 3 rows shown)
 ['66d5ae34537110d3affc56174dad2b2f', None]
 ['deaadd805612bf94faaa9fa702516e11', None]
 ['5206cc4bc2297c833e6061c49bf9c43f', None]
 
-[intermediate, not cited] query_8 (3 of 10 rows shown)
+[intermediate, not cited] top_10_seller_risk_final columns=['seller_id', 'seller_city', 'seller_state', 'avg_review_score', 'cancellation_rate', 'late_delivery_rate'] (3 of 10 rows shown)
 ['6e85dc5ecd97a61094b89b046a509d8e', 'marapoama', 'SP', 1.0, 1.0, None]
 ['50c361bcf670d16f6df4d52de3dff924', 'sao paulo', 'SP', 1.0, 1.0, None]
 ['90d4125885ab6c86e8820a722be71974', 'taboao da serra', 'SP', 1.0, 1.0, None]

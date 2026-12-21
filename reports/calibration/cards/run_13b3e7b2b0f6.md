@@ -73,7 +73,7 @@ The fundamental story is that **2017 growth was broad-based and momentum-buildin
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (3 rows):
 ```sql
 SELECT 
     EXTRACT(YEAR FROM orders.order_purchase_timestamp) AS year,
@@ -86,7 +86,7 @@ WHERE orders.order_status NOT IN ('canceled', 'unavailable')
 GROUP BY EXTRACT(YEAR FROM orders.order_purchase_timestamp)
 ORDER BY year
 ```
-Query 2 (None rows):
+Query 2 (2 rows):
 ```sql
 SELECT 
     EXTRACT(YEAR FROM orders.order_purchase_timestamp) AS year,
@@ -100,7 +100,7 @@ WHERE orders.order_status NOT IN ('canceled', 'unavailable')
 GROUP BY EXTRACT(YEAR FROM orders.order_purchase_timestamp)
 ORDER BY year
 ```
-Query 3 (None rows):
+Query 3 (21 rows):
 ```sql
 SELECT 
     EXTRACT(YEAR FROM o.order_purchase_timestamp) AS year,
@@ -113,35 +113,35 @@ WHERE o.order_status NOT IN ('canceled', 'unavailable')
 GROUP BY year, month
 ORDER BY year, month
 ```
-Query 4 (None rows):
+Query 4 (9 rows):
 ```sql
 SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'
 ```
-Query 5 (None rows):
+Query 5 (5 rows):
 ```sql
 SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'geolocation'
 ```
-Query 6 (None rows):
+Query 6 (8 rows):
 ```sql
 SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'orders'
 ```
-Query 7 (None rows):
+Query 7 (7 rows):
 ```sql
 SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'order_items'
 ```
-Query 8 (None rows):
+Query 8 (1 rows):
 ```sql
 SELECT * FROM products LIMIT 1
 ```
-Query 9 (None rows):
+Query 9 (1 rows):
 ```sql
 SELECT * FROM order_items LIMIT 1
 ```
-Query 10 (None rows):
+Query 10 (5 rows):
 ```sql
 SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'customers'
 ```
-Query 11 (None rows):
+Query 11 (146 rows):
 ```sql
 SELECT 
     EXTRACT(YEAR FROM o.order_purchase_timestamp) AS year,
@@ -156,11 +156,11 @@ WHERE o.order_status NOT IN ('canceled', 'unavailable')
 GROUP BY year, category
 ORDER BY year, revenue DESC
 ```
-Query 12 (None rows):
+Query 12 (5 rows):
 ```sql
 SELECT * FROM geolocation LIMIT 5
 ```
-Query 13 (None rows):
+Query 13 (146 rows):
 ```sql
 SELECT 
     EXTRACT(YEAR FROM o.order_purchase_timestamp) AS year,
@@ -175,30 +175,30 @@ WHERE o.order_status NOT IN ('canceled', 'unavailable')
 GROUP BY year, category
 ORDER BY year, revenue DESC
 ```
-Query 14 (None rows):
+Query 14 (5 rows):
 ```sql
 SELECT * FROM orders LIMIT 5
 ```
-Query 15 (None rows):
+Query 15 (5 rows):
 ```sql
 SELECT * FROM customers LIMIT 5
 ```
-Query 16 (None rows):
+Query 16 (5 rows):
 ```sql
 SELECT o.order_id, c.customer_state, c.customer_zip_code_prefix
 FROM orders o
 JOIN customers c ON o.customer_id = c.customer_id
 LIMIT 5
 ```
-Query 17 (None rows):
+Query 17 (8 rows):
 ```sql
 SELECT DISTINCT order_status FROM orders
 ```
-Query 18 (None rows):
+Query 18 (10 rows):
 ```sql
 SELECT DISTINCT geolocation_state FROM geolocation ORDER BY geolocation_state LIMIT 10
 ```
-Query 19 (None rows):
+Query 19 (15 rows):
 ```sql
 WITH geo_agg AS (
     SELECT geolocation_zip_code_prefix, geolocation_state,
@@ -236,7 +236,45 @@ ORDER BY year, revenue DESC
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_23 (15 of 15 rows shown)
+[ANSWER TABLE] yearly_revenue_2017_2018_filtered columns=['year', 'revenue', 'order_count', 'avg_order_revenue'] (2 of 2 rows shown)
+[2017, 6108492.270002876, 44375, 137.65616383105075]
+[2018, 7341182.4100042535, 53531, 137.13889914263237]
+
+[ANSWER TABLE] monthly_revenue_2017_2018 columns=['year', 'month', 'revenue'] (15 of 21 rows shown)
+[2017, 1, 120098.26999999952]
+[2017, 2, 244959.3499999955]
+[2017, 3, 368341.3200000005]
+[2017, 4, 353842.98000000126]
+[2017, 5, 503159.19000000984]
+[2017, 6, 429916.61000000505]
+[2017, 7, 492287.3000000101]
+[2017, 8, 568245.7900000134]
+[2017, 9, 621415.9100000145]
+[2017, 10, 660179.6200000175]
+[2017, 11, 1003862.1400000372]
+[2017, 12, 742183.79000002]
+[2018, 1, 945456.2900000378]
+[2018, 2, 837895.4300000292]
+[2018, 3, 981051.060000033]
+
+[ANSWER TABLE] revenue_by_category_2017_2018 columns=['year', 'category', 'revenue'] (15 of 146 rows shown)
+[2017, 'bed_bath_table', 497970.94000001653]
+[2017, 'watches_gifts', 486519.0200000026]
+[2017, 'health_beauty', 481142.73000000743]
+[2017, 'sports_leisure', 447546.5900000087]
+[2017, 'computers_accessories', 400490.6100000039]
+[2017, 'cool_stuff', 388971.98000000056]
+[2017, 'furniture_decor', 336272.2599999981]
+[2017, 'toys', 305991.36999999516]
+[2017, 'garden_tools', 265131.7299999941]
+[2017, 'auto', 238545.03999999724]
+[2017, 'housewares', 227850.66999999486]
+[2017, 'perfumery', 214825.39999999554]
+[2017, 'computers', 159230.78999999992]
+[2017, 'baby', 152854.3299999984]
+[2017, 'telephony', 142330.92000000013]
+
+[ANSWER TABLE] state_revenue_top5 columns=['year', 'state', 'revenue'] (15 of 15 rows shown)
 [2016, 'SP', 12943.520000000002]
 [2016, 'RJ', 9187.18]
 [2016, 'MG', 4652.22]
@@ -253,84 +291,43 @@ ORDER BY year, revenue DESC
 [2018, 'RS', 382445.1500000008]
 [2018, 'PR', 380842.1500000006]
 
-[intermediate, not cited] query_1 (3 of 3 rows shown)
+[intermediate, not cited] yearly_revenue_2017_2018 columns=['year', 'revenue', 'order_count', 'avg_order_revenue'] (3 of 3 rows shown)
 [2016, 44726.06000000016, 293, 152.64866894198005]
 [2017, 6108492.270002876, 44375, 137.65616383105075]
 [2018, 7341182.4100042535, 53531, 137.13889914263237]
 
-[intermediate, not cited] query_2 (2 of 2 rows shown)
-[2017, 6108492.270002876, 44375, 137.65616383105075]
-[2018, 7341182.4100042535, 53531, 137.13889914263237]
-
-[intermediate, not cited] query_4 (3 of 21 rows shown)
-[2017, 1, 120098.26999999952]
-[2017, 2, 244959.3499999955]
-[2017, 3, 368341.3200000005]
-
-[intermediate, not cited] query_5 (3 of 9 rows shown)
+[intermediate, not cited] table_list columns=['table_name'] (3 of 9 rows shown)
 ['category_translation']
 ['customers']
 ['geolocation']
 
-[intermediate, not cited] query_7 (3 of 5 rows shown)
+[intermediate, not cited] geolocation_schema columns=['column_name', 'data_type'] (3 of 5 rows shown)
 ['geolocation_zip_code_prefix', 'VARCHAR']
 ['geolocation_lat', 'DOUBLE']
 ['geolocation_lng', 'DOUBLE']
 
-[intermediate, not cited] query_8 (3 of 8 rows shown)
+[intermediate, not cited] orders_schema columns=['column_name', 'data_type'] (3 of 8 rows shown)
 ['order_id', 'VARCHAR']
 ['customer_id', 'VARCHAR']
 ['order_status', 'VARCHAR']
 
-[intermediate, not cited] query_9 (3 of 7 rows shown)
+[intermediate, not cited] order_items_schema columns=['column_name', 'data_type'] (3 of 7 rows shown)
 ['order_id', 'VARCHAR']
 ['order_item_id', 'BIGINT']
 ['product_id', 'VARCHAR']
 
-[intermediate, not cited] query_10 (1 of 1 rows shown)
+[intermediate, not cited] products_check columns=['product_id', 'product_category_name', 'product_name_lenght', 'product_description_lenght', 'product_photos_qty', 'product_weight_g', 'product_length_cm', 'product_height_cm', 'product_width_cm'] (1 of 1 rows shown)
 ['1e9e8ef04dbcff4541ed26657ea517e5', 'perfumaria', 40, 287, 1, 225, 16, 10, 14]
 
-[intermediate, not cited] query_11 (1 of 1 rows shown)
+[intermediate, not cited] order_items_check columns=['order_id', 'order_item_id', 'product_id', 'seller_id', 'shipping_limit_date', 'price', 'freight_value'] (1 of 1 rows shown)
 ['00010242fe8c5a6d1ba2dd792cb16214', 1, '4244733e06e7ecb4970a6e2683c13e61', '48436dade18ac8b2bce089ec2a041202', '2017-09-19T09:45:35', 58.9, 13.29]
 
-[intermediate, not cited] query_12 (3 of 5 rows shown)
+[intermediate, not cited] customers_schema columns=['column_name', 'data_type'] (3 of 5 rows shown)
 ['customer_id', 'VARCHAR']
 ['customer_unique_id', 'VARCHAR']
 ['customer_zip_code_prefix', 'VARCHAR']
 
-[intermediate, not cited] query_13 (3 of 50 rows shown)
-[2017, 'bed_bath_table', 497970.94000001653]
-[2017, 'watches_gifts', 486519.0200000026]
-[2017, 'health_beauty', 481142.73000000743]
-
-[intermediate, not cited] query_15 (3 of 5 rows shown)
-['01037', -23.54562128115268, -46.63929204800168, 'sao paulo', 'SP']
-['01046', -23.546081127035535, -46.64482029837157, 'sao paulo', 'SP']
-['01046', -23.54612896641469, -46.64295148361138, 'sao paulo', 'SP']
-
-[intermediate, not cited] query_16 (3 of 50 rows shown)
-[2017, 'bed_bath_table', 497970.94000001653]
-[2017, 'watches_gifts', 486519.0200000026]
-[2017, 'health_beauty', 481142.73000000743]
-
-[intermediate, not cited] query_17 (3 of 5 rows shown)
-['e481f51cbdc54678b7cc49136f2d6af7', '9ef432eb6251297304e76186b10a928d', 'delivered', '2017-10-02T10:56:33', '2017-10-02T11:07:15', '2017-10-04T19:55:00', '2017-10-10T21:25:13', '2017-10-18T00:00:00']
-['53cdb2fc8bc7dce0b6741e2150273451', 'b0830fb4747a6c6d20dea0b8c802d7ef', 'delivered', '2018-07-24T20:41:37', '2018-07-26T03:24:27', '2018-07-26T14:31:00', '2018-08-07T15:27:45', '2018-08-13T00:00:00']
-['47770eb9100c2d0c44946d9cf07ec65d', '41ce2a54c0b03bf3443c3d931a367089', 'delivered', '2018-08-08T08:38:49', '2018-08-08T08:55:23', '2018-08-08T13:50:00', '2018-08-17T18:06:29', '2018-09-04T00:00:00']
-
-[intermediate, not cited] query_19 (3 of 5 rows shown)
-['06b8999e2fba1a1fbc88172c00ba8bc7', '861eff4711a542e4b93843c6dd7febb0', '14409', 'franca', 'SP']
-['18955e83d337fd6b2def6b18a428ac77', '290c77bc529b7ac935b93aa66c333dc3', '09790', 'sao bernardo do campo', 'SP']
-['4e7b3e00288586ebd08712fdd0374a03', '060e732b5b29e8181a18229c7b0b2b5e', '01151', 'sao paulo', 'SP']
-
-[intermediate, not cited] query_20 (3 of 5 rows shown)
-['00e7ee1b050b8499577073aeb2a297a1', 'SP', '14409']
-['29150127e6685892b6eab3eec79f59c7', 'SP', '09790']
-['b2059ed67ce144a36e2aa97d2c9e9ad2', 'SP', '01151']
-
-[intermediate, not cited] query_21 (3 of 8 rows shown)
-['approved']
-['invoiced'
+[intermediate, not cited] revenue_by_category_2017_2018 columns=['year', 'category'
 ...[truncated]
 ```
 

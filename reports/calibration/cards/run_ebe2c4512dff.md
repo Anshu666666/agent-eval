@@ -6,7 +6,7 @@
 
 ## Agent answer
 
-**Asked the user (ask_clarification):** Which metric should be used to determine the "best performance" by state? Please specify one of the following: revenue, GMV, order count, on-time delivery rate, average review score, or another metric.
+**Asked the user (ask_clarification):** Which metric should be used to determine the "best performance" by state? Please specify one of the following: revenue, GMV, order count, on-time delivery rate, average review score, or another metric. Options: revenue; GMV; order count; on-time delivery rate; average review score
 
 ## SQL the agent ran
 

@@ -21,14 +21,14 @@ If you need the canceled orders removed permanently, that would require modifyin
 
 ## SQL the agent ran
 
-Query 1 (None rows):
+Query 1 (8 rows):
 ```sql
 SELECT order_status, COUNT(*) AS order_count
 FROM orders
 GROUP BY order_status
 ORDER BY order_status
 ```
-Query 2 (None rows):
+Query 2 (1 rows):
 ```sql
 SELECT COUNT(DISTINCT order_id) AS remaining_orders
 FROM orders
@@ -38,10 +38,10 @@ WHERE order_status NOT IN ('canceled', 'unavailable')
 ## Result tables the user saw (first rows)
 
 ```text
-[ANSWER TABLE] query_2 (1 of 1 rows shown)
+[ANSWER TABLE] remaining_orders_count columns=['remaining_orders'] (1 of 1 rows shown)
 [98207]
 
-[intermediate, not cited] query_1 (3 of 8 rows shown)
+[intermediate, not cited] orders_by_status columns=['order_status', 'order_count'] (3 of 8 rows shown)
 ['approved', 2]
 ['canceled', 625]
 ['created', 5]
