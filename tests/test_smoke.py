@@ -810,3 +810,62 @@ def test_judge_tables_put_cited_answer_tables_first():
     assert "(3 of 40 rows shown)" in text
     # No citation: the last successful query is treated as the answer table.
     assert select_answer_tables(qs, "no refs")[0] == [2]
+
+
+def test_prose_number_rendering_rules():
+    from evals.evaluators import _prose_numbers, _stated_in_prose
+
+    def ok(gold, text):
+        return _stated_in_prose(gold, _prose_numbers(text))
+
+    assert ok(1.0339, "about 1.03 orders per customer")
+    assert ok(0.0304, "3.04% ordered again") and ok(0.0304, "share is 3%") and ok(0.0304, "share 0.03")
+    assert not ok(0.0304, "share is 0.0%")          # the olist-035 trial-2 misreport
+    assert not ok(1.0339, "about 1 order")           # too coarse to count as stating it
+    assert ok(6108493.1, "revenue was $6.11M") and ok(98207.0, "98,207 orders") and ok(60.04, "+60.04%")
+    assert not ok(98207.0, "see [[table:t98207]]")   # table pill names are not numbers
+
+
+def test_answer_value_match_grades_what_the_user_reads(monkeypatch):
+    import evals.evaluators as ev
+
+    monkeypatch.setattr(ev, "_execute_gold_sql", lambda sql, db_path=None: [[1.0339, 0.0304]])
+    exp = {"gold_sql": "SELECT 1"}
+    right = {"ok": True, "table_name": "metrics", "rows": [[1.0339, 0.0304]]}
+    wrong = {"ok": True, "table_name": "other", "rows": [[98207]]}
+
+    def score(queries, answer):
+        return ev.answer_value_match(input={}, output={"answer": answer, "sql_queries": queries},
+                                     expected_output=exp).value
+
+    assert score([right], "See [[table:metrics]]: 1.03 orders per customer; 3.04% reorder.") == 1.0
+    # Correct table cited, prose misreports the fraction (olist-035 trial 2).
+    assert score([right], "See [[table:metrics]]: 1.03 orders per customer; 0.0% reorder.") == 0.0
+    # Correct query ran but the answer relies on a different table and the prose is wrong (olist-035 trial 1).
+    assert score([right, wrong], "See [[table:other]]: 1.03 orders; 0.0% reorder.") == 0.0
+    # ...but if the prose itself states the gold values correctly, the user read a correct answer.
+    assert score([right, wrong], "See [[table:other]]: 1.03 orders; 3.04% reorder.") == 1.0
+    # The original lenient check still passes that case, unchanged.
+    assert ev.sql_execution_match(input={}, output={"answer": "x", "sql_queries": [right, wrong]},
+                                  expected_output=exp).value == 1.0
+
+
+def test_answer_value_match_column_order_and_wrong_extras(monkeypatch):
+    import evals.evaluators as ev
+
+    gold = [["PB", 531, 216.34], ["AP", 68, 198.15]]
+    monkeypatch.setattr(ev, "_execute_gold_sql", lambda sql, db_path=None: gold)
+    exp = {"gold_sql": "SELECT 1"}
+
+    def score(rows, answer):
+        q = {"ok": True, "table_name": "t", "rows": rows}
+        return ev.answer_value_match(input={}, output={"answer": answer, "sql_queries": [q]},
+                                     expected_output=exp).value
+
+    # Same rows, columns in a different order (olist-055 trial 1): pass.
+    assert score([["PB", 216.34, 531], ["AP", 198.15, 68]], "See [[table:t]].") == 1.0
+    full = [["PB", 216.34, 531], ["AP", 198.15, 68], ["SP", 125.57, 41125]]
+    # Cited table has all states, prose lists exactly the qualifying ones (olist-055 trial 2): pass.
+    assert score(full, "[[table:t]] PB R$216.34 (531 orders); AP R$198.15 (68 orders).") == 1.0
+    # Prose lists the qualifying ones plus a wrong extra (olist-055 trial 3): fail.
+    assert score(full, "[[table:t]] PB 216.34 531; AP 198.15 68; SP 125.57 41,125.") == 0.0

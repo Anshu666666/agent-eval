@@ -125,6 +125,198 @@ def _multipart_sql_match(gold_rows: list[list[Any]], sql_queries: list[dict[str,
     return True
 
 
+_PROSE_NUMBER = re.compile(
+    r"(?<![\w.])([-+]?\d{1,3}(?:,\d{3})+(?:\.\d+)?|[-+]?\d+(?:\.\d+)?)\s*(%|[kKmMbB](?![a-zA-Z]))?"
+)
+_SUFFIX_SCALE = {"k": 1e3, "m": 1e6, "b": 1e9}
+
+
+def _prose_numbers(text: str) -> list[tuple[float, float, str | None]]:
+    """Numbers stated in prose as (value, half_width_of_last_digit, suffix).
+
+    `half_width` is the rounding uncertainty implied by the digits shown: "1.03" -> 0.005.
+    Table pills ([[table:...]]) are removed so their names don't count as numbers.
+    """
+    text = _TABLE_REF.sub(" ", text or "")
+    out: list[tuple[float, float, str | None]] = []
+    for m in _PROSE_NUMBER.finditer(text):
+        raw, suffix = m.group(1).replace(",", ""), m.group(2)
+        decimals = len(raw.split(".")[1]) if "." in raw else 0
+        try:
+            val = float(raw)
+        except ValueError:
+            continue
+        out.append((val, 0.5 * 10 ** (-decimals), suffix.lower() if suffix else None))
+    return out
+
+
+def _stated_in_prose(gold: float, numbers: list[tuple[float, float, str | None]], max_rel: float = 0.2) -> bool:
+    """True if some prose number is a correct rounding of `gold`.
+
+    Accepted readings: plain, percent of a fraction ("3.04%" for 0.0304, also "3.04" without %),
+    and K/M/B abbreviations ("6.11M"). The rounding interval must contain the gold value, and the
+    shown precision must be meaningful (interval width <= 20% of the value), so "1" does not
+    count as stating 1.0339.
+    """
+    candidates: list[float] = [gold]
+    if 0 < abs(gold) <= 1:
+        candidates.append(gold * 100.0)
+    for val, half, suffix in numbers:
+        if suffix in _SUFFIX_SCALE:
+            scale = _SUFFIX_SCALE[suffix]
+            targets = [(gold, val * scale, half * scale)]
+        elif suffix == "%":
+            targets = [(gold * 100.0, val, half)] if abs(gold) <= 1 else [(gold, val, half)]
+        else:
+            targets = [(c, val, half) for c in candidates]
+        for g, p, h in targets:
+            if g != 0 and abs(p - g) <= h + 1e-9 and h / abs(g) <= max_rel:
+                return True
+    return False
+
+
+_PROSE_TABLE_MAX_ROWS = 30
+
+
+def _table_covers_gold(gold: list[list[Any]], pred: list[list[Any]]) -> bool:
+    """Same row count, and each gold row matches a distinct result row containing all its values.
+
+    Column order may differ (e.g. date, revenue, count vs date, count, revenue) and the result may
+    carry extra columns; row association is kept, so values cannot be borrowed across rows.
+    """
+    if not gold or len(gold) != len(pred):
+        return False
+    g_norm, p_norm = _normalize_rows(gold), _normalize_rows(pred)
+    used = [False] * len(p_norm)
+    for g_row in g_norm:
+        for idx, p_row in enumerate(p_norm):
+            if used[idx]:
+                continue
+            free = list(p_row)
+            ok = True
+            for g_val in g_row:
+                hit = next((k for k, pv in enumerate(free) if _val_approx_equal(g_val, pv)), None)
+                if hit is None:
+                    ok = False
+                    break
+                free.pop(hit)
+            if ok:
+                used[idx] = True
+                break
+        else:
+            return False
+    return True
+
+
+def _row_stated(row: list[Any], low: str, numbers: list[tuple[float, float, str | None]]) -> bool:
+    """A row is stated in prose if every string value appears and every non-zero number is a correct rounding."""
+    from decimal import Decimal
+
+    checked = 0
+    for v in row:
+        if v is None or isinstance(v, bool):
+            continue
+        if isinstance(v, (int, float, Decimal)):
+            if float(v) == 0.0:
+                continue
+            if not _stated_in_prose(float(v), numbers):
+                return False
+        elif str(_normalize_scalar(v)).lower() not in low:
+            return False
+        checked += 1
+    return checked > 0
+
+
+def _prose_covers_gold(gold: list[list[Any]], answer: str, answer_tables: list[dict[str, Any]] | None = None) -> bool:
+    """The answer text states every gold row, and states no non-gold row from the answer's own tables.
+
+    The second condition stops an answer that lists the right rows plus wrong extras (e.g. 23 states
+    where 14 qualify) from passing. Strings must appear verbatim (case-insensitive); non-zero numbers
+    as a correct rounding (see _stated_in_prose).
+    """
+    text = _TABLE_REF.sub(" ", answer or "")
+    low = text.lower()
+    numbers = _prose_numbers(text)
+    if not all(_row_stated(row, low, numbers) for row in gold):
+        return False
+    for q in answer_tables or []:
+        for row in q.get("rows") or []:
+            if any(_table_covers_gold([g], [row]) for g in gold):
+                continue  # this result row is one of the gold rows
+            if _row_stated(list(row), low, numbers):
+                return False
+    return True
+
+
+def answer_value_match(
+    *,
+    input: Any,
+    output: Any,
+    expected_output: Any = None,
+    metadata: dict[str, Any] | None = None,
+    **kwargs: Any,
+) -> Evaluation:
+    """Grade what the user reads, not just whether some query was right.
+
+    1. The tables the final answer relies on (cited [[table:...]] pills, else the last successful
+       query) must match the gold result; a correct query the answer did not use does not count.
+    2. When gold is a single row, every non-zero numeric gold value must be stated correctly in the
+       prose (rounding-consistent; percent and K/M/B renderings allowed). Multi-row results usually
+       live in the table cards, which the agent is told not to repeat, so only check 1 applies there.
+
+    Complements sql_execution_match (unchanged) so earlier baselines stay comparable.
+    """
+    name = "answer_value_match"
+    expected = expected_output if isinstance(expected_output, dict) else {}
+    gold_sql = expected.get("gold_sql")
+    if not gold_sql:
+        return Evaluation(name=name, value=1.0, comment="No deterministic gold_sql for this tier; skipped.",
+                          data_type="NUMERIC")
+    out = output if isinstance(output, dict) else {}
+    answer = str(out.get("answer") or "")
+    queries = out.get("sql_queries") or []
+    primary, _ = select_answer_tables(queries, answer)
+    if not primary:
+        return Evaluation(name=name, value=0.0, comment="No successful SQL to support the answer.", data_type="NUMERIC")
+    try:
+        gold_rows = _execute_gold_sql(gold_sql)
+    except Exception as exc:
+        return Evaluation(name=name, value=0.0, comment=f"JUDGE_ERROR: gold SQL failed: {exc}", data_type="NUMERIC")
+
+    answer_tables = [queries[i] for i in primary]
+    table_ok = any(
+        _rows_approx_equal(gold_rows, q.get("rows") or []) or _table_covers_gold(gold_rows, q.get("rows") or [])
+        for q in answer_tables
+    ) or (len(answer_tables) > 1 and _multipart_sql_match(gold_rows, answer_tables))
+    if not table_ok:
+        if len(gold_rows) <= _PROSE_TABLE_MAX_ROWS and _prose_covers_gold(gold_rows, answer, answer_tables):
+            return Evaluation(name=name, value=1.0,
+                              comment=f"The answer's prose states every gold value ({len(gold_rows)} row(s)); cited table differs.",
+                              data_type="NUMERIC")
+        return Evaluation(name=name, value=0.0,
+                          comment=f"The answer's table(s) ({len(answer_tables)}) do not match gold ({len(gold_rows)} row(s)), nor does the prose.",
+                          data_type="NUMERIC")
+    if len(gold_rows) != 1:
+        return Evaluation(name=name, value=1.0,
+                          comment=f"Answer table matches gold ({len(gold_rows)} rows; prose not checked for multi-row results).",
+                          data_type="NUMERIC")
+
+    numbers = _prose_numbers(answer)
+    # Raw gold values (not _normalize_scalar, which rounds to 2 dp and would turn 0.0304 into 0.03).
+    from decimal import Decimal
+
+    gold_nums = [float(v) for v in gold_rows[0]
+                 if isinstance(v, (int, float, Decimal)) and not isinstance(v, bool) and float(v) != 0.0]
+    missing = [g for g in gold_nums if not _stated_in_prose(g, numbers)]
+    if missing:
+        return Evaluation(name=name, value=0.0,
+                          comment=f"Answer table matches gold, but the prose does not state {missing} correctly.",
+                          data_type="NUMERIC")
+    return Evaluation(name=name, value=1.0,
+                      comment=f"Answer table matches gold and the prose states all {len(gold_nums)} value(s) correctly.",
+                      data_type="NUMERIC")
+
+
 def sql_execution_match(
     *,
     input: Any,

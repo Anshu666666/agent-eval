@@ -25,7 +25,10 @@ from evals.trajectory_evals import pass_at_k, pass_hat_k
 
 # Primary pass/fail score per tier. Tier C has no deterministic grader (LLM judge only).
 PRIMARY_SCORE = {"A": "sql_execution_match", "B": "sql_execution_match", "D": "tier_d_behavior"}
-SECONDARY_SCORES = {"A": ["semantic_layer_compliance"], "B": ["semantic_layer_compliance"]}
+SECONDARY_SCORES = {
+    "A": ["answer_value_match", "semantic_layer_compliance"],
+    "B": ["answer_value_match", "semantic_layer_compliance"],
+}
 
 
 def load_items(path: Path) -> list[dict[str, Any]]:
@@ -154,7 +157,7 @@ def main() -> None:
             var = rescore_tier_d(var)
         out["variant"] = {"results": str(args.compare), "summary": summarise(var, args.k)}
         out["paired"] = {
-            s: paired_difference(base, var, s) for s in ("sql_execution_match", "semantic_layer_compliance", "tier_d_behavior")
+            s: paired_difference(base, var, s) for s in ("sql_execution_match", "answer_value_match", "semantic_layer_compliance", "tier_d_behavior")
         }
     print(json.dumps(out, indent=2, default=str))
 

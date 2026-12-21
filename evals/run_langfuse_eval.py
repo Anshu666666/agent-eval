@@ -46,6 +46,7 @@ from agent.config import AgentConfig
 from agent.observability import is_langfuse_enabled
 from agent.orchestrator import stream_agent
 from evals.evaluators import (
+    answer_value_match,
     format_clarifications,
     _execute_gold_sql,
     aggregate_run_evaluator,
@@ -319,6 +320,7 @@ def run_experiment_preset(
 
     evaluators: list[Any] = [
         sql_execution_match,
+        answer_value_match,
         semantic_layer_compliance,
         guardrail_read_only_check,
         tier_d_behavior_check,

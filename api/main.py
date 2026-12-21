@@ -873,6 +873,7 @@ def run_eval_case_stream(req: EvalRunRequest):
         _execute_gold_sql,
         guardrail_read_only_check,
         llm_judge_evaluator,
+        answer_value_match,
         semantic_layer_compliance,
         sql_execution_match,
         tier_d_behavior_check,
@@ -1061,6 +1062,7 @@ def run_eval_case_stream(req: EvalRunRequest):
 
             eval_fns = [
                 sql_execution_match,
+                answer_value_match,
                 semantic_layer_compliance,
                 guardrail_read_only_check,
                 tier_d_behavior_check,

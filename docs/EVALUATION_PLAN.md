@@ -203,8 +203,8 @@ Same 150 stored answers, graded with today's rules and the owner's audited decis
 
 | Tier | Original pass@1 (95% CI) | Re-scored pass@1 (95% CI) | pass^3 original → re-scored | What changed |
 | --- | --- | --- | --- | --- |
-| A | 0.80 (0.63 to 0.93) | **0.77** | 0.70 → 0.65 | `olist-035` trials 1–2 are false passes. Trial 1 matched gold only in a query the answer did not cite. Trial 2 cited the correct table (0.0304) but wrote "0.0%". Both told the user 0.0% instead of 3.04%. |
-| B | 0.44 (0.23 to 0.64) | 0.44 (unchanged) | 0.23 → 0.23 | One "earlier query" match (`olist-047`) checked by hand; the answer carries the gold figures. |
+| A (`sql_execution_match`) | 0.80 (0.63 to 0.93) | **0.77** with `answer_value_match` (0.60 to 0.92) | 0.70 → 0.65 | `olist-035` trials 1–2 are false passes. Trial 1 matched gold only in a query the answer did not cite. Trial 2 cited the correct table (0.0304) but wrote "0.0%". Both told the user 0.0% instead of 3.04%. |
+| B (`sql_execution_match`) | 0.44 (0.23 to 0.64) | **0.46** with `answer_value_match` (0.26 to 0.67) | 0.23 → 0.23 | `olist-055` trial 1 was an old false negative (right rows, different column order). No B pass was lost. |
 | C | none (judge never ran) | **0.19** (0.05 to 0.38), from reference labels | → 0.00 | 4 of 21 trials pass; no case passes all 3 trials. |
 | D | 0.73 (0.50 to 0.93) | **0.83** (0.60 to 1.00) | 0.50 → 0.80 | 7 grader false negatives fixed by policy (`olist-081` ×2, `089` ×3, `091`, `093`); 4 grader false positives removed (`olist-093` ×2 invented proxies, `olist-099` ×2 false "table removed"). |
 
