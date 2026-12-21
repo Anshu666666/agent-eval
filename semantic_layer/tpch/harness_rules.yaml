@@ -1,0 +1,19 @@
+# Machine-readable grading rules for the TPC-H dataset (read only by the eval harness).
+# Written using ONLY the rule types the evaluator already supports, to test whether the
+# framework generalises with zero Python changes. Traps it cannot express are listed at
+# the bottom instead of being silently dropped.
+
+version: "1.0"
+
+data_range:
+  boundary_years: [1992, 1998]
+
+# Net revenue must apply the discount: any SUM over extended price needs l_discount in the query.
+filtered_sums:
+  - column_contains: l_extendedprice
+    required_any_of: [l_discount]
+    message: "Revenue summed l_extendedprice without applying l_discount (gross, not net revenue)."
+
+# Not expressible with the current rule vocabulary (reported as a framework gap):
+#  - o_totalprice summed or averaged in a SELECT that also reads lineitem (order-level amount fan-out)
+#  - lineitem joined to partsupp on part key only (needs both part and supplier key)

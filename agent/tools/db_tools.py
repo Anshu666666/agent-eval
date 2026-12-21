@@ -182,15 +182,24 @@ def make_db_tools(config: AgentConfig) -> dict[str, Any]:
             return json.dumps(payload)
         except Exception as exc:
             elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
-            return json.dumps(
-                {
-                    "ok": False,
-                    "table_name": slug,
-                    "sql": sql,
-                    "error": str(exc),
-                    "elapsed_ms": elapsed_ms,
-                }
-            )
+            err_payload: dict[str, Any] = {
+                "ok": False,
+                "table_name": slug,
+                "sql": sql,
+                "error": str(exc),
+                "elapsed_ms": elapsed_ms,
+            }
+            err_text = str(exc)
+            if "Catalog Error" in err_text and "does not exist" in err_text:
+                # Models often treat an earlier run_sql `table_name` label as a real table
+                # and re-query it (3-6 wasted calls per run in traces). Say so explicitly.
+                err_payload["hint"] = (
+                    "That name is not a database table. The `table_name` argument of run_sql is "
+                    "only a CSV label; earlier results were already returned to you in full. "
+                    "Do not query labels — query the base tables from your attached schemas, "
+                    "or finish your answer with the rows you already have."
+                )
+            return json.dumps(err_payload)
         finally:
             con.close()
 

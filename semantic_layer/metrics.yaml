@@ -24,7 +24,23 @@ conventions:
 
   join_fanout_warnings:
     - "Never join order_items and order_payments directly in the same grain without pre-aggregating one side by order_id (orders can have multiple items AND multiple payments)."
+    - "Never join order_items and order_reviews directly in the same grain without pre-aggregating order_reviews by order_id first (and deduplicating entity-order pairs such as (order_id, seller_id) or (order_id, category)) — orders can have multiple items AND multiple reviews. COUNT(DISTINCT review_id) does NOT fix AVG(review_score) after joining to order_items (multi-item orders stay weighted by item count), and review_id is not globally unique across orders (98,410 unique review_id vs 99,224 rows)."
     - "geolocation has multiple lat/lng rows per zip_code_prefix; aggregate (e.g. AVG(geolocation_lat), AVG(geolocation_lng)) before joining."
+    - "Mixed-filter metrics: when a single question asks for two metrics with different required order_status filters (e.g. on_time_delivery_rate requires order_status = 'delivered' AND order_delivered_customer_date IS NOT NULL, while revenue/gmv/order_count require order_status NOT IN ('canceled', 'unavailable')), NEVER apply the stricter filter to the whole query. Compute each metric in its own CTE and join at entity grain."
+
+table_grains:
+  orders: "1 row per order_id (order grain)."
+  order_items: "1 row per (order_id, order_item_id) — multiple items per order."
+  order_reviews: "1 row per (review_id, order_id) — NOT unique on order_id; orders can have multiple reviews."
+  order_payments: "1 row per (order_id, payment_sequential) — NOT unique on order_id; orders can have multiple payments."
+  customers: "1 row per customer_id (generated per order); unique buyers are COUNT(DISTINCT customer_unique_id)."
+  products: "1 row per product_id."
+  sellers: "1 row per seller_id."
+  category_translation: "1 row per product_category_name (covers 71 of 73 categories — always LEFT JOIN)."
+  geolocation: "Many lat/lng rows per geolocation_zip_code_prefix — always pre-aggregate before joining."
+
+clarification_policy:
+  notes: "A defined metric formula does not make a request unambiguous. Ask for clarification when the request lacks the metric, the ranking criterion, the timeframe or grouping, the comparison baseline, or — when several date columns could define the period and the question is not about the order date — which date column to use."
 
 metrics:
   revenue:
@@ -77,10 +93,4 @@ metrics:
     description: "Mean customer review score (1-5) across orders that have a review."
     sql_expression: "AVG(order_reviews.review_score)"
     base_tables: ["order_reviews"]
-    notes: "Not all orders have reviews; do not assume 1:1 without LEFT JOIN when combining with orders."
-
-unanswerable_topics:
-  - "profit margin, COGS, product cost, supplier cost (no cost/margin data exists in Olist)"
-  - "marketing spend, CAC, ad channels, website traffic/sessions"
-  - "inventory / stock levels or warehouse locations"
-  - "returns / refunds reason codes (only canceled/unavailable order_status exists)"
+    notes: "Not all orders have reviews; do not assume 1:1 without LEFT JOIN when combining with orders. Do NOT exclude canceled or unavailable orders from review-score averages unless the user explicitly asks — customers leave valid negative reviews on those orders. When attributing reviews to sellers or categories, pre-aggregate order_reviews by order_id (AVG(review_score), COUNT(*) AS rev_cnt) and deduplicate (order_id, entity) pairs BEFORE joining — do NOT compute AVG(review_score) after joining order_items, and do NOT rely on COUNT(DISTINCT review_id) because review_id is shared across some orders."

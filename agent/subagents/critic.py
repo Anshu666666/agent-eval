@@ -1,9 +1,18 @@
 """Critic/validator subagent: audits SQL and results for silent wrong answers."""
 
 from __future__ import annotations
+
+import re
 from typing import Any
 
+from langchain.agents.middleware import ToolCallLimitMiddleware
+
 from agent.middleware import SubagentSchemaMiddleware
+
+# Hard cap on verification tool calls per critic invocation (about two parallel rounds).
+# Past it, further calls are blocked and the critic must return its verdict.
+# run_f5d6de3cc59f spent ~250 s on ~20 queries without this.
+CRITIC_MAX_TOOL_CALLS = 6
 
 CRITIC_BASE_PROMPT = """You are a Strict Dataset-Agnostic SQL & Data Quality Critic.
 
@@ -28,6 +37,7 @@ Inspect the SQL query, schema assumptions, and returned result table against eve
 ## Efficiency & Tool Discipline (CRITICAL — PARALLEL ONLY)
 - Every `run_sql` call in this thread writes its output CSV to `/results/sql_<id>.csv` in the shared virtual filesystem and returns `"csv_path"` + JSON rows directly. Do NOT call `read_file`, `ls`, `glob`, or any filesystem tool—all SQL and results to audit are in your task prompt.
 - **ALWAYS emit ALL verification tool calls (`run_sql`, `describe_schema`, `profile_column`) together in PARALLEL in ONE single turn!** Never issue verification queries one-by-one across multiple sequential turns.
+- Hard limit: after 6 verification tool calls in total, further calls are blocked — return your verdict.
 - Keep verification tightly focused: bundle at most **1–3 parallel tool calls** covering all needed checks (e.g., lookup key uniqueness + grain/fan-out check + plausibility count) in that single parallel batch, then immediately return your final verdict in the next message.
 - If the SQL is straightforward and cleanly aggregated, run 1 quick check (or 2 in parallel) and return your verdict immediately.
 
@@ -36,6 +46,22 @@ Start with a clear verdict line:
 - `VERDICT: PASS` — if all checks pass, with a brief 1–2 sentence confirmation of what you verified.
 - `VERDICT: FAIL` — if any check fails, listing the exact bug, why it produces a wrong answer, and the specific SQL fix needed.
 """
+
+
+_VERDICT_RE = re.compile(r"VERDICT\s*[:\-=]?\s*(PASS|FAIL)\b", re.IGNORECASE)
+
+
+def parse_critic_verdict(text: str) -> str:
+    """Extract the critic's verdict as "PASS", "FAIL" or "UNKNOWN".
+
+    Tolerates markdown decoration such as `## Audit Verdict: **FAIL**`
+    (seen in run_f5d6de3cc59f, previously mis-recorded as PASS). The first
+    verdict mentioned wins. If none is found the result is "UNKNOWN", never a
+    silent PASS.
+    """
+    plain = re.sub(r"[*_`#>]", "", text or "")
+    m = _VERDICT_RE.search(plain)
+    return m.group(1).upper() if m else "UNKNOWN"
 
 
 def build_critic_subagent(
@@ -63,5 +89,8 @@ def build_critic_subagent(
             db_tools["describe_schema"],
             db_tools["profile_column"],
         ],
-        "middleware": [SubagentSchemaMiddleware()],
+        "middleware": [
+            SubagentSchemaMiddleware(),
+            ToolCallLimitMiddleware(run_limit=CRITIC_MAX_TOOL_CALLS, exit_behavior="continue"),
+        ],
     }

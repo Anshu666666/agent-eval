@@ -16,11 +16,15 @@ def pass_at_k(n: int, c: int, k: int) -> float:
 
 
 def pass_hat_k(n: int, c: int, k: int) -> float:
-    """Consistency estimator pass^k: probability all k samples pass."""
-    if n <= 0 or k <= 0:
+    """Unbiased pass^k (tau-bench): probability that k trials drawn without replacement
+    from n observed trials (c passing) all pass, i.e. C(c, k) / C(n, k).
+
+    With n == k this is 1.0 only when every trial passed. The earlier (c/n)**k form
+    assumed independent trials and reported 0.30 for 2 of 3 passes.
+    """
+    if n <= 0 or k <= 0 or k > n:
         return 0.0
-    p = c / n
-    return round(p**k, 4)
+    return round(comb(c, k) / comb(n, k), 4)
 
 
 def summarize_trajectory_trials(trial_results: Sequence[bool], k: int = 3) -> dict[str, float]:

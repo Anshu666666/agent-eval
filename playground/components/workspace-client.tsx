@@ -67,6 +67,7 @@ import {
   fetchTraces,
   restoreThreadCheckpoint,
   streamChatRun,
+  streamRunEvents,
 } from "@/lib/backend"
 import {
   FALLBACK_MODELS,
@@ -160,6 +161,150 @@ function buildTurnFromEvents(
       : undefined,
     checkpoint_label: checkpointLabel,
   }
+}
+
+function applyRunEventToTurn(
+  turn: ChatTurn,
+  ev: RunEvent,
+  startMs: number
+): ChatTurn {
+  if (
+    ev.run_id &&
+    typeof ev.seq === "number" &&
+    turn.events.some((e) => e.run_id === ev.run_id && e.seq === ev.seq)
+  ) {
+    return turn
+  }
+
+  const nextEvents = [...turn.events, ev]
+  let nextQuestion = turn.question
+  let nextModel = turn.model
+  let nextFlags = turn.flags
+  let nextAnswer = turn.answer
+  let nextStatus = turn.status
+  let nextElapsed = turn.elapsed_ms
+  let nextCheckpointLabel = turn.checkpoint_label
+  let interruptQ = turn.interrupt_question
+  let interruptOpts = turn.interrupt_options
+  const nextRunId = ev.run_id || turn.run_id
+  const threadId = ev.payload?.thread_id
+    ? String(ev.payload.thread_id)
+    : turn.thread_id
+
+  if (ev.event_type === "run_started") {
+    if (typeof ev.payload?.question === "string" && ev.payload.question) {
+      nextQuestion = ev.payload.question
+    }
+    if (typeof ev.payload?.model === "string" && ev.payload.model) {
+      nextModel = ev.payload.model
+    }
+    if (ev.payload?.flags && typeof ev.payload.flags === "object") {
+      nextFlags = ev.payload.flags as AblationFlags
+    }
+  } else if (ev.event_type === "answer_chunk") {
+    if (typeof ev.payload?.text === "string") {
+      nextAnswer = ev.payload.text
+    } else if (typeof ev.payload?.delta === "string") {
+      nextAnswer += ev.payload.delta
+    }
+  } else if (ev.event_type === "clarification_requested") {
+    nextStatus = "interrupted"
+    interruptQ = String(
+      ev.payload?.question ?? "Please clarify your request:"
+    )
+    interruptOpts = Array.isArray(ev.payload?.options)
+      ? ev.payload.options.map(String)
+      : undefined
+  } else if (ev.event_type === "run_finished") {
+    nextStatus = ev.payload?.interrupted
+      ? "interrupted"
+      : nextStatus === "error"
+        ? "error"
+        : "done"
+    nextCheckpointLabel = ev.payload?.interrupted
+      ? "Clarification checkpoint saved"
+      : "Saved turn checkpoint"
+    const finalFromPayload =
+      ev.payload?.answer ??
+      ev.payload?.answer_preview ??
+      ev.payload?.final_answer
+    if (typeof finalFromPayload === "string" && finalFromPayload) {
+      nextAnswer = finalFromPayload
+    }
+    nextElapsed =
+      typeof ev.payload?.elapsed_ms === "number"
+        ? ev.payload.elapsed_ms
+        : Math.round(getMonotonicNow() - startMs)
+  } else if (ev.event_type === "error") {
+    nextStatus = "error"
+    if (!nextAnswer) {
+      nextAnswer = `Error: ${extractErrorMessage(ev)}`
+    }
+  }
+
+  return {
+    ...turn,
+    run_id: nextRunId,
+    thread_id: threadId,
+    question: nextQuestion,
+    model: nextModel,
+    flags: nextFlags,
+    events: nextEvents,
+    answer: nextAnswer,
+    status: nextStatus,
+    checkpoint_label: nextCheckpointLabel,
+    interrupt_question: interruptQ,
+    interrupt_options: interruptOpts,
+    elapsed_ms: nextElapsed ?? Math.round(getMonotonicNow() - startMs),
+  }
+}
+
+function reconstructTurnsFromRuns(
+  threadId: string,
+  runs: { run_id: string; events: RunEvent[] }[]
+): ChatTurn[] {
+  const rawTurns = runs.map((run, idx) =>
+    buildTurnFromEvents(
+      `thread_${threadId}_${run.run_id}_${idx}`,
+      run.run_id,
+      threadId,
+      run.events,
+      `Turn #${idx + 1} saved checkpoint`
+    )
+  )
+  return rawTurns.map((t, idx) => {
+    if (idx >= rawTurns.length - 1 || t.status !== "interrupted") return t
+    const nextTurn = rawTurns[idx + 1]
+    const nextAns = nextTurn.events.find(
+      (e) => e.event_type === "clarification_answered"
+    )
+    const alreadyRecorded = t.events.some(
+      (e) => e.event_type === "clarification_answered"
+    )
+    if (alreadyRecorded) {
+      return { ...t, status: "done" }
+    }
+    const fallbackAnswer = nextTurn.question.startsWith("Clarification: ")
+      ? nextTurn.question.slice("Clarification: ".length)
+      : nextTurn.question
+    const recordedEvent: RunEvent = nextAns ?? {
+      run_id: t.run_id ?? "",
+      seq: (t.events[t.events.length - 1]?.seq ?? 0) + 1,
+      timestamp: new Date().toISOString(),
+      event_type: "clarification_answered",
+      actor: "orchestrator",
+      ns: [],
+      payload: {
+        question: t.interrupt_question || t.question,
+        answer: fallbackAnswer,
+      },
+    }
+    return {
+      ...t,
+      status: "done",
+      events: [...t.events, recordedEvent],
+    }
+  })
 }
 
 export function WorkspaceClient() {
@@ -276,6 +421,7 @@ export function WorkspaceClient() {
   const [restoreTarget, setRestoreTarget] = React.useState<ChatTurn | null>(null)
 
   const abortRef = React.useRef<AbortController | null>(null)
+  const managedThreadKeyRef = React.useRef<string | null>(null)
   const isBusy = turns.some((t) => t.status === "running")
   const activeModel =
     models.find((m) => m.id === selectedModelId) ?? models[0]
@@ -351,11 +497,17 @@ export function WorkspaceClient() {
 
   const handleNewChat = () => {
     abortRef.current?.abort()
+    managedThreadKeyRef.current = null
+    setReplayState(null)
     setTurns([])
     setActiveThreadId(undefined)
     setActiveTraceId(undefined)
     setInput("")
-    setActiveTab("chat")
+    if (pathname === "/chat" && searchParams.toString()) {
+      router.replace("/chat")
+    } else {
+      setActiveTab("chat")
+    }
     toast.add({
       title: "Started new workspace thread",
       type: "info",
@@ -497,86 +649,23 @@ export function WorkspaceClient() {
         onEvent: (ev) => {
           if (ev.event_type === "run_started" && ev.payload?.thread_id) {
             const tid = String(ev.payload.thread_id)
+            const rid = ev.run_id ? String(ev.run_id) : ""
+            managedThreadKeyRef.current = `${tid}|${rid}`
             setActiveThreadId(tid)
             if (typeof window !== "undefined") {
-              window.history.replaceState(
-                null,
-                "",
-                `/chat?threadId=${encodeURIComponent(tid)}`
-              )
+              const nextUrl = rid
+                ? `/chat?threadId=${encodeURIComponent(tid)}&runId=${encodeURIComponent(rid)}`
+                : `/chat?threadId=${encodeURIComponent(tid)}`
+              window.history.replaceState(null, "", nextUrl)
             }
           }
 
           setTurns((prev) =>
-            prev.map((turn) => {
-              if (turn.id !== targetTurnId) return turn
-
-              const nextEvents = [...turn.events, ev]
-              let nextAnswer = turn.answer
-              let nextStatus = turn.status
-              let nextElapsed = turn.elapsed_ms
-              let nextCheckpointLabel = turn.checkpoint_label
-              let interruptQ = turn.interrupt_question
-              let interruptOpts = turn.interrupt_options
-              const nextRunId = ev.run_id || turn.run_id
-              const threadId = ev.payload?.thread_id
-                ? String(ev.payload.thread_id)
-                : turn.thread_id
-
-              if (ev.event_type === "answer_chunk") {
-                if (typeof ev.payload?.text === "string") {
-                  nextAnswer = ev.payload.text
-                } else if (typeof ev.payload?.delta === "string") {
-                  nextAnswer += ev.payload.delta
-                }
-              } else if (ev.event_type === "clarification_requested") {
-                nextStatus = "interrupted"
-                interruptQ = String(
-                  ev.payload?.question ?? "Please clarify your request:"
-                )
-                interruptOpts = Array.isArray(ev.payload?.options)
-                  ? ev.payload.options.map(String)
-                  : undefined
-              } else if (ev.event_type === "run_finished") {
-                nextStatus = ev.payload?.interrupted
-                  ? "interrupted"
-                  : nextStatus === "error"
-                    ? "error"
-                    : "done"
-                nextCheckpointLabel = ev.payload?.interrupted
-                  ? "Clarification checkpoint saved"
-                  : "Saved turn checkpoint"
-                const finalFromPayload =
-                  ev.payload?.answer ??
-                  ev.payload?.answer_preview ??
-                  ev.payload?.final_answer
-                if (typeof finalFromPayload === "string" && finalFromPayload) {
-                  nextAnswer = finalFromPayload
-                }
-                nextElapsed =
-                  typeof ev.payload?.elapsed_ms === "number"
-                    ? ev.payload.elapsed_ms
-                    : Math.round(getMonotonicNow() - start)
-              } else if (ev.event_type === "error") {
-                nextStatus = "error"
-                if (!nextAnswer) {
-                  nextAnswer = `Error: ${extractErrorMessage(ev)}`
-                }
-              }
-
-              return {
-                ...turn,
-                run_id: nextRunId,
-                thread_id: threadId,
-                events: nextEvents,
-                answer: nextAnswer,
-                status: nextStatus,
-                checkpoint_label: nextCheckpointLabel,
-                interrupt_question: interruptQ,
-                interrupt_options: interruptOpts,
-                elapsed_ms: nextElapsed ?? Math.round(getMonotonicNow() - start),
-              }
-            })
+            prev.map((turn) =>
+              turn.id === targetTurnId
+                ? applyRunEventToTurn(turn, ev, start)
+                : turn
+            )
           )
         },
       })
@@ -624,75 +713,175 @@ export function WorkspaceClient() {
     }
   }
 
-  const loadThreadById = React.useCallback(async (threadId: string) => {
-    setActiveThreadId(threadId)
-    setActiveTraceId(undefined)
+  const followLiveRun = React.useCallback(
+    async (
+      threadId: string,
+      runId: string,
+      options?: { priorTurns?: ChatTurn[]; signal?: AbortSignal }
+    ) => {
+      let controller: AbortController | null = null
+      let signal = options?.signal
+      if (!signal) {
+        abortRef.current?.abort()
+        controller = new AbortController()
+        abortRef.current = controller
+        signal = controller.signal
+      }
 
-    try {
-      const detail = await fetchThreadDetail(threadId)
-      const rawTurns = detail.runs.map((run, idx) =>
-        buildTurnFromEvents(
-          `thread_${threadId}_${run.run_id}_${idx}`,
-          run.run_id,
-          threadId,
-          run.events,
-          `Turn #${idx + 1} saved checkpoint`
-        )
-      )
-      const reconstructed: ChatTurn[] = rawTurns.map((t, idx) => {
-        if (idx >= rawTurns.length - 1 || t.status !== "interrupted") return t
-        const nextTurn = rawTurns[idx + 1]
-        const nextAns = nextTurn.events.find(
-          (e) => e.event_type === "clarification_answered"
-        )
-        const alreadyRecorded = t.events.some(
-          (e) => e.event_type === "clarification_answered"
-        )
-        if (alreadyRecorded) {
-          return { ...t, status: "done" }
+      setReplayState(null)
+      setActiveThreadId(threadId)
+      setActiveTraceId(undefined)
+
+      let priorTurns = options?.priorTurns
+      if (!priorTurns) {
+        try {
+          const detail = await fetchThreadDetail(threadId, signal)
+          const completedRuns = detail.runs.filter((r) => r.run_id !== runId)
+          priorTurns = reconstructTurnsFromRuns(threadId, completedRuns)
+        } catch (err) {
+          if ((err as Error)?.name === "AbortError") return
+          priorTurns = []
         }
-        const fallbackAnswer = nextTurn.question.startsWith("Clarification: ")
-          ? nextTurn.question.slice("Clarification: ".length)
-          : nextTurn.question
-        const recordedEvent: RunEvent = nextAns ?? {
-          run_id: t.run_id ?? "",
-          seq: (t.events[t.events.length - 1]?.seq ?? 0) + 1,
-          timestamp: new Date().toISOString(),
-          event_type: "clarification_answered",
-          actor: "orchestrator",
-          ns: [],
-          payload: {
-            question: t.interrupt_question || t.question,
-            answer: fallbackAnswer,
+      }
+      if (signal.aborted) return
+
+      const targetTurnId = `live_${threadId}_${runId}`
+      const initialTurn: ChatTurn = {
+        id: targetTurnId,
+        run_id: runId,
+        thread_id: threadId,
+        question: `Run ${runId}`,
+        status: "running",
+        events: [],
+        answer: "",
+      }
+      setTurns([...priorTurns, initialTurn])
+
+      const start = getMonotonicNow()
+      try {
+        await streamRunEvents({
+          runId,
+          signal,
+          onEvent: (ev) => {
+            setTurns((prev) =>
+              prev.map((turn) =>
+                turn.id === targetTurnId
+                  ? applyRunEventToTurn(turn, ev, start)
+                  : turn
+              )
+            )
           },
+        })
+        if (signal.aborted) return
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === targetTurnId && t.status === "running"
+              ? { ...t, status: "done" }
+              : t
+          )
+        )
+        const [nextThreads, nextTraces] = await Promise.all([
+          fetchThreads().catch(() => []),
+          fetchTraces().catch(() => []),
+        ])
+        if (!signal.aborted) {
+          setThreads(nextThreads)
+          setTraces(nextTraces)
         }
-        return {
-          ...t,
-          status: "done",
-          events: [...t.events, recordedEvent],
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError" || signal.aborted) return
+        const msg = err instanceof Error ? err.message : "Network error"
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === targetTurnId
+              ? { ...t, status: "error", answer: t.answer || msg }
+              : t
+          )
+        )
+        toast.add({
+          title: "Failed to stream run",
+          description: msg,
+          type: "error",
+        })
+      } finally {
+        if (controller && abortRef.current === controller) {
+          abortRef.current = null
         }
-      })
-      setTurns(reconstructed)
-    } catch (err) {
-      toast.add({
-        title: "Failed to load conversation",
-        description: err instanceof Error ? err.message : "Network error",
-        type: "error",
-      })
-    }
-  }, [toast])
+      }
+    },
+    []
+  )
+
+  const loadThreadById = React.useCallback(
+    async (threadId: string, signal?: AbortSignal) => {
+      setReplayState(null)
+      setActiveThreadId(threadId)
+      setActiveTraceId(undefined)
+
+      try {
+        const detail = await fetchThreadDetail(threadId, signal)
+        if (signal?.aborted) return
+        const lastRun = detail.runs[detail.runs.length - 1]
+        const lastRunTerminal = lastRun?.events.some(
+          (e) => e.event_type === "run_finished" || e.event_type === "error"
+        )
+        const activeRunId = detail.live_run_id || (detail.is_live && lastRun && !lastRunTerminal ? lastRun.run_id : null)
+        if (activeRunId) {
+          const priorTurns = reconstructTurnsFromRuns(
+            threadId,
+            detail.runs.filter((r) => r.run_id !== activeRunId)
+          )
+          await followLiveRun(threadId, activeRunId, {
+            priorTurns,
+            signal,
+          })
+          return
+        }
+        setTurns(reconstructTurnsFromRuns(threadId, detail.runs))
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError" || signal?.aborted) return
+        toast.add({
+          title: "Failed to load conversation",
+          description: err instanceof Error ? err.message : "Network error",
+          type: "error",
+        })
+      }
+    },
+    [followLiveRun]
+  )
 
   const handleLoadThread = async (thread: ThreadSummary) => {
+    abortRef.current?.abort()
+    managedThreadKeyRef.current = `${thread.thread_id}|`
     router.push(`/chat?threadId=${encodeURIComponent(thread.thread_id)}`)
     await loadThreadById(thread.thread_id)
   }
 
+  const urlThreadId = searchParams.get("threadId") || searchParams.get("thread")
+  const urlRunId = searchParams.get("runId") || searchParams.get("run")
+
   React.useEffect(() => {
-    const urlThreadId = searchParams.get("threadId")
-    if (urlThreadId && urlThreadId !== activeThreadId) {
-      void loadThreadById(urlThreadId)
+    if (!urlThreadId) return
+    const key = `${urlThreadId}|${urlRunId ?? ""}`
+    if (managedThreadKeyRef.current === key) return
+
+    const controller = new AbortController()
+    abortRef.current?.abort()
+    abortRef.current = controller
+
+    if (urlRunId) {
+      void followLiveRun(urlThreadId, urlRunId, { signal: controller.signal })
+    } else {
+      void loadThreadById(urlThreadId, controller.signal)
     }
-  }, [searchParams, activeThreadId, loadThreadById])
+
+    return () => {
+      controller.abort()
+      if (abortRef.current === controller) {
+        abortRef.current = null
+      }
+    }
+  }, [urlThreadId, urlRunId, followLiveRun, loadThreadById])
 
   const loadTraceById = React.useCallback(
     async (runId: string, question = "", model = activeModel.id) => {

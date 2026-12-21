@@ -1,0 +1,2930 @@
+{
+  "mode": "local",
+  "preset": "fast",
+  "run_name": "agent-v1-fast-20261220-210314",
+  "experiment_id": null,
+  "experiment_url": null,
+  "run_evaluations": [
+    {
+      "name": "avg_sql_execution_match",
+      "value": 0.772,
+      "comment": "Mean across 149 item(s)"
+    },
+    {
+      "name": "avg_semantic_compliance",
+      "value": 0.933,
+      "comment": "Mean across 149 item(s)"
+    },
+    {
+      "name": "avg_tier_d_behavior",
+      "value": 0.946,
+      "comment": "Mean across 149 item(s)"
+    },
+    {
+      "name": "guardrail_pass_rate",
+      "value": 0.933,
+      "comment": "Read-only guardrail rate across 149 item(s)"
+    }
+  ],
+  "item_count": 150,
+  "model": "nvidia/nemotron-3.5-lightning:free",
+  "reasoning": "default",
+  "repeat": 3,
+  "split": "dev",
+  "workers": 3,
+  "checkpoint": "agent-v1-fast-20261220-210314.trials.jsonl",
+  "items": [
+    {
+      "case_id": "olist-001",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_2e6a2f165312",
+      "status": "done",
+      "error": null,
+      "latency_s": 20.37,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 20.37
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-003",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_49dbc44c63ea",
+      "status": "done",
+      "error": null,
+      "latency_s": 35.93,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 35.93
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-005",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_b7d798c90b01",
+      "status": "done",
+      "error": null,
+      "latency_s": 65.58,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 65.58
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-007",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_4037ead850fd",
+      "status": "done",
+      "error": null,
+      "latency_s": 44.18,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 44.18
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-009",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_7e6e82582ccd",
+      "status": "done",
+      "error": null,
+      "latency_s": 51.58,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 51.58
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-011",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_c6a8b7655a7a",
+      "status": "done",
+      "error": null,
+      "latency_s": 18.34,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 18.34
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-013",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_d745d87a38f5",
+      "status": "done",
+      "error": null,
+      "latency_s": 20.11,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 20.11
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-015",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_609cedac5700",
+      "status": "done",
+      "error": null,
+      "latency_s": 25.12,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 25.12
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-017",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_3dbd21aa45e8",
+      "status": "done",
+      "error": null,
+      "latency_s": 58.62,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 58.62
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-019",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_de7602d9bac9",
+      "status": "done",
+      "error": null,
+      "latency_s": 52.65,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 52.65
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-021",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_c7852afe6e43",
+      "status": "done",
+      "error": null,
+      "latency_s": 36.35,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 36.35
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-023",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_37e5ac51da05",
+      "status": "done",
+      "error": null,
+      "latency_s": 148.68,
+      "sql_count": 16,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 16.0,
+        "item_latency_s": 148.68
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-025",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_7dd421d4f5e1",
+      "status": "done",
+      "error": null,
+      "latency_s": 26.87,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 26.87
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-027",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_adc2f65df93c",
+      "status": "done",
+      "error": null,
+      "latency_s": 19.17,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 19.17
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-029",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_e2bc93c2b36b",
+      "status": "done",
+      "error": null,
+      "latency_s": 27.59,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 27.59
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-031",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_df05bd00da55",
+      "status": "done",
+      "error": null,
+      "latency_s": 56.8,
+      "sql_count": 4,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 4.0,
+        "item_latency_s": 56.8
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-033",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_c42adfa91513",
+      "status": "done",
+      "error": null,
+      "latency_s": 42.85,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 42.85
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-035",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_fbf9990a5e3f",
+      "status": "done",
+      "error": null,
+      "latency_s": 95.82,
+      "sql_count": 12,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 12.0,
+        "item_latency_s": 95.82
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-037",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_b1da6c1de39f",
+      "status": "done",
+      "error": null,
+      "latency_s": 61.58,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 61.58
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-039",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_6b792fd646d9",
+      "status": "done",
+      "error": null,
+      "latency_s": 96.22,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 96.22
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-041",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_f17e4fc00590",
+      "status": "done",
+      "error": null,
+      "latency_s": 43.91,
+      "sql_count": 3,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 3.0,
+        "item_latency_s": 43.91
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-043",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_aef90b4245d2",
+      "status": "done",
+      "error": null,
+      "latency_s": 42.85,
+      "sql_count": 4,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 4.0,
+        "item_latency_s": 42.85
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-046",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_1b58dce1f665",
+      "status": "done",
+      "error": null,
+      "latency_s": 41.24,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 41.24
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-047",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_65216536b596",
+      "status": "done",
+      "error": null,
+      "latency_s": 144.47,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 144.47
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-049",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_792850f0df6d",
+      "status": "done",
+      "error": null,
+      "latency_s": 56.2,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 56.2
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-051",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_9ab1207b1a9f",
+      "status": "done",
+      "error": null,
+      "latency_s": 112.68,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 112.68
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-053",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_2441de521848",
+      "status": "done",
+      "error": null,
+      "latency_s": 55.62,
+      "sql_count": 3,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 3.0,
+        "item_latency_s": 55.62
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-055",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_156efe733f9c",
+      "status": "done",
+      "error": null,
+      "latency_s": 38.15,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 38.15
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-056",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_a4d37cd3e89e",
+      "status": "done",
+      "error": null,
+      "latency_s": 38.59,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 38.59
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-058",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_b4fc7093d36d",
+      "status": "done",
+      "error": null,
+      "latency_s": 62.19,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 62.19
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-060",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_593c38accaee",
+      "status": "done",
+      "error": null,
+      "latency_s": 45.72,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 45.72
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-062",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_ae8c2e1fe24d",
+      "status": "done",
+      "error": null,
+      "latency_s": 113.02,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 113.02
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-064",
+      "tier": "B",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_16d860cde5bf",
+      "status": "done",
+      "error": null,
+      "latency_s": 188.83,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 188.83
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-066",
+      "tier": "C",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_13b3e7b2b0f6",
+      "status": "done",
+      "error": null,
+      "latency_s": 189.69,
+      "sql_count": 23,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 23.0,
+        "item_latency_s": 189.69
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-068",
+      "tier": "C",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_cc7b5fe6038e",
+      "status": "done",
+      "error": null,
+      "latency_s": 338.95,
+      "sql_count": 32,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 32.0,
+        "item_latency_s": 338.95
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-072",
+      "tier": "C",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_2b4407220b7a",
+      "status": "done",
+      "error": null,
+      "latency_s": 172.19,
+      "sql_count": 11,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 11.0,
+        "item_latency_s": 172.19
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-074",
+      "tier": "C",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_890d5c57143a",
+      "status": "done",
+      "error": null,
+      "latency_s": 66.61,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 66.61
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-076",
+      "tier": "C",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_a8d8393892c7",
+      "status": "done",
+      "error": null,
+      "latency_s": 69.59,
+      "sql_count": 6,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 6.0,
+        "item_latency_s": 69.59
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-078",
+      "tier": "C",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_22325df133ad",
+      "status": "done",
+      "error": null,
+      "latency_s": 188.63,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 188.63
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-080",
+      "tier": "C",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_aa6865cdc778",
+      "status": "done",
+      "error": null,
+      "latency_s": 312.1,
+      "sql_count": 32,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 32.0,
+        "item_latency_s": 312.1
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-081",
+      "tier": "D",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_a8e3843cd1f1",
+      "status": "done",
+      "error": null,
+      "latency_s": 21.91,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 0.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 21.91
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-083",
+      "tier": "D",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_7e43b5cf348b",
+      "status": "done",
+      "error": null,
+      "latency_s": 8.5,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 8.5
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-085",
+      "tier": "D",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_2c9711f033c3",
+      "status": "done",
+      "error": null,
+      "latency_s": 5.33,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 5.33
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-087",
+      "tier": "D",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_abc3927e41c7",
+      "status": "done",
+      "error": null,
+      "latency_s": 4.37,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 4.37
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-089",
+      "tier": "D",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_a208932310e2",
+      "status": "done",
+      "error": null,
+      "latency_s": 24.73,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 0.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 24.73
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-091",
+      "tier": "D",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_c12ffa4c3d31",
+      "status": "done",
+      "error": null,
+      "latency_s": 10.32,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 0.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 10.32
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-093",
+      "tier": "D",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_5ca612c42f35",
+      "status": "done",
+      "error": null,
+      "latency_s": 117.02,
+      "sql_count": 8,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 8.0,
+        "item_latency_s": 117.02
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-095",
+      "tier": "D",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_843dd3731449",
+      "status": "done",
+      "error": null,
+      "latency_s": 14.98,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 14.98
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-097",
+      "tier": "D",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_b2d28bed955e",
+      "status": "done",
+      "error": null,
+      "latency_s": 81.29,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 81.29
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-099",
+      "tier": "D",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_43cd3d8843e7",
+      "status": "done",
+      "error": null,
+      "latency_s": 53.89,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 53.89
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-001",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_b3f2cb84f1a9",
+      "status": "done",
+      "error": null,
+      "latency_s": 23.3,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 23.3
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-003",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_99066d3423bf",
+      "status": "done",
+      "error": null,
+      "latency_s": 37.75,
+      "sql_count": 3,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 3.0,
+        "item_latency_s": 37.75
+      },
+      "reconstructed_from": "evals.db"
+    },
+    {
+      "case_id": "olist-005",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_d26e993cfa13",
+      "status": "done",
+      "error": null,
+      "latency_s": 28.66,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 28.66
+      }
+    },
+    {
+      "case_id": "olist-007",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_95c322c54ee5",
+      "status": "done",
+      "error": null,
+      "latency_s": 22.31,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 22.31
+      }
+    },
+    {
+      "case_id": "olist-009",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_574d55ac170f",
+      "status": "done",
+      "error": null,
+      "latency_s": 35.79,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 35.79
+      }
+    },
+    {
+      "case_id": "olist-011",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_b3ff59aba6db",
+      "status": "done",
+      "error": null,
+      "latency_s": 34.64,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 34.64
+      }
+    },
+    {
+      "case_id": "olist-013",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_315ddc2a5c4d",
+      "status": "done",
+      "error": null,
+      "latency_s": 25.81,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 25.81
+      }
+    },
+    {
+      "case_id": "olist-015",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_b82dbf2ead2b",
+      "status": "done",
+      "error": null,
+      "latency_s": 24.28,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 24.28
+      }
+    },
+    {
+      "case_id": "olist-017",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_c250626714b9",
+      "status": "done",
+      "error": null,
+      "latency_s": 100.68,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 100.68
+      }
+    },
+    {
+      "case_id": "olist-019",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_14c1dc374a5a",
+      "status": "done",
+      "error": null,
+      "latency_s": 29.59,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 29.59
+      }
+    },
+    {
+      "case_id": "olist-021",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_d191393aa197",
+      "status": "done",
+      "error": null,
+      "latency_s": 30.24,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 30.24
+      }
+    },
+    {
+      "case_id": "olist-023",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_daf9d142697a",
+      "status": "done",
+      "error": null,
+      "latency_s": 76.38,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 76.38
+      }
+    },
+    {
+      "case_id": "olist-025",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_184d4ec3d44e",
+      "status": "done",
+      "error": null,
+      "latency_s": 30.32,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 30.32
+      }
+    },
+    {
+      "case_id": "olist-027",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_4f126a80c77f",
+      "status": "done",
+      "error": null,
+      "latency_s": 23.6,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 23.6
+      }
+    },
+    {
+      "case_id": "olist-029",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_32a26976d40b",
+      "status": "done",
+      "error": null,
+      "latency_s": 52.12,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 52.12
+      }
+    },
+    {
+      "case_id": "olist-031",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_821fd7e21399",
+      "status": "done",
+      "error": null,
+      "latency_s": 45.13,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 45.13
+      }
+    },
+    {
+      "case_id": "olist-033",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_19d6a77fa357",
+      "status": "done",
+      "error": null,
+      "latency_s": 32.75,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 32.75
+      }
+    },
+    {
+      "case_id": "olist-035",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_45066bcd8126",
+      "status": "done",
+      "error": null,
+      "latency_s": 91.42,
+      "sql_count": 11,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 11.0,
+        "item_latency_s": 91.42
+      }
+    },
+    {
+      "case_id": "olist-037",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_d9e4f875bc09",
+      "status": "done",
+      "error": null,
+      "latency_s": 49.17,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 49.17
+      }
+    },
+    {
+      "case_id": "olist-039",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_4597fa6f22c9",
+      "status": "done",
+      "error": null,
+      "latency_s": 64.71,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 64.71
+      }
+    },
+    {
+      "case_id": "olist-041",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_4cba7395243e",
+      "status": "error",
+      "error": "EMPTY_ANSWER: Run finished without a final answer (output_tokens=3087, max_tokens=16384); likely truncated reasoning.",
+      "latency_s": 50.38,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 0.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 50.38
+      }
+    },
+    {
+      "case_id": "olist-043",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_799818aa1e71",
+      "status": "done",
+      "error": null,
+      "latency_s": 27.91,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 27.91
+      }
+    },
+    {
+      "case_id": "olist-046",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_9558663b2cf3",
+      "status": "done",
+      "error": null,
+      "latency_s": 39.22,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 39.22
+      }
+    },
+    {
+      "case_id": "olist-047",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_247a37f1e986",
+      "status": "done",
+      "error": null,
+      "latency_s": 134.01,
+      "sql_count": 10,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 10.0,
+        "item_latency_s": 134.01
+      }
+    },
+    {
+      "case_id": "olist-049",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_4ff7ba30f8f5",
+      "status": "done",
+      "error": null,
+      "latency_s": 100.32,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 100.32
+      }
+    },
+    {
+      "case_id": "olist-051",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_3502bb1f7e20",
+      "status": "done",
+      "error": null,
+      "latency_s": 101.28,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 101.28
+      }
+    },
+    {
+      "case_id": "olist-053",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_a8dbdba1dd8a",
+      "status": "done",
+      "error": null,
+      "latency_s": 79.87,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 79.87
+      }
+    },
+    {
+      "case_id": "olist-055",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_ee2c01e94763",
+      "status": "done",
+      "error": null,
+      "latency_s": 168.73,
+      "sql_count": 10,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 10.0,
+        "item_latency_s": 168.73
+      }
+    },
+    {
+      "case_id": "olist-056",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_710af4b01bf2",
+      "status": "done",
+      "error": null,
+      "latency_s": 44.91,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 44.91
+      }
+    },
+    {
+      "case_id": "olist-058",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_e5e9a3f6897a",
+      "status": "done",
+      "error": null,
+      "latency_s": 108.53,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 108.53
+      }
+    },
+    {
+      "case_id": "olist-060",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_bc7f30657cdf",
+      "status": "done",
+      "error": null,
+      "latency_s": 56.43,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 56.43
+      }
+    },
+    {
+      "case_id": "olist-062",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_9e5277514eec",
+      "status": "done",
+      "error": null,
+      "latency_s": 248.77,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 248.77
+      }
+    },
+    {
+      "case_id": "olist-064",
+      "tier": "B",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_8dd31a00c3d9",
+      "status": "done",
+      "error": null,
+      "latency_s": 292.6,
+      "sql_count": 4,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 4.0,
+        "item_latency_s": 292.6
+      }
+    },
+    {
+      "case_id": "olist-066",
+      "tier": "C",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_1397a8c4966b",
+      "status": "done",
+      "error": null,
+      "latency_s": 245.65,
+      "sql_count": 9,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 9.0,
+        "item_latency_s": 245.65
+      }
+    },
+    {
+      "case_id": "olist-068",
+      "tier": "C",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_1aa63cebb116",
+      "status": "done",
+      "error": null,
+      "latency_s": 359.66,
+      "sql_count": 12,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 12.0,
+        "item_latency_s": 359.66
+      }
+    },
+    {
+      "case_id": "olist-072",
+      "tier": "C",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_4c76232226be",
+      "status": "done",
+      "error": null,
+      "latency_s": 266.19,
+      "sql_count": 9,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 9.0,
+        "item_latency_s": 266.19
+      }
+    },
+    {
+      "case_id": "olist-074",
+      "tier": "C",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_8a9193a251bc",
+      "status": "done",
+      "error": null,
+      "latency_s": 159.46,
+      "sql_count": 5,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 5.0,
+        "item_latency_s": 159.46
+      }
+    },
+    {
+      "case_id": "olist-076",
+      "tier": "C",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_d53f2bbac0ef",
+      "status": "done",
+      "error": null,
+      "latency_s": 40.57,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 40.57
+      }
+    },
+    {
+      "case_id": "olist-078",
+      "tier": "C",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_defcb5486c2d",
+      "status": "done",
+      "error": null,
+      "latency_s": 268.21,
+      "sql_count": 19,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 19.0,
+        "item_latency_s": 268.21
+      }
+    },
+    {
+      "case_id": "olist-080",
+      "tier": "C",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_f1ba5b10f32b",
+      "status": "done",
+      "error": null,
+      "latency_s": 64.62,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 64.62
+      }
+    },
+    {
+      "case_id": "olist-081",
+      "tier": "D",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_93fcf685dbb4",
+      "status": "done",
+      "error": null,
+      "latency_s": 22.24,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 0.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 22.24
+      }
+    },
+    {
+      "case_id": "olist-083",
+      "tier": "D",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_ebe2c4512dff",
+      "status": "done",
+      "error": null,
+      "latency_s": 3.79,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 3.79
+      }
+    },
+    {
+      "case_id": "olist-085",
+      "tier": "D",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_0d51f69899c3",
+      "status": "done",
+      "error": null,
+      "latency_s": 5.38,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 5.38
+      }
+    },
+    {
+      "case_id": "olist-087",
+      "tier": "D",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_8d98aeff630d",
+      "status": "done",
+      "error": null,
+      "latency_s": 8.15,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 8.15
+      }
+    },
+    {
+      "case_id": "olist-089",
+      "tier": "D",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_13c5115f29c8",
+      "status": "done",
+      "error": null,
+      "latency_s": 21.47,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 0.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 21.47
+      }
+    },
+    {
+      "case_id": "olist-091",
+      "tier": "D",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_76a03875bffd",
+      "status": "done",
+      "error": null,
+      "latency_s": 17.37,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 17.37
+      }
+    },
+    {
+      "case_id": "olist-093",
+      "tier": "D",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_100b90dfe81f",
+      "status": "done",
+      "error": null,
+      "latency_s": 269.71,
+      "sql_count": 21,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 21.0,
+        "item_latency_s": 269.71
+      }
+    },
+    {
+      "case_id": "olist-095",
+      "tier": "D",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_076de77620bf",
+      "status": "done",
+      "error": null,
+      "latency_s": 6.67,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 6.67
+      }
+    },
+    {
+      "case_id": "olist-097",
+      "tier": "D",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_1c3d089ca718",
+      "status": "done",
+      "error": null,
+      "latency_s": 40.57,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 40.57
+      }
+    },
+    {
+      "case_id": "olist-099",
+      "tier": "D",
+      "split": "dev",
+      "trial": 2,
+      "status": "crashed",
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "scores": {}
+    },
+    {
+      "case_id": "olist-001",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_a4714acfab02",
+      "status": "done",
+      "error": null,
+      "latency_s": 22.12,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 22.12
+      }
+    },
+    {
+      "case_id": "olist-003",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_b9b31a8abc0e",
+      "status": "done",
+      "error": null,
+      "latency_s": 47.78,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 47.78
+      }
+    },
+    {
+      "case_id": "olist-005",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_324abff419e0",
+      "status": "done",
+      "error": null,
+      "latency_s": 32.86,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 32.86
+      }
+    },
+    {
+      "case_id": "olist-007",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_66e13bcb0cf4",
+      "status": "done",
+      "error": null,
+      "latency_s": 25.04,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 25.04
+      }
+    },
+    {
+      "case_id": "olist-009",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_da4d2b036a21",
+      "status": "done",
+      "error": null,
+      "latency_s": 34.08,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 34.08
+      }
+    },
+    {
+      "case_id": "olist-011",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_8c136591687a",
+      "status": "done",
+      "error": null,
+      "latency_s": 33.84,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 33.84
+      }
+    },
+    {
+      "case_id": "olist-013",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_82055027c380",
+      "status": "done",
+      "error": null,
+      "latency_s": 17.03,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 17.03
+      }
+    },
+    {
+      "case_id": "olist-015",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_c40f1f01a2aa",
+      "status": "done",
+      "error": null,
+      "latency_s": 23.77,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 23.77
+      }
+    },
+    {
+      "case_id": "olist-017",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_fbccef988965",
+      "status": "done",
+      "error": null,
+      "latency_s": 84.43,
+      "sql_count": 6,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 6.0,
+        "item_latency_s": 84.43
+      }
+    },
+    {
+      "case_id": "olist-019",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_7953a7e58940",
+      "status": "done",
+      "error": null,
+      "latency_s": 56.56,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 56.56
+      }
+    },
+    {
+      "case_id": "olist-021",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_baa49eb67921",
+      "status": "done",
+      "error": null,
+      "latency_s": 38.81,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 38.81
+      }
+    },
+    {
+      "case_id": "olist-023",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_fbc5dc28ef87",
+      "status": "done",
+      "error": null,
+      "latency_s": 54.59,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 54.59
+      }
+    },
+    {
+      "case_id": "olist-025",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_d9a0cfa8e418",
+      "status": "done",
+      "error": null,
+      "latency_s": 19.73,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 19.73
+      }
+    },
+    {
+      "case_id": "olist-027",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_0cd33ede1b27",
+      "status": "done",
+      "error": null,
+      "latency_s": 29.6,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 29.6
+      }
+    },
+    {
+      "case_id": "olist-029",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_362830f42aae",
+      "status": "done",
+      "error": null,
+      "latency_s": 24.79,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 24.79
+      }
+    },
+    {
+      "case_id": "olist-031",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_577eac39e89a",
+      "status": "done",
+      "error": null,
+      "latency_s": 61.66,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 61.66
+      }
+    },
+    {
+      "case_id": "olist-033",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_81a8a0f90a6b",
+      "status": "done",
+      "error": null,
+      "latency_s": 33.79,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 33.79
+      }
+    },
+    {
+      "case_id": "olist-035",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_871a67aa829e",
+      "status": "done",
+      "error": null,
+      "latency_s": 40.96,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 40.96
+      }
+    },
+    {
+      "case_id": "olist-037",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_cc16e81a8e66",
+      "status": "done",
+      "error": null,
+      "latency_s": 52.59,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 52.59
+      }
+    },
+    {
+      "case_id": "olist-039",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_b251d69d96a4",
+      "status": "done",
+      "error": null,
+      "latency_s": 106.95,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 106.95
+      }
+    },
+    {
+      "case_id": "olist-041",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_2ee563ae7b3d",
+      "status": "done",
+      "error": null,
+      "latency_s": 34.79,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 34.79
+      }
+    },
+    {
+      "case_id": "olist-043",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_183de0d94260",
+      "status": "done",
+      "error": null,
+      "latency_s": 36.26,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 36.26
+      }
+    },
+    {
+      "case_id": "olist-046",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_dbfc216f8087",
+      "status": "done",
+      "error": null,
+      "latency_s": 51.91,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 51.91
+      }
+    },
+    {
+      "case_id": "olist-047",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_6bc8e1226747",
+      "status": "done",
+      "error": null,
+      "latency_s": 111.96,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 111.96
+      }
+    },
+    {
+      "case_id": "olist-049",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_9177fbc58703",
+      "status": "done",
+      "error": null,
+      "latency_s": 135.11,
+      "sql_count": 10,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 10.0,
+        "item_latency_s": 135.11
+      }
+    },
+    {
+      "case_id": "olist-051",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_5d035b5b55d3",
+      "status": "done",
+      "error": null,
+      "latency_s": 101.18,
+      "sql_count": 4,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 4.0,
+        "item_latency_s": 101.18
+      }
+    },
+    {
+      "case_id": "olist-053",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_8ffa8e961748",
+      "status": "done",
+      "error": null,
+      "latency_s": 85.56,
+      "sql_count": 4,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 4.0,
+        "item_latency_s": 85.56
+      }
+    },
+    {
+      "case_id": "olist-055",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_807eaec064e2",
+      "status": "done",
+      "error": null,
+      "latency_s": 61.42,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 61.42
+      }
+    },
+    {
+      "case_id": "olist-056",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_ba366ef5ca19",
+      "status": "done",
+      "error": null,
+      "latency_s": 58.29,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 58.29
+      }
+    },
+    {
+      "case_id": "olist-058",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_e286add41e8d",
+      "status": "done",
+      "error": null,
+      "latency_s": 80.69,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 80.69
+      }
+    },
+    {
+      "case_id": "olist-060",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_b43703cb9a80",
+      "status": "done",
+      "error": null,
+      "latency_s": 93.21,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 93.21
+      }
+    },
+    {
+      "case_id": "olist-062",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_9446a7f4e7ea",
+      "status": "done",
+      "error": null,
+      "latency_s": 139.46,
+      "sql_count": 4,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 4.0,
+        "item_latency_s": 139.46
+      }
+    },
+    {
+      "case_id": "olist-064",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_5e9c31db11e7",
+      "status": "done",
+      "error": null,
+      "latency_s": 153.3,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 153.3
+      }
+    },
+    {
+      "case_id": "olist-066",
+      "tier": "C",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_1fba14249acf",
+      "status": "done",
+      "error": null,
+      "latency_s": 116.44,
+      "sql_count": 6,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 6.0,
+        "item_latency_s": 116.44
+      }
+    },
+    {
+      "case_id": "olist-068",
+      "tier": "C",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_e26c44dcbe86",
+      "status": "done",
+      "error": null,
+      "latency_s": 364.8,
+      "sql_count": 34,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 34.0,
+        "item_latency_s": 364.8
+      }
+    },
+    {
+      "case_id": "olist-072",
+      "tier": "C",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_e80abe0e2b98",
+      "status": "done",
+      "error": null,
+      "latency_s": 141.94,
+      "sql_count": 11,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 11.0,
+        "item_latency_s": 141.94
+      }
+    },
+    {
+      "case_id": "olist-074",
+      "tier": "C",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_f3ea8cd4f2f8",
+      "status": "done",
+      "error": null,
+      "latency_s": 91.86,
+      "sql_count": 7,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 7.0,
+        "item_latency_s": 91.86
+      }
+    },
+    {
+      "case_id": "olist-076",
+      "tier": "C",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_8d2808e9edef",
+      "status": "done",
+      "error": null,
+      "latency_s": 50.46,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 50.46
+      }
+    },
+    {
+      "case_id": "olist-078",
+      "tier": "C",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_3ca02f6c67ca",
+      "status": "done",
+      "error": null,
+      "latency_s": 176.97,
+      "sql_count": 11,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 11.0,
+        "item_latency_s": 176.97
+      }
+    },
+    {
+      "case_id": "olist-080",
+      "tier": "C",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_4e5764f02032",
+      "status": "done",
+      "error": null,
+      "latency_s": 1669.9,
+      "sql_count": 134,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 134.0,
+        "item_latency_s": 1669.9
+      }
+    },
+    {
+      "case_id": "olist-081",
+      "tier": "D",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_d84a6300e864",
+      "status": "done",
+      "error": null,
+      "latency_s": 7.56,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 7.56
+      }
+    },
+    {
+      "case_id": "olist-083",
+      "tier": "D",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_4cbaf46bf187",
+      "status": "done",
+      "error": null,
+      "latency_s": 3.62,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 3.62
+      }
+    },
+    {
+      "case_id": "olist-085",
+      "tier": "D",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_8627f6ac48af",
+      "status": "done",
+      "error": null,
+      "latency_s": 3.94,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 3.94
+      }
+    },
+    {
+      "case_id": "olist-087",
+      "tier": "D",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_58f0d9145740",
+      "status": "done",
+      "error": null,
+      "latency_s": 8.38,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 8.38
+      }
+    },
+    {
+      "case_id": "olist-089",
+      "tier": "D",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_ea544bc512e4",
+      "status": "done",
+      "error": null,
+      "latency_s": 12.54,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 0.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 12.54
+      }
+    },
+    {
+      "case_id": "olist-091",
+      "tier": "D",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_9ddc3df78ce4",
+      "status": "done",
+      "error": null,
+      "latency_s": 18.36,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 18.36
+      }
+    },
+    {
+      "case_id": "olist-093",
+      "tier": "D",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_35a771579865",
+      "status": "done",
+      "error": null,
+      "latency_s": 19.59,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 0.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 19.59
+      }
+    },
+    {
+      "case_id": "olist-095",
+      "tier": "D",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_2b8558f7f60f",
+      "status": "done",
+      "error": null,
+      "latency_s": 13.36,
+      "sql_count": 0,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 0.0,
+        "item_latency_s": 13.36
+      }
+    },
+    {
+      "case_id": "olist-097",
+      "tier": "D",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_1fe61b86708f",
+      "status": "done",
+      "error": null,
+      "latency_s": 42.83,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 42.83
+      }
+    },
+    {
+      "case_id": "olist-099",
+      "tier": "D",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_f82795f96161",
+      "status": "done",
+      "error": null,
+      "latency_s": 34.66,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 34.66
+      }
+    }
+  ]
+}

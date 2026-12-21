@@ -1,5 +1,7 @@
 # Olist Analytics Agent (`agent-v1`): Final Architecture & Session Changelog
 
+> **Claude Code handoff:** For token-efficient context loading, start with [`CLAUDE.md`](../../CLAUDE.md) and the modular topic docs in [`docs/context/`](../context/). This file is kept as the full historical reference.
+>
 > Verified against the current codebase (`agent/`, `api/`, `evals/`, `playground/`, `semantic_layer/`, `docs/`, and `tests/`).
 
 ---

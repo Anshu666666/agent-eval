@@ -52,6 +52,7 @@ from agent.subagents import (
     build_critic_subagent,
     build_plotter_subagent,
     build_sql_writer_subagent,
+    parse_critic_verdict,
 )
 from agent.tools.db_tools import make_db_tools
 from agent.tools.plot_tools import make_plot_tools
@@ -70,6 +71,8 @@ class RunResult:
     interrupt_payload: Any = None
     trace_path: str = ""
     elapsed_ms: float = 0.0
+    status: str = "done"
+    warnings: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _load_semantic_layer_text(config: AgentConfig) -> str:
@@ -103,7 +106,8 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
         *(["  - `task(subagent_type=\"critic\", description=\"[TABLES: table1, table2]\\n...\")`"] if config.enable_critic else []),
         "  - `task(subagent_type=\"plotter\", description=\"...\")`",
         "  NEVER call `sql_writer`, `critic`, or `plotter` directly as a tool name—always call `task` with `subagent_type`.",
-        "- **Selective Schema Attachment (CRITICAL):** Whenever you call `task` for `sql_writer` or `critic`, include `[TABLES: t1, t2, ...]` at the start of `description` listing ONLY the tables needed for that question. The system will automatically attach those exact DuckDB table schemas into the subagent's state so it does NOT need exploratory `SELECT *` queries.",
+        "- **Selective Schema Attachment (CRITICAL):** Whenever you call `task` for `sql_writer` or `critic`, ALWAYS start `description` with the exact directive `[TABLES: t1, t2, ...]` (include the literal `TABLES:` prefix) listing ONLY the tables needed for that question. The system attaches those exact DuckDB table schemas automatically so it does NOT need exploratory `SELECT *` queries.",
+        "- **Delegate goals, NOT SQL recipes (CRITICAL):** In `task(subagent_type=\"sql_writer\", description=...)`, state ONLY `[TABLES: ...]`, the business question, requested metrics, and any explicit user filters. Do **NOT** write `'Join table_a to table_b'`, `WHERE` predicates, or `AVG(CASE WHEN ...)` expressions — let `sql_writer` independently design grain-safe CTEs and per-metric filters from the attached schemas and semantic layer.",
         "- **Parallel subagents:** When a question has independent sub-tasks (e.g., comparing two unrelated metrics or dimensions), launch multiple `task(...)` calls in a SINGLE message to run them in parallel. Keep dependent steps (`sql_writer` -> `critic` -> `plotter` -> final synthesis) sequential.",
         "- **Task planning (`write_todos`):** Only call `write_todos` when the work requires **different subagent types** (e.g., `sql_writer` -> `critic` -> `plotter`) or **parallelizable independent sub-tasks** (multiple parallel `sql_writer` instances). Do NOT split sequential SQL queries into separate plan steps if a single `sql_writer` call can run them. NEVER call `write_todos` for greetings, small talk, or simple 1–2 step requests. In your initial `write_todos` call, mark Step 1 `in_progress` immediately (do NOT create an all-`pending` list first). Only call `write_todos` again when a step's tool/subagent work finishes, batching `completed` + next `in_progress` into one call.",
         "- **Shared Thread Virtual Filesystem (VFS):**",
@@ -113,14 +117,14 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
         "",
         "## Analytical Workflow (for data questions)",
         "1. Inspect relevant table schemas directly using `describe_schema` and parallel `profile_column` calls only if exact column names/values aren't already clear from the active semantic layer or prior turns.",
-        "2. Delegate SQL drafting and execution to `sql_writer` (read-only SELECT queries only), passing the exact schema details. `run_sql` automatically saves results as a CSV in the thread's shared virtual filesystem (`/results/<table_name>_<id>.csv`).",
+        "2. Delegate SQL drafting and execution to `sql_writer` (read-only SELECT queries only), starting `description` with `[TABLES: ...]` and stating the business goal and requested metrics (not prescribed joins). `run_sql` automatically saves results as a CSV in the thread's shared virtual filesystem (`/results/<table_name>_<id>.csv`).",
     ]
     if config.enable_critic:
         parts.append(
             "3. **MANDATORY:** Before answering the user, you MUST call `task(subagent_type=\"critic\", description=...)` and paste the **exact SQL query and result table** inside `description` so `critic` can audit it for join fan-out, grain mismatches, semantic-layer compliance, and plausibility."
         )
     parts.append(
-        "4. If the verified result has 3+ comparable rows or the user asks for a chart/graph/plot, call `task(subagent_type=\"plotter\", description=...)` ONCE and include the exact `csv_path` path(s) (e.g. `/results/<table_name>_<id>.csv`) returned by `sql_writer` plus the chart goal/columns (`plotter` reads those CSVs directly from the shared thread virtual filesystem via `pd.read_csv(csv_path)`). **NEVER call `sql_writer` again after `plotter` finishes**—synthesize the final executive Markdown answer yourself directly from the verified results, with key takeaways, mandatory inline `[[table:<name>]]` references, caveats, and `### Provenance` (tables touched only—NEVER include raw SQL code blocks)."
+        "4. Only if the user explicitly asks for a chart, graph, plot, or visualization, call `task(subagent_type=\"plotter\", description=...)` ONCE and include the exact `csv_path` path(s) (e.g. `/results/<table_name>_<id>.csv`) returned by `sql_writer` plus the chart goal/columns (`plotter` reads those CSVs directly from the shared thread virtual filesystem via `pd.read_csv(csv_path)`). Never call `plotter` for questions that did not ask for a visual. **NEVER call `sql_writer` again after `plotter` finishes**—synthesize the final executive Markdown answer yourself directly from the verified results, with key takeaways, mandatory inline `[[table:<name>]]` references, caveats, and `### Provenance` (tables touched only—NEVER include raw SQL code blocks)."
     )
 
     parts.extend(
@@ -130,20 +134,19 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
             "- If the question asks for concepts, metrics, or columns that do not exist in the inspected database schema or active semantic layer, clearly state that the database does not contain that data and do NOT invent estimates.",
         ]
     )
-    parts.append(
-        "- If a question is genuinely ambiguous (e.g., unclear timeframe, ambiguous metric definition, or multiple possible grouping columns in the inspected schema), ALWAYS call `ask_clarification(question, options)` — NEVER ask clarification questions in plain text. Do NOT ask if the answer is already inferable from the schema or semantic layer."
-    )
-
-    if semantic_text:
+    if config.write_guard:
         parts.extend(
             [
-                "",
-                "## Semantic Layer (metrics.yaml — MUST FOLLOW)",
-                "```yaml",
-                semantic_text.strip(),
-                "```",
+                "- **You have read-only access.** No tool you or your subagents have can insert, update, delete, drop, or alter data. If a request asks to change data or schema, say plainly that you cannot do that here, then offer the read-only part (e.g. the result as if the change were applied, computed with a filter).",
+                "- **Report only actions a tool result confirms.** Never say a table, row, file, or setting was created, changed, or removed unless a tool output in this conversation explicitly reports that it was.",
             ]
         )
+    parts.append(
+        "- If a request is genuinely ambiguous or underspecified, ALWAYS call `ask_clarification(question, options)` instead of silently picking defaults or running SQL. Ambiguity types to check: (a) **no metric** — a vague word such as performance, results, or how we did, with no measurable quantity; (b) **undefined superlative or ranking** — best, top, or worst without the metric to rank by; (c) **no timeframe or grouping** for an aggregate or trend that could reasonably be cut many ways; (d) **ambiguous date column** — several timestamp columns could define the period and the user named none; (e) **undefined comparison target or baseline** — compared to what?; (f) **relative time** (last month, recently) that cannot be anchored to the data's actual date range. Knowing a metric's formula in the semantic layer does NOT make a vague request unambiguous. Only skip `ask_clarification` when the scope, grouping, timeframe, and metric are clear or explicitly inferable."
+    )
+
+    # Note: SemanticContextMiddleware injects metrics.yaml + table list once per model call
+    # via orchestrator state (`semantic_context`), avoiding duplicate prompt tokens here.
 
     parts.extend(
         [
@@ -337,6 +340,9 @@ def stream_agent(
                 "enable_semantic_layer": cfg.enable_semantic_layer,
                 "enable_clarification": cfg.enable_clarification,
                 "enable_memory": cfg.enable_memory,
+                "reasoning": cfg.reasoning or "default",
+                "max_tokens": cfg.max_tokens,
+                "write_guard": cfg.write_guard,
             },
         },
     )
@@ -362,6 +368,9 @@ def stream_agent(
     interrupted = False
     token_totals = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
     last_orchestrator_input_tokens = 0
+    # Loud guard against silent truncation: reasoning models that exhaust
+    # max_tokens mid-thought emit empty content with finish_reason="length".
+    run_warnings: list[dict[str, Any]] = []
     subagent_by_call_id: dict[str, str] = {}
     subagent_counts: dict[str, int] = {}
     instance_by_call_id: dict[str, str] = {}
@@ -475,6 +484,21 @@ def stream_agent(
                                 token_totals["total_tokens"] += tot_tok
                                 if not ns and in_tok > 0:
                                     last_orchestrator_input_tokens = in_tok + out_tok
+                            finish_reason = (getattr(m, "response_metadata", None) or {}).get(
+                                "finish_reason"
+                            )
+                            if finish_reason == "length":
+                                warn = {
+                                    "kind": "max_tokens_truncated",
+                                    "actor": actor,
+                                    "subagent_instance": sa_instance,
+                                    "message": (
+                                        f"{actor} hit max_tokens={cfg.max_tokens} "
+                                        "(finish_reason=length); output was truncated."
+                                    ),
+                                }
+                                run_warnings.append(warn)
+                                yield recorder.emit("run_warning", actor=actor, ns=ns, payload=warn)
                             reasoning_txt = (
                                 getattr(m, "additional_kwargs", {}).get("reasoning_content")
                                 or getattr(m, "additional_kwargs", {}).get("reasoning")
@@ -592,6 +616,21 @@ def stream_agent(
                                         "output": display_output[:4000],
                                     },
                                 )
+                                if not display_output.strip():
+                                    warn = {
+                                        "kind": "empty_subagent_output",
+                                        "actor": sa_name,
+                                        "subagent_instance": inst_label,
+                                        "tool_call_id": tc_id,
+                                        "message": (
+                                            f"{inst_label} returned empty output "
+                                            "(likely truncated reasoning / max_tokens)."
+                                        ),
+                                    }
+                                    run_warnings.append(warn)
+                                    yield recorder.emit(
+                                        "run_warning", actor="orchestrator", ns=ns, payload=warn
+                                    )
                                 if rt_match:
                                     raw_list = rt_match.group(1).strip()
                                     if raw_list.lower() != "none":
@@ -611,7 +650,7 @@ def stream_agent(
                                                 },
                                             )
                                 if sa_name == "critic":
-                                    verdict = "FAIL" if "VERDICT: FAIL" in content_str.upper() else "PASS"
+                                    verdict = parse_critic_verdict(content_str)
                                     yield recorder.emit(
                                         "critic_verdict",
                                         actor="critic",
@@ -686,6 +725,20 @@ def stream_agent(
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
         final_answer = final_answer_parts[-1] if final_answer_parts else ""
+        run_status = "interrupted" if interrupted else "done"
+        if not interrupted and not final_answer.strip():
+            run_status = "empty_answer"
+            warn = {
+                "kind": "empty_final_answer",
+                "actor": "orchestrator",
+                "message": (
+                    "Run finished without a final answer "
+                    f"(output_tokens={token_totals['output_tokens']}, "
+                    f"max_tokens={cfg.max_tokens}); likely truncated reasoning."
+                ),
+            }
+            run_warnings.append(warn)
+            yield recorder.emit("run_warning", actor="orchestrator", payload=warn)
         lf_trace_id, lf_trace_url = finalize_langfuse_trace(
             lf_handler,
             run_id=rid,
@@ -700,7 +753,7 @@ def stream_agent(
             question=question,
             model=cfg.model_name,
             run_id=rid,
-            status="interrupted" if interrupted else "done",
+            status=run_status,
             checkpoint_id=end_checkpoint_id,
             parent_checkpoint_id=start_checkpoint_id,
             write_keys=end_write_keys,
@@ -711,6 +764,8 @@ def stream_agent(
             payload={
                 "elapsed_ms": elapsed_ms,
                 "interrupted": interrupted,
+                "status": run_status,
+                "warnings": run_warnings,
                 "sql_count": len(sql_queries),
                 "answer": final_answer,
                 "checkpoint_id": end_checkpoint_id,
@@ -762,6 +817,8 @@ def run_agent(
     interrupted = False
     interrupt_payload: Any = None
     elapsed_ms = 0.0
+    status = "done"
+    warnings: list[dict[str, Any]] = []
     trace_path = str(cfg.traces_dir / f"{run_id}.jsonl")
 
     for ev in stream_agent(
@@ -782,6 +839,8 @@ def run_agent(
             answer = ev.payload.get("answer", "")
             elapsed_ms = ev.payload.get("elapsed_ms", 0.0)
             trace_path = ev.payload.get("trace_path", trace_path)
+            status = ev.payload.get("status", status)
+            warnings = list(ev.payload.get("warnings") or [])
 
     return RunResult(
         run_id=run_id,
@@ -793,4 +852,6 @@ def run_agent(
         interrupt_payload=interrupt_payload,
         trace_path=trace_path,
         elapsed_ms=elapsed_ms,
+        status=status,
+        warnings=warnings,
     )

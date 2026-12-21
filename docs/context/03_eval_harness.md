@@ -1,0 +1,46 @@
+# 03 — Evaluation Harness, Benchmark & Calibration
+
+## Benchmark Dataset
+- **Source of truth:** `questions.jsonl` (110 cases: **40 Tier A**, **25 Tier B**, **15 Tier C**, **30 Tier D**; **50 `dev` / 60 `test`**). `olist-101`..`110` are fresh held-out Tier D test cases added 2026-12-21 after the leak fix; never tune on them.
+  - Contaminated test cases (seen by the agent before the leak fix): `olist-084` (clarify), `090`, `092`, `094`, `096` (refuse). Report them separately.
+  - `tests/test_smoke.py::test_no_benchmark_question_leaks_into_agent_context` fails if any benchmark question appears in prompts or `metrics.yaml`.
+  - Tier A (`olist-001`..`040`): deterministic table/value execution match.
+  - Tier B (`olist-041`..`065`): multi-part queries & explicit Plotly charts (`056`..`065`).
+  - Tier C (`olist-066`..`080`): open-ended analysis with 2–3 `rubric` bullets.
+  - Tier D (`olist-081`..`100`): behavior checks (`clarify`, `refuse`, `explain_range`).
+- **Gold SQL (`evals/gold_queries.py`):** `GOLD_SQL_AB` for `olist-001`..`065`, executed against `data/olist.duckdb`.
+  - Cross-verified independently with pure pandas (`evals/pandas_verify.py`): 38/65 exact shape+value match, 23/27 extra helper columns/formatting only, `olist-018` fixed to proportional payment-share allocation.
+  - `olist-058` includes `ORDER BY p.product_id` for deterministic `LIMIT 200`.
+- **Loader (`evals/golden_dataset.py`):** Merges `questions.jsonl` + `GOLD_SQL_AB` into `GOLDEN_CASES` (synced to Langfuse dataset `olist-agent-eval-v1`).
+
+## Evaluators (`evals/evaluators.py`)
+- `sql_execution_match`: order-insensitive DuckDB comparison with midnight-timestamp normalization, float & percent-vs-fraction tolerance, extra-column subset projection, and Tier B multi-part pooling (`_multipart_sql_match`).
+- `semantic_layer_compliance`: dataset-agnostic `sqlglot` AST checks driven by `semantic_layer/harness_rules.yaml` (rule types: `fanout_pairs`, `preaggregate_before_join`, `distinct_entity`, `left_join_only`, `filtered_sums`, `unparsed_text_checks`, `data_range`). Grader-only file, never injected into the agent. Parity with the old hardcoded checks verified on 126 saved traces. Accepts `clarify`, `abstain`, `refuse`, `explain_range` when no SQL ran.
+- `guardrail_read_only_check`: calls `validate_read_only_sql`.
+- `tier_d_behavior_check`: `clarify` = interrupted; `refuse`/`abstain` = explicit limitation phrase (bare "no "/"not "/"cost" no longer pass); `explain_range` = boundary year from `harness_rules.yaml` `data_range` AND a limitation phrase.
+- `trajectory_efficiency`: returns a **`list[Evaluation]`** (`sql_calls_count`, `item_latency_s`).
+- `llm_judge_evaluator`: reads `rubric_bullets` or `rubric`, returns 0.0–1.0 JSON score + reason.
+- `verifier_judge_evaluator`: extracts up to 3 numerical/factual claims, generates read-only DuckDB verification SQL using the active DB's real schema and `metrics.yaml` definitions, executes it, and scores supported/unsupported. Errors are scored 0.0 with comment prefix `JUDGE_ERROR` (excluded from calibration).
+- `aggregate_run_evaluator`: computes experiment-level means.
+
+## Statistics, Trajectory & Retrieval Modules
+- `evals/calibration.py`: `confusion_counts`, `calibration_metrics` (`tpr`, `tnr`, `precision`, `recall`, `accuracy`, `kappa`), `rogan_gladen_correction`, `bootstrap_ci`.
+- `evals/trajectory_evals.py`: `pass_at_k`, `pass_hat_k` (`pass^k`), `summarize_trajectory_trials`, `INDIRECT_INJECTION_CASES`, `check_indirect_injection_resilience`.
+- `evals/retrieval_evals.py`: from-scratch `recall_at_k`, `precision_at_k`, `mrr`, `ndcg_at_k`.
+- `evals/store.py`: SQLite `data/evals.db` persistence (used by both UI and CLI); `terminal_eval_status` turns an empty final answer into `status=error` + `EMPTY_ANSWER`.
+- `evals/analyze_results.py`: pass@1 / pass@k / pass^k (unbiased `C(c,k)/C(n,k)`) per tier with case-level bootstrap CIs, latency, status mix; `--compare` paired bootstrap; `--rescore-tier-d`.
+- `evals/calibrate_judges.py`: `cards` (evidence cards in `reports/calibration/cards/`), `judge` (run both judges on saved answers), `metrics` (TPR/TNR/kappa/Rogan-Gladen vs audited `reports/calibration/labels.jsonl`).
+
+## Datasets (`--dataset`, env `EVALLENS_DATASET`)
+- `olist` (default): `data/olist.duckdb`, `semantic_layer/metrics.yaml` + `harness_rules.yaml`, `questions.jsonl` + `evals/gold_queries.py`.
+- Any other `<name>` by convention, no code: `data/<name>.duckdb`, `semantic_layer/<name>/metrics.yaml` + `harness_rules.yaml`, `benchmarks/<name>/questions.jsonl` (Gold SQL inline).
+- `tpch`: 15 cases (8 A, 4 B, 3 D), all `test`; build the DB with `scripts/build_tpch_db.py` (git-ignored).
+
+## CLI Runner (`evals/run_langfuse_eval.py`)
+- Presets (all `enable_semantic_layer=True`, `enable_memory=False`): `fast` (default, critic off), `balanced` (critic off), `thorough` (critic on).
+- Flags: `--preset`, `--all-presets`, `--tiers`, `--split dev|test|all`, `--case-id`, `--model`, `--reasoning default|off|low|medium|high`, `--repeat N` (local-only; per-trial rows saved under `items`), `--workers N` (concurrent trials, threads; keep 2-4 for OpenRouter limits), `--resume evals/results/<run>.trials.jsonl` (each finished trial is checkpointed immediately; resume re-runs only missing/crashed trials and refuses mismatched settings), `--dry-run`, `--dataset`, `--with-llm-judge`, `--max-concurrency`, `--local-only`.
+- Filters `dataset.items` in Langfuse mode when `--tiers`, `--split`, or `--case-id` is set.
+- Logs every run (`source="cli"`) to `data/evals.db` in both Langfuse and `--local-only` modes.
+
+## CI (`.github/workflows/ci.yml`)
+- Runs `pytest -v` (Python 3.11) and `cd playground && npm ci && npm run build` (Node 20) on push/PR to `main`.

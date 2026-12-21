@@ -12,6 +12,36 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT_DIR / ".env")
 
 
+DEFAULT_DATASET = "olist"
+
+
+def active_dataset() -> str:
+    """Dataset selected via EVALLENS_DATASET (default: olist)."""
+    return (os.getenv("EVALLENS_DATASET") or DEFAULT_DATASET).strip().lower()
+
+
+def dataset_paths(name: str | None = None) -> dict[str, Path]:
+    """Resolve a dataset's files by convention, so a new dataset needs no code changes.
+
+    olist keeps its original layout. Any other <name> uses:
+      data/<name>.duckdb, semantic_layer/<name>/metrics.yaml (+ harness_rules.yaml),
+      benchmarks/<name>/questions.jsonl (Gold SQL inline per case).
+    """
+    ds = (name or active_dataset()).strip().lower()
+    if ds == DEFAULT_DATASET:
+        sem_dir = ROOT_DIR / "semantic_layer"
+        questions = ROOT_DIR / "questions.jsonl"
+    else:
+        sem_dir = ROOT_DIR / "semantic_layer" / ds
+        questions = ROOT_DIR / "benchmarks" / ds / "questions.jsonl"
+    return {
+        "db": ROOT_DIR / "data" / f"{ds}.duckdb",
+        "metrics": sem_dir / "metrics.yaml",
+        "harness_rules": sem_dir / "harness_rules.yaml",
+        "questions": questions,
+    }
+
+
 @dataclass
 class RunContext:
     """Per-run runtime context passed to DeepAgents for user-scoped memory isolation."""
@@ -28,7 +58,17 @@ class AgentConfig:
         default_factory=lambda: os.getenv("OLLIST_MODEL", "nvidia/nemotron-3.5-lightning:free")
     )
     temperature: float = 0.0
-    max_tokens: int = 4096
+    # OpenRouter unified reasoning control: "" = provider default, "off" = disable
+    # reasoning, or "low" | "medium" | "high" effort. Reasoning tokens dominate latency.
+    reasoning: str = field(default_factory=lambda: os.getenv("OLLIST_REASONING", ""))
+    # Orchestrator rules "you have read-only access" + "report only tool-confirmed actions"
+    # (added 2026-12-21 after olist-099). Set OLLIST_WRITE_GUARD=0 to reproduce the
+    # pre-change prompt that the 2026-12-20 dev baseline ran with.
+    write_guard: bool = field(default_factory=lambda: os.getenv("OLLIST_WRITE_GUARD", "1") != "0")
+    # Reasoning models (e.g. Nemotron Lightning) spend most of the budget on hidden
+    # reasoning; 4096 caused silent empty outputs (olist-039, run_8a5a38fcca00).
+    # OpenRouter caps nemotron-3.5-lightning:free at 65,536 completion tokens.
+    max_tokens: int = 16384
 
     # Ablation flags (Balanced mode defaults)
     enable_critic: bool = False
@@ -37,16 +77,14 @@ class AgentConfig:
     enable_memory: bool = True
 
     # DB & safety limits
-    db_path: Path = field(default_factory=lambda: ROOT_DIR / "data" / "olist.duckdb")
+    db_path: Path = field(default_factory=lambda: dataset_paths()["db"])
     checkpoint_db_path: Path = field(
         default_factory=lambda: ROOT_DIR / "data" / "checkpoints.db"
     )
     memory_db_path: Path = field(
         default_factory=lambda: ROOT_DIR / "data" / "memory_store.db"
     )
-    metrics_path: Path = field(
-        default_factory=lambda: ROOT_DIR / "semantic_layer" / "metrics.yaml"
-    )
+    metrics_path: Path = field(default_factory=lambda: dataset_paths()["metrics"])
     traces_dir: Path = field(default_factory=lambda: ROOT_DIR / "traces")
     logs_dir: Path = field(default_factory=lambda: ROOT_DIR / "logs")
     max_sql_rows: int = 200
@@ -62,6 +100,14 @@ def build_chat_model(config: AgentConfig) -> ChatOpenAI:
             "OPENROUTER_API_KEY is not set. Add it to .env or your environment."
         )
     base_url = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+    extra_body: dict = {}
+    reasoning = (config.reasoning or "").strip().lower()
+    if reasoning == "off":
+        extra_body["reasoning"] = {"enabled": False}
+    elif reasoning in {"low", "medium", "high"}:
+        extra_body["reasoning"] = {"effort": reasoning}
+    elif reasoning:
+        raise ValueError(f"Unknown reasoning setting {config.reasoning!r}; use off|low|medium|high.")
     return ChatOpenAI(
         model=config.model_name,
         api_key=api_key,
@@ -69,6 +115,7 @@ def build_chat_model(config: AgentConfig) -> ChatOpenAI:
         temperature=config.temperature,
         max_tokens=config.max_tokens,
         model_kwargs={"parallel_tool_calls": True},
+        extra_body=extra_body or None,
         default_headers={
             "HTTP-Referer": "https://github.com/anshuman/olist-agent-eval",
             "X-Title": "Olist Analytics Agent",

@@ -30,6 +30,7 @@ EventType = Literal[
     "clarification_answered",
     "answer_chunk",
     "run_finished",
+    "run_warning",
     "error",
 ]
 

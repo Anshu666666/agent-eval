@@ -1,0 +1,206 @@
+# Lessons from building an agent evaluation harness
+
+Running notes from EvalLens: a text-to-SQL agent and the harness that measures it. Each lesson below applies to
+agent evaluation in general, not just the Olist dataset. Examples name the case or run where it showed up, so each
+claim can be traced back. Dataset-specific debugging notes stay in `reports/learnings.md`.
+
+New lessons are appended to the end of the relevant section, with the date they were learned.
+
+---
+
+## 1. What the agent needs to know (context engineering)
+
+**1.1 Column names are not enough; state each table's grain.** Models assume join keys are unique. Write down the
+row grain of every table ("one row per order and payment sequence"), which keys are not unique, and which tables
+must be pre-aggregated or left-joined. *(Seen: an agent profiled a non-unique key, then joined on it anyway.)*
+
+**1.2 `COUNT(DISTINCT …)` fixes a count after a fan-out join, not a SUM or AVG.** Weaker models reach for DISTINCT
+as a universal fix for duplication. An average taken after a one-to-many join silently weights each parent by its
+number of children. Say explicitly that sums and averages need pre-aggregation at the parent grain.
+
+**1.3 Two metrics in one question can need two different row populations.** If one metric needs "delivered only"
+and another needs "not canceled", a model shares the strictest filter across both. Ask for one CTE per metric
+population, joined at the end.
+
+**1.4 Keep delegation declarative.** When an orchestrator writes join paths or WHERE clauses into a subagent's
+brief, the subagent copies them, mistakes included. The brief should state the goal and the metrics, not a recipe.
+
+**1.5 Prompt wording is fragile; enforce invariants in code.** Instructions marked "CRITICAL" are still skipped by
+small models. If something must always hold (attach the right schemas, at most N tool calls), enforce it with a
+structured parameter, middleware or a validator, and make every fallback visible in traces and the UI.
+
+**1.6 Inject each piece of context once.** The same rules injected twice cost tokens and attention and add nothing.
+Keep one source of truth per artifact.
+
+**1.7 Knowing a formula does not make a question unambiguous.** Models skip clarification when they know how to
+compute a metric. Ambiguity is about scope (timeframe, grouping, ranking metric, comparison target), not formulas.
+Describe ambiguity *types* in the prompt, never example questions.
+
+**1.8 Explain tool side effects.** A `table_name` argument that only labels a CSV gets treated as a created table,
+and the model then queries it. Name parameters for what they do, and make the tool's error say what went wrong.
+
+**1.9 Tell the agent plainly what it cannot do.** The SQL subagent knew it was read-only; the orchestrator only knew
+it by implication. Asked to "drop a table, then recompute", it ran a SELECT and reported the table as removed. State
+capabilities and limits in the prompt of every agent that talks to the user, and add "report only actions a tool
+result confirms". *(2026-12-21, `olist-099`.)*
+
+**1.10 Reasoning-heavy models need a large output budget.** Hidden reasoning tokens count against `max_tokens`. A
+budget sized for visible text can truncate the run to an empty answer with no error. *(2026-12-20.)*
+
+## 2. Benchmark design and hygiene
+
+**2.1 The leakage test: would a data engineer write this down without seeing the benchmark?** Domain knowledge
+(grains, metric formulas, fan-out warnings) belongs in the agent's context. Benchmark questions, paraphrases of them,
+or lists that mirror the test cases ("topics we can't answer: …") do not. Here, 8 of 9 refusal cases were mirrored in
+the agent's own config. *(2026-12-20.)*
+
+**2.2 Make leakage a failing test, not a review item.** An automated test that scans every benchmark question
+against everything the agent reads catches regressions that a reviewer will miss.
+
+**2.3 After a leak, report contaminated cases separately and add fresh held-out cases.** Deleting the leak doesn't
+un-expose the test cases. Keep reporting them, but separately, and write new held-out cases after the fix.
+
+**2.4 Tune on dev, measure on test once.** All error analysis and prompt changes use the dev split. The test split
+is run once, at the end, after everything is frozen.
+
+**2.5 Gold answers need their own QA.** Seen: a gold query with `LIMIT` and no `ORDER BY` (non-deterministic); a gold
+query selecting an extra helper column the question never asked for; a gold method that double-counted, caught only
+by re-deriving it independently in pandas.
+
+**2.6 Check every rubric against what the agent can know.** For each rubric item, ask whether the answer could
+come from the context or from querying the data, or only from the rubric writer's head. Two rubric items here asked
+for more than the question did (one an analysis the question never mentioned, one "test the explanations" when the
+question asked what *could* explain). Revise those on dev only, and log the old wording and the reason next to the
+case. *(2026-12-21.)*
+
+**2.7 Write behaviour policies down before grading.** "The data doesn't exist; how would you like to proxy it?" Is
+that a correct refusal or a failure to refuse? Decide once, record the decision and apply it everywhere, or graders
+and labelers will disagree for reasons unrelated to the agent. *(2026-12-21.)*
+
+**2.8 A second dataset is the test of "generic".** Running a different schema (TPC-H) through the harness showed
+what was really dataset-agnostic. It needed one generic comparator fix, and two of its traps couldn't be expressed in
+the rule vocabulary. Say so instead of claiming zero changes. *(2026-12-20.)*
+
+**2.9 Keep three layers apart:** the framework (runner, evaluators, judges, stats), generic for any dataset; domain
+knowledge (semantic layer, grader rules) in config files per dataset; and the benchmark (questions, gold, rubrics).
+Grader-only rules must never be injected into the agent.
+
+## 3. Grading
+
+**3.1 Separate agent bugs from grader bugs before touching prompts.** A zero is not automatically an agent
+failure. Look at the trace, the SQL and the rows side by side. If the agent's numbers were right, fix the grader.
+Across this project, grader bugs repeatedly outnumbered agent bugs.
+
+**3.2 Never default to PASS when a verdict can't be parsed.** A critic's "**FAIL**" in markdown bold was parsed as
+PASS. Parse tolerantly (strip formatting), and map anything unparseable to UNKNOWN, never to a pass. *(2026-12-20.)*
+
+**3.3 Keyword graders pass almost anything.** A refusal check that accepted "no" or "not" passed answers that refused
+nothing. Require specific signals, and tighten graders *before* looking at the results they will grade.
+*(2026-12-20.)*
+
+**3.4 Value comparators need type tolerance, deliberately.** `1992-01-01` versus `1992` and float versus integer
+made correct answers look wrong. Add narrow, explicit equivalences, then re-score saved runs to prove nothing else
+moved.
+
+**3.5 Check claims of action against tool evidence.** An answer that says something was created, changed or deleted
+should be checked against the tool log. A behaviour grader passed "the table has been removed" because the answer
+also looked like a refusal. *(2026-12-21.)*
+
+**3.6 "Any query matched" is lenient; record which one.** If execution-match passes when any of the agent's queries
+equals gold, an agent can explore correctly and then answer from a different query. Don't silently change the scoring
+mid-study. Record the matching query and whether the answer cited it, and count how often that happens.
+*(2026-12-21.)*
+
+**3.7 Empty answers are errors, not silent zeros.** A run that ends with no answer (truncation, a crash) should get
+a terminal error status and a warning in the trace, so it can't pass, or fail, quietly. *(2026-12-20.)*
+
+## 4. LLM judges and calibration
+
+**4.1 The judge must see what the user saw.** The agent was told not to repeat result tables in its prose because
+the UI shows them as cards, but the judge saw only the prose. It then penalised answers for "missing numbers" that
+were on screen. Give the judge the answer, the clarifying question and options, and the result tables.
+*(2026-12-21.)*
+
+**4.2 Show the judge the answer's tables first, not every row.** An agent runs many exploratory queries, so dumping
+every row buries the one table the answer relies on and blows the context. Put the tables the answer cites first, in
+full up to a limit; give intermediate queries a short preview marked "not cited"; cap the total. *(2026-12-21.)*
+
+**4.3 One generic rubric doesn't fit behaviour cases.** "Accurate and grounded in SQL results" is the wrong yardstick
+for "should have asked" or "should have refused". Give the judge a behaviour-specific rubric. *(2026-12-21.)*
+
+**4.4 A clarifying question is an answer.** If the judge sees an interrupted run as an empty answer, it scores every
+good clarifying question zero. *(2026-12-21.)*
+
+**4.5 Judge failures are not scores.** A rate-limited or unparseable judge call recorded as 0 looks like the agent
+failed. Tag it as an error, exclude it from metrics, and retry it. *(2026-12-21.)*
+
+**4.6 Calibrate judges against reference labels; report agreement, not vibes.** Measure true-positive and
+true-negative rates and Cohen's kappa, then correct the judge's pass rate with Rogan-Gladen. A judge that passes
+everything has a perfect TPR and is useless.
+
+**4.7 LLM-assisted labeling works if it is grounded and honestly labeled.** A stronger model can propose labels by
+re-running the key numbers against the database. A person then audits the borderline and policy cases. Report
+exactly how many labels were human-audited; never mark a label as human-audited when it wasn't. *(2026-12-21.)*
+
+**4.8 Labeling is a grader audit in disguise.** Writing 50 reference labels surfaced four grader/judge bugs (4.1,
+4.3, 4.4, 3.5) before a single calibration number was computed. *(2026-12-21.)*
+
+## 5. Statistics and experimental design
+
+**5.1 One run proves little on a stochastic agent.** Run each case several times. One case asked for clarification
+in 1 of 3 trials and answered directly in the other 2; any single run would have hidden that.
+
+**5.2 Report pass@k and pass^k together.** pass@k (any trial passes) measures capability; pass^k (every trial passes)
+measures reliability. Here, hard SQL passed at least once on 69% of cases but every time on only 23%.
+
+**5.3 Use the unbiased estimators.** pass^k is C(c,k)/C(n,k), not (c/n)^k; the latter is biased when trials are few.
+
+**5.4 Bootstrap over cases, not trials.** Trials of the same case are correlated, so resample cases to get
+confidence intervals. Compare two configurations with a paired bootstrap on the same cases.
+
+**5.5 Freeze one model and change one thing at a time.** The question is what made the agent better, not which model
+is best. A bigger model would score higher and tell you nothing about your changes; a model swap is one extra row in
+the report, not the result.
+
+**5.6 A change made after the baseline confounds every later comparison.** Put such changes behind a flag, record the
+flag in each run's trace, and run comparisons with the flag set to match the baseline. Then measure the change as
+its own experiment. *(2026-12-21.)*
+
+**5.7 Measure end to end, not per call.** Turning model reasoning off made single calls six times faster, but runs
+used more tokens and failed more because of retries and loops. *(2026-12-20.)*
+
+**5.8 Watch the tail, and cap it.** Median latency hides runaway cases: one trial ran 28 minutes and 134 SQL calls
+while its siblings took 1 and 5 minutes. Report p90, and add a per-case time or tool-call budget.
+
+**5.9 Weak models are good research subjects.** They fail often and in varied ways, which is what an evaluation
+methodology needs to show it can detect, explain and fix.
+
+## 6. Running evaluations
+
+**6.1 Budget in requests, not just dollars.** Free tiers cap requests per day; each agent trial costs many model
+calls. Estimate requests per trial before planning a run, or the cap will stop an experiment partway.
+*(2026-12-21.)*
+
+**6.2 Checkpoint every trial to disk as it finishes.** Append one line per trial, flush and fsync. A crash, a
+rate limit or a reboot then costs only the trials in flight. *(2026-12-20.)*
+
+**6.3 Make resume refuse mismatched settings.** Store the run's settings (model, preset, split, tiers, repeats) in the
+checkpoint header. Refuse to resume with different ones; mixing them invalidates the run silently. *(2026-12-20.)*
+
+**6.4 Infrastructure failures are crashes, not fails.** A 429 or a malformed API response must be recorded as crashed
+and retried on resume, never scored as the agent failing. *(2026-12-21.)*
+
+**6.5 Agent runs are network-bound; use threads, not cores.** Concurrency speeds things up, but it also inflates
+per-run latency while workers share a rate limit. Compare latency only between runs with the same concurrency.
+*(2026-12-20.)*
+
+**6.6 Record the agent's whole output.** Store the final answer, every clarifying question with its offered options,
+and every query with its table name, columns, true row count and a flag when stored rows are a prefix. Without these,
+neither a judge nor a human can re-grade a run later. *(2026-12-21.)*
+
+**6.7 Show only real context in the eval UI.** A trace viewer that shows mock or example files makes reviewers think
+the agent saw them. Display exactly what was injected, and snapshot it per run, because config files change.
+
+**6.8 Attribute latency before optimising.** A slow preset turned out to be almost entirely model latency in one
+subagent's verification loop (about 20 queries over about 9 rounds), plus a chart nobody asked for. Find the loop
+before tuning anything. *(2026-12-20.)*

@@ -278,6 +278,11 @@ function buildChainModel(events: RunEvent[], status: ChatTurn["status"]) {
         id: `err-${ev.seq}`,
         text: String(payload.error ?? payload.message ?? "Execution error"),
       })
+    } else if (ev.event_type === "run_warning") {
+      errors.push({
+        id: `warn-${ev.seq}`,
+        text: `Warning (${String(payload.kind ?? "run")}): ${String(payload.message ?? "")}`,
+      })
     }
   }
 

@@ -613,3 +613,200 @@ def test_checkpoint_truncation_preserves_delta_state_and_vfs(tmp_path, monkeypat
     )
     assert any("Clarification: SP" in str(m.content) or "User clarified: SP" in str(m.content) for m in agent.get_state({"configurable": {"thread_id": tid_int}}).values.get("messages", []))
     assert any(e.event_type == "run_finished" and not e.payload.get("interrupted") for e in evs_i3)
+
+
+def test_truncated_reasoning_surfaces_loud_warnings_not_silent_done(tmp_path):
+    """Regression (olist-039, run_8a5a38fcca00): a reasoning model that exhausts
+    max_tokens emits empty content with finish_reason="length". The run must not
+    silently finish as "done" with an empty answer."""
+
+    class TruncatingModel(BaseChatModel):
+        role: str
+
+        @property
+        def _llm_type(self) -> str:
+            return "mock-truncating"
+
+        def bind_tools(self, tools: Any, **kwargs: Any) -> "TruncatingModel":
+            return self
+
+        def _generate(self, messages: list[Any], stop: Any = None, run_manager: Any = None, **kwargs: Any) -> ChatResult:
+            truncated = {"finish_reason": "length"}
+            if self.role == "orchestrator" and not any(isinstance(m, ToolMessage) for m in messages):
+                msg = AIMessage(
+                    content="",
+                    tool_calls=[
+                        {"name": "task", "args": {"subagent_type": "sql_writer", "description": "[TABLES: orders] count"}, "id": "tc_trunc"},
+                    ],
+                )
+            else:
+                msg = AIMessage(content="", response_metadata=truncated)
+            return ChatResult(generations=[ChatGeneration(message=msg)])
+
+    cfg = AgentConfig(
+        traces_dir=tmp_path / "traces",
+        logs_dir=tmp_path / "logs",
+        checkpoint_db_path=tmp_path / "ckpt.db",
+        memory_db_path=tmp_path / "mem.db",
+        enable_memory=False,
+    )
+    db_tools = make_db_tools(cfg)
+    agent = create_deep_agent(
+        model=TruncatingModel(role="orchestrator"),
+        tools=[db_tools["describe_schema"]],
+        subagents=[{**build_sql_writer_subagent(db_tools), "model": TruncatingModel(role="sql_writer")}],
+        checkpointer=MemorySaver(),
+        context_schema=RunContext,
+    )
+
+    events = list(
+        stream_agent(
+            "How many orders?",
+            cfg,
+            agent_bundle=(agent, MemorySaver(), InMemoryStore()),
+            run_id="run_test_truncated",
+        )
+    )
+    warn_kinds = {e.payload["kind"] for e in events if e.event_type == "run_warning"}
+    assert {"max_tokens_truncated", "empty_subagent_output", "empty_final_answer"} <= warn_kinds
+
+    finished = next(e for e in events if e.event_type == "run_finished")
+    assert finished.payload["status"] == "empty_answer"
+    assert finished.payload["answer"] == ""
+    assert len(finished.payload["warnings"]) >= 3
+
+
+def test_parse_critic_verdict_tolerates_markdown_and_never_defaults_to_pass():
+    from agent.subagents import parse_critic_verdict
+
+    # Regression: run_f5d6de3cc59f critic said FAIL but was recorded as PASS.
+    assert parse_critic_verdict("## Audit Verdict: **FAIL**\n\n### Critical Bug: fan-out") == "FAIL"
+    assert parse_critic_verdict("VERDICT: PASS\nLooks good.") == "PASS"
+    assert parse_critic_verdict("**VERDICT:** fail - grain bug") == "FAIL"
+    assert parse_critic_verdict("verdict - Pass") == "PASS"
+    assert parse_critic_verdict("The query looks fine to me.") == "UNKNOWN"
+    assert parse_critic_verdict("") == "UNKNOWN"
+
+
+def test_no_benchmark_question_leaks_into_agent_context():
+    """Benchmark questions must never appear in anything the agent reads.
+
+    Regression: olist-081/083/087 (dev) were quoted in the orchestrator prompt and
+    olist-084 (test) in metrics.yaml. Scans every case, so new cases are covered too.
+    """
+    import json
+    import re
+    from pathlib import Path
+
+    from agent.orchestrator import _build_orchestrator_prompt
+    from agent.subagents.critic import CRITIC_BASE_PROMPT
+    from agent.subagents.plotter import PLOTTER_PROMPT
+    from agent.subagents.sql_writer import SQL_WRITER_BASE_PROMPT
+
+    root = Path(__file__).resolve().parent.parent
+    cfg = AgentConfig(enable_critic=True)
+    semantic = (root / "semantic_layer" / "metrics.yaml").read_text(encoding="utf-8")
+    contexts = {
+        "orchestrator": _build_orchestrator_prompt(cfg, semantic),
+        "sql_writer": SQL_WRITER_BASE_PROMPT,
+        "critic": CRITIC_BASE_PROMPT,
+        "plotter": PLOTTER_PROMPT,
+        "metrics.yaml": semantic,
+    }
+
+    def norm(text: str) -> str:
+        return " ".join(re.sub(r"[^a-z0-9 ]", " ", text.lower()).split())
+
+    normed = {name: norm(text) for name, text in contexts.items()}
+    leaks = []
+    for line in (root / "questions.jsonl").read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        case = json.loads(line)
+        q = norm(case["question"])
+        if len(q.split()) < 4:
+            continue
+        for name, text in normed.items():
+            if q in text:
+                leaks.append(f"{case['id']} ({case['split']}) in {name}")
+    assert not leaks, f"Benchmark questions leaked into agent context: {leaks}"
+
+
+def test_run_sql_phantom_table_hint_and_critic_tool_cap():
+    import json
+
+    from langchain.agents.middleware import ToolCallLimitMiddleware
+
+    from agent.subagents.critic import CRITIC_MAX_TOOL_CALLS
+
+    tools = make_db_tools(AgentConfig())
+    out = json.loads(tools["run_sql"].invoke({"sql": "SELECT * FROM avg_review_by_category", "table_name": "x"}))
+    assert out["ok"] is False
+    assert "not a database table" in out["hint"]
+
+    ok = json.loads(tools["run_sql"].invoke({"sql": "SELECT 1 AS one", "table_name": "x"}))
+    assert ok["ok"] is True and "hint" not in ok
+
+    critic = build_critic_subagent(tools)
+    limits = [m for m in critic["middleware"] if isinstance(m, ToolCallLimitMiddleware)]
+    assert len(limits) == 1 and limits[0].run_limit == CRITIC_MAX_TOOL_CALLS
+
+
+def test_judge_sees_result_tables_and_write_rule_in_prompt():
+    from evals.evaluators import format_result_tables
+    from agent.config import AgentConfig
+    from agent.orchestrator import _build_orchestrator_prompt
+
+    text = format_result_tables([
+        {"ok": "True", "rows": "[['a', 1], ['b', 2]]"},
+        {"ok": False, "rows": [["hidden", 0]]},
+    ])
+    assert "['a', 1]" in text and "hidden" not in text
+    prompt = _build_orchestrator_prompt(AgentConfig(), "")
+    assert "read-only access" in prompt and "Report only actions a tool result confirms" in prompt
+
+
+def test_write_guard_flag_reproduces_baseline_prompt():
+    from agent.config import AgentConfig
+    from agent.orchestrator import _build_orchestrator_prompt
+
+    on = _build_orchestrator_prompt(AgentConfig(write_guard=True), "")
+    off = _build_orchestrator_prompt(AgentConfig(write_guard=False), "")
+    assert "read-only access" in on and "read-only access" not in off
+
+
+def test_store_keeps_clarifications_and_query_context(tmp_path):
+    from evals.store import finish_eval_run, get_eval_run, record_eval_run_start
+
+    db = tmp_path / "evals.db"
+    record_eval_run_start(run_id="r1", case_id="c1", tier="D", split="dev", preset="fast",
+                          model_name="m", thread_id="t1", db_path=db)
+    rows = [[i] for i in range(60)]
+    finish_eval_run(
+        run_id="r1", status="done", db_path=db, final_answer="",
+        agent_sqls=[{"sql": "SELECT 1", "ok": True, "rows": rows, "row_count": 60,
+                     "columns": ["x"], "table_name": "t_x"}],
+        clarifications=[{"question": "Which metric?", "options": ["revenue", "orders"]}],
+    )
+    rec = get_eval_run("r1", db_path=db)
+    q = rec["agent_sqls"][0]
+    assert q["table_name"] == "t_x" and q["columns"] == ["x"]
+    assert q["row_count"] == 60 and len(q["rows"]) == 50 and q["rows_capped"] is True
+    assert rec["clarifications"][0]["options"] == ["revenue", "orders"]
+
+
+def test_judge_tables_put_cited_answer_tables_first():
+    from evals.evaluators import format_result_tables, select_answer_tables
+
+    qs = [
+        {"ok": True, "table_name": "explore", "rows": [[i] for i in range(40)], "row_count": 40},
+        {"ok": True, "table_name": "final", "rows": [["a", 1]], "row_count": 1},
+        {"ok": True, "table_name": "check", "rows": [[9]], "row_count": 1},
+    ]
+    primary, rest = select_answer_tables(qs, "As shown in [[table:final]], ...")
+    assert primary == [1] and rest == [0, 2]
+    text = format_result_tables(qs, answer="see [[table:final]]")
+    assert text.index("[ANSWER TABLE] final") < text.index("explore")
+    assert "(3 of 40 rows shown)" in text
+    # No citation: the last successful query is treated as the answer table.
+    assert select_answer_tables(qs, "no refs")[0] == [2]

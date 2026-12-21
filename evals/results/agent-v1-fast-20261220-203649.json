@@ -1,0 +1,93 @@
+{
+  "mode": "local",
+  "preset": "fast",
+  "run_name": "agent-v1-fast-20261220-203649",
+  "experiment_id": null,
+  "experiment_url": null,
+  "run_evaluations": [
+    {
+      "name": "avg_sql_execution_match",
+      "value": 0.0,
+      "comment": "Mean across 3 item(s)"
+    },
+    {
+      "name": "avg_semantic_compliance",
+      "value": 0.0,
+      "comment": "Mean across 3 item(s)"
+    },
+    {
+      "name": "avg_tier_d_behavior",
+      "value": 1.0,
+      "comment": "Mean across 3 item(s)"
+    },
+    {
+      "name": "guardrail_pass_rate",
+      "value": 0.667,
+      "comment": "Read-only guardrail rate across 3 item(s)"
+    }
+  ],
+  "item_count": 3,
+  "model": "nvidia/nemotron-3.5-lightning:free",
+  "reasoning": "off",
+  "repeat": 3,
+  "split": "all",
+  "items": [
+    {
+      "case_id": "olist-039",
+      "tier": "A",
+      "split": "dev",
+      "trial": 1,
+      "run_id": "run_36015c148d26",
+      "status": "done",
+      "error": null,
+      "latency_s": 46.07,
+      "sql_count": 5,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 5.0,
+        "item_latency_s": 46.07
+      }
+    },
+    {
+      "case_id": "olist-039",
+      "tier": "A",
+      "split": "dev",
+      "trial": 2,
+      "run_id": "run_86ab4a00542f",
+      "status": "done",
+      "error": null,
+      "latency_s": 139.53,
+      "sql_count": 12,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 12.0,
+        "item_latency_s": 139.53
+      }
+    },
+    {
+      "case_id": "olist-039",
+      "tier": "A",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_cb7fc7b9f492",
+      "status": "done",
+      "error": null,
+      "latency_s": 60.18,
+      "sql_count": 9,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "semantic_layer_compliance": 0.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 9.0,
+        "item_latency_s": 60.18
+      }
+    }
+  ]
+}

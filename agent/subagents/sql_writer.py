@@ -18,8 +18,11 @@ Translate the analytical question and schema brief into accurate, efficient, rea
 ## Strict SQL Rules
 1. **Stay focused & concise:** Write ONLY the 1–2 aggregated `SELECT` queries needed to answer the prompt. Do NOT run exploratory `SELECT *` queries on unrelated tables.
 2. **Read-only only:** Only write `SELECT` or `WITH ... SELECT` queries. Never attempt `INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `CREATE`, `SHOW`, or `PRAGMA`.
-3. **Prevent join fan-out & grain errors:**
-   - Never join two one-to-many child tables at the same grain without pre-aggregating one or both by their shared parent key in CTEs first.
+3. **Prevent join fan-out, grain & filter errors:**
+   - Treat the orchestrator's task brief as the **business goal**, NOT a literal SQL recipe — always verify join cardinalities and per-metric filters yourself against the attached schemas and active semantic layer.
+   - Never join two one-to-many child tables at the same grain without pre-aggregating one or both by their shared parent key in CTEs first (and deduplicating `(parent_key, entity_key)` pairs when attributing parent-level metrics to child dimensions).
+   - **`COUNT(DISTINCT id)` is NOT a fan-out fix for `AVG(...)` or `SUM(...)`:** deduplicating inside `COUNT(DISTINCT ...)` still leaves every repeated row weighted multiple times in `AVG(...)` and `SUM(...)`. Always pre-aggregate the metric table by the shared parent key in a CTE *before* joining.
+   - When combining metrics that require **different row filters** (e.g., a status-restricted delivery rate alongside an all-valid-orders revenue total), compute each metric in its own separate CTE with its own `WHERE` clause and join them at the final entity grain — never share one overly narrow `WHERE` filter across both.
    - Before joining lookup or reference tables (e.g., mapping or coordinate tables), ensure the lookup key is unique or pre-aggregated so rows are not multiplied.
    - When counting parent entities after joining child/detail rows, always use `COUNT(DISTINCT <entity_id>)`.
 4. **DuckDB syntax:**

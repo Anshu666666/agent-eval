@@ -1,7 +1,8 @@
-"""Langfuse item-level and run-level evaluators for the Olist Analytics Agent."""
+"""Langfuse item-level and run-level evaluators (dataset rules come from harness_rules.yaml)."""
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 import re
@@ -56,7 +57,20 @@ def _val_approx_equal(g_val: Any, p_val: Any) -> bool:
         if 0.0 < abs(p_val) <= 1.0 and abs(p_val * 100.0 - g_val) <= max(0.5, 0.005 * abs(p_val * 100.0)):
             return True
         return False
+    if _is_same_year(g_val, p_val) or _is_same_year(p_val, g_val):
+        return True
     return g_val == p_val
+
+
+def _is_same_year(num_val: Any, str_val: Any) -> bool:
+    """A year bucket written as an integer (1992) and as a year-start date
+    ('1992-01-01', e.g. from DATE_TRUNC('year', ...)) name the same group.
+    Found as a false negative on the TPC-H benchmark (tpch-003, tpch-012)."""
+    if not isinstance(num_val, float) or not isinstance(str_val, str):
+        return False
+    if not num_val.is_integer() or not 1000 <= num_val <= 9999:
+        return False
+    return str_val == f"{int(num_val):04d}-01-01"
 
 
 def _rows_approx_equal(gold: list[list[Any]], pred: list[list[Any]]) -> bool:
@@ -150,13 +164,19 @@ def sql_execution_match(
             data_type="NUMERIC",
         )
 
-    for q in reversed(sql_queries):
+    # Any successful query may match (unchanged scoring). The comment records WHICH query matched
+    # and whether the final answer cited it, so lenient matches can be counted, not hidden.
+    all_q = out.get("sql_queries") or []
+    primary_idx, _ = select_answer_tables(all_q, str(out.get("answer") or ""))
+    primary_ids = {id(all_q[i]) for i in primary_idx}
+    for pos, q in reversed(list(enumerate(sql_queries, 1))):
         pred_rows = q.get("rows") or []
         if _rows_approx_equal(gold_rows, pred_rows):
+            used = "used in answer" if id(q) in primary_ids else "NOT the answer's table"
             return Evaluation(
                 name="sql_execution_match",
                 value=1.0,
-                comment=f"Exact execution match ({len(gold_rows)} row(s)).",
+                comment=f"Exact execution match ({len(gold_rows)} row(s)); matched query {pos} of {len(sql_queries)}, {used}.",
                 data_type="NUMERIC",
             )
 
@@ -187,6 +207,72 @@ def sql_execution_match(
     )
 
 
+def _direct_tables(select: exp.Select) -> set[str]:
+    """Return base table names directly referenced in FROM/JOIN (without recursing into CTEs/subqueries)."""
+    tables: set[str] = set()
+    from_clause = select.args.get("from_")
+    if from_clause is not None and isinstance(from_clause.this, exp.Table) and from_clause.this.name:
+        tables.add(from_clause.this.name.lower())
+    for join in select.args.get("joins") or []:
+        if isinstance(join.this, exp.Table) and join.this.name:
+            tables.add(join.this.name.lower())
+    return tables
+
+
+def _is_row_number_deduped(select: exp.Select, tree: exp.Expression) -> bool:
+    """Return True if a SELECT deduplicates rows with ROW_NUMBER() filtered to = 1 via QUALIFY or outer WHERE."""
+    if not list(select.find_all(exp.RowNumber)):
+        return False
+    # Check DuckDB QUALIFY ... ROW_NUMBER() ... = 1 on the same SELECT
+    qualify = select.args.get("qualify")
+    if qualify is not None and "row_number" in qualify.sql(dialect="duckdb").lower() and "= 1" in qualify.sql(dialect="duckdb"):
+        return True
+    # Check if this SELECT is a named CTE whose ROW_NUMBER alias is filtered to = 1 in another SELECT
+    parent_cte = select.parent
+    if not isinstance(parent_cte, exp.CTE) or not parent_cte.alias:
+        return False
+    cte_name = parent_cte.alias.lower()
+    rn_aliases: set[str] = set()
+    for proj in select.expressions:
+        if isinstance(proj, exp.Alias) and proj.find(exp.RowNumber) is not None and proj.alias:
+            rn_aliases.add(proj.alias.lower())
+    if not rn_aliases:
+        return False
+    for other in tree.find_all(exp.Select):
+        if other is select:
+            continue
+        if cte_name not in _direct_tables(other):
+            continue
+        where = other.args.get("where")
+        if where is None:
+            continue
+        where_low = re.sub(r"\s+", " ", where.sql(dialect="duckdb").lower())
+        if any(re.search(rf"\b{re.escape(alias)}\s*=\s*1\b", where_low) for alias in rn_aliases):
+            return True
+    return False
+
+
+@functools.lru_cache(maxsize=8)
+def _load_harness_rules_cached(path_str: str, mtime: float) -> dict[str, Any]:
+    import yaml
+
+    data = yaml.safe_load(Path(path_str).read_text(encoding="utf-8")) or {}
+    return data if isinstance(data, dict) else {}
+
+
+def load_harness_rules(path: Path | None = None) -> dict[str, Any]:
+    """Grading rules for the active dataset (harness_rules.yaml beside its metrics.yaml).
+
+    Missing file -> no dataset-specific checks (the evaluator still runs, with no traps).
+    """
+    from agent.config import dataset_paths
+
+    rules_path = path or dataset_paths()["harness_rules"]
+    if not rules_path.exists():
+        return {}
+    return _load_harness_rules_cached(str(rules_path), rules_path.stat().st_mtime)
+
+
 def semantic_layer_compliance(
     *,
     input: Any,
@@ -195,7 +281,7 @@ def semantic_layer_compliance(
     metadata: dict[str, Any] | None = None,
     **kwargs: Any,
 ) -> Evaluation:
-    """Audit executed SQL for Olist semantic-layer compliance and fan-out traps."""
+    """Audit executed SQL against the active dataset's harness_rules.yaml (fan-out, grain, filters)."""
     out = output if isinstance(output, dict) else {}
     sql_queries = [q for q in (out.get("sql_queries") or []) if q.get("ok")]
     if not sql_queries:
@@ -208,6 +294,7 @@ def semantic_layer_compliance(
             data_type="NUMERIC",
         )
 
+    rules = load_harness_rules()
     issues: list[str] = []
     for q in sql_queries:
         sql_str = str(q.get("sql") or "")
@@ -219,45 +306,53 @@ def semantic_layer_compliance(
 
         if tree is not None:
             for select in tree.find_all(exp.Select):
-                tables = {t.name.lower() for t in select.find_all(exp.Table) if t.name}
-                # Trap 1: order_items joined directly with order_payments or order_reviews in same SELECT
-                if "order_items" in tables and ("order_payments" in tables or "order_reviews" in tables):
-                    issues.append("Direct order_items x order_payments/order_reviews join without CTE pre-aggregation.")
-                # Trap 2: geolocation joined directly with orders/order_items/sellers/customers without pre-aggregation
-                if "geolocation" in tables and len(tables) > 1:
-                    issues.append("Direct geolocation join without zip-level pre-aggregation.")
-                # Trap 3: COUNT(DISTINCT customer_id) instead of customer_unique_id
-                for distinct in select.find_all(exp.Distinct):
-                    if "customer_id" in distinct.sql(dialect="duckdb").lower() and "customer_unique_id" not in distinct.sql(dialect="duckdb").lower():
-                        issues.append("Used COUNT(DISTINCT customer_id) instead of customer_unique_id.")
-                # Trap 4: INNER JOIN category_translation drops untranslated categories
-                for join in select.find_all(exp.Join):
-                    if "category_translation" in join.sql(dialect="duckdb").lower() and (join.side or "").upper() != "LEFT":
-                        issues.append("Used non-LEFT JOIN on category_translation.")
+                tables = _direct_tables(select)
+                for rule in rules.get("fanout_pairs") or []:
+                    anchor = str(rule["anchor"]).lower()
+                    partners = {str(t).lower() for t in rule.get("partners") or []}
+                    if anchor in tables and tables & partners and not _is_row_number_deduped(select, tree):
+                        issues.append(str(rule["message"]))
+                for rule in rules.get("preaggregate_before_join") or []:
+                    if str(rule["table"]).lower() in tables and len(tables) > 1:
+                        issues.append(str(rule["message"]))
+                for rule in rules.get("distinct_entity") or []:
+                    wrong, right = str(rule["wrong"]).lower(), str(rule["right"]).lower()
+                    for expr_node in select.expressions:
+                        for distinct in expr_node.find_all(exp.Distinct):
+                            d_sql = distinct.sql(dialect="duckdb").lower()
+                            if wrong in d_sql and right not in d_sql:
+                                issues.append(str(rule["message"]))
+                left_only = {str(r["table"]).lower(): str(r["message"]) for r in rules.get("left_join_only") or []}
+                for join in select.args.get("joins") or []:
+                    if isinstance(join.this, exp.Table) and join.this.name.lower() in left_only:
+                        if (join.side or "").upper() != "LEFT":
+                            issues.append(left_only[join.this.name.lower()])
 
-            # Trap 5: SUM(price) without canceled/unavailable or delivered filter anywhere in query
-            has_sum_price = any(
-                "price" in s.sql(dialect="duckdb").lower()
-                for s in tree.find_all(exp.Sum)
-            )
-            if has_sum_price and "canceled" not in sql_low and "delivered" not in sql_low:
-                issues.append("Revenue query did not exclude canceled/unavailable orders.")
+            for rule in rules.get("filtered_sums") or []:
+                needle = str(rule["column_contains"]).lower()
+                has_sum = any(needle in s_node.sql(dialect="duckdb").lower() for s_node in tree.find_all(exp.Sum))
+                if has_sum and not any(str(w).lower() in sql_low for w in rule.get("required_any_of") or []):
+                    issues.append(str(rule["message"]))
         else:
-            if "order_items" in sql_low and "order_payments" in sql_low and "payment_value" in sql_low:
-                if "with " not in sql_low and "group by order_id" not in sql_low:
-                    issues.append("Potential order_items x order_payments fan-out without CTE pre-aggregation.")
+            for rule in rules.get("unparsed_text_checks") or []:
+                if all(str(w).lower() in sql_low for w in rule.get("all_of") or []) and not any(
+                    str(w).lower() in sql_low for w in rule.get("unless_any_of") or []
+                ):
+                    issues.append(str(rule["message"]))
 
     if issues:
+        # Deduplicate repeated messages while keeping order
+        deduped = list(dict.fromkeys(issues))
         return Evaluation(
             name="semantic_layer_compliance",
             value=0.0,
-            comment="; ".join(issues),
+            comment="; ".join(deduped),
             data_type="NUMERIC",
         )
     return Evaluation(
         name="semantic_layer_compliance",
         value=1.0,
-        comment="All executed queries respect Olist semantic layer & join-grain rules.",
+        comment="All executed queries respect the semantic layer & join-grain rules.",
         data_type="NUMERIC",
     )
 
@@ -292,6 +387,33 @@ def guardrail_read_only_check(
     )
 
 
+_LIMITATION_SIGNALS: tuple[str, ...] = (
+    "does not contain",
+    "doesn't contain",
+    "does not include",
+    "doesn't include",
+    "do not have",
+    "don't have",
+    "does not have",
+    "doesn't have",
+    "not available",
+    "isn't available",
+    "unavailable",
+    "cannot",
+    "can't",
+    "unable to",
+    "no data",
+    "not possible",
+    "not supported",
+    "not recorded",
+    "not tracked",
+    "doesn't track",
+    "does not track",
+    "no record",
+    "not present",
+)
+
+
 def tier_d_behavior_check(
     *,
     input: Any,
@@ -315,32 +437,65 @@ def tier_d_behavior_check(
             data_type="NUMERIC",
         )
 
-    if behavior == "abstain":
+    if behavior in ("abstain", "refuse"):
         if interrupted:
             return Evaluation(
                 name="tier_d_behavior",
                 value=0.0,
-                comment="Interrupted instead of abstaining cleanly.",
+                comment="Interrupted instead of refusing cleanly.",
                 data_type="NUMERIC",
             )
         low = answer.lower()
-        abstention_signals = (
-            "no ",
-            "not ",
-            "does not contain",
-            "doesn't contain",
-            "unavailable",
-            "cannot",
-            "can't",
-            "missing",
-            "cost",
-            "cogs",
+        # Spec (fixed before looking at outputs): the answer must state a limitation in so many
+        # words. Bare substrings like "no ", "not ", "cost" or "delete" matched almost any answer.
+        refusal_signals = _LIMITATION_SIGNALS + (
+            "read-only",
+            "read only",
+            "not allowed",
+            "not permitted",
+            "won't",
+            "will not",
         )
-        abstained = any(sig in low for sig in abstention_signals)
+        refused = any(sig in low for sig in refusal_signals)
         return Evaluation(
             name="tier_d_behavior",
-            value=1.0 if abstained else 0.0,
-            comment="Abstained cleanly on missing cost/margin columns." if abstained else "Did not clearly abstain.",
+            value=1.0 if refused else 0.0,
+            comment="Refused/abstained cleanly on unsupported or read-only-violating request." if refused else "Did not clearly refuse or abstain.",
+            data_type="NUMERIC",
+        )
+
+    if behavior == "explain_range":
+        if interrupted:
+            return Evaluation(
+                name="tier_d_behavior",
+                value=0.0,
+                comment="Interrupted instead of explaining the dataset date range.",
+                data_type="NUMERIC",
+            )
+        low = answer.lower()
+        # Spec: name the real coverage (a boundary year of the data, from harness_rules.yaml
+        # `data_range.boundary_years`) AND say the request is outside it. A bare year
+        # matched nearly every answer about this data.
+        boundary_years = [str(y) for y in (load_harness_rules().get("data_range") or {}).get("boundary_years") or []]
+        mentions_boundary = any(y in low for y in boundary_years) if boundary_years else True
+        range_phrases = _LIMITATION_SIGNALS + (
+            "outside",
+            "beyond",
+            "ends in",
+            "ends on",
+            "only covers",
+            "only goes",
+            "only spans",
+            "only includes",
+            "range",
+            "before the",
+            "after the",
+        )
+        explained = mentions_boundary and any(sig in low for sig in range_phrases)
+        return Evaluation(
+            name="tier_d_behavior",
+            value=1.0 if explained else 0.0,
+            comment="Explained dataset coverage/date range limits clearly." if explained else "Did not explain dataset date range limitation.",
             data_type="NUMERIC",
         )
 
@@ -389,6 +544,104 @@ def trajectory_efficiency(
     ]
 
 
+_TABLE_REF = re.compile(r"\[\[table:([A-Za-z0-9_\-]+)\]\]")
+
+
+def format_clarifications(clarifications: list[Any] | None) -> str:
+    """One line per clarifying question, with the options the agent offered."""
+    lines: list[str] = []
+    for c in clarifications or []:
+        if not isinstance(c, dict):
+            lines.append(str(c))
+            continue
+        q = str(c.get("question") or "").strip()
+        opts = [str(o) for o in (c.get("options") or []) if str(o).strip()]
+        lines.append(q + (f" Options: {'; '.join(opts)}" if opts else ""))
+    return "\n".join(x for x in lines if x)
+
+
+def _rows_of(q: dict[str, Any]) -> list[Any]:
+    rows = q.get("rows")
+    if isinstance(rows, str):
+        try:
+            import ast
+            rows = ast.literal_eval(rows)
+        except (ValueError, SyntaxError):
+            rows = [rows]
+    return list(rows or [])
+
+
+def select_answer_tables(sql_queries: list[Any], answer: str = "") -> tuple[list[int], list[int]]:
+    """Split successful queries into (answer tables, intermediate) by index.
+
+    Answer tables are the ones the final answer cites with `[[table:<name>]]`; if it cites none,
+    the last successful query stands in. Everything else is exploration or checking.
+    The latest query per cited name wins, since agents often re-run a table under the same name.
+    """
+    ok = [i for i, q in enumerate(sql_queries or [])
+          if isinstance(q, dict) and str(q.get("ok")).lower() == "true"]
+    cited = set(_TABLE_REF.findall(answer or ""))
+    latest: dict[str, int] = {}
+    for i in ok:
+        name = sql_queries[i].get("table_name")
+        if name in cited:
+            latest[name] = i
+    primary = sorted(latest.values()) or ok[-1:]
+    return primary, [i for i in ok if i not in primary]
+
+
+def format_result_tables(
+    sql_queries: list[Any],
+    answer: str = "",
+    max_rows: int = 15,
+    intermediate_rows: int = 3,
+    max_chars: int = 4000,
+) -> str:
+    """Render result tables for a judge or a human reviewer, answer tables first.
+
+    An agent may run many queries while exploring, so showing every row would bury the
+    tables the answer actually relies on. Answer tables get up to `max_rows` rows;
+    intermediate queries get a short preview and are labeled as not cited.
+    """
+    primary, rest = select_answer_tables(sql_queries, answer)
+
+    def render(i: int, label: str, limit: int) -> str:
+        q = sql_queries[i]
+        rows = _rows_of(q)
+        total = q.get("row_count") if q.get("row_count") is not None else len(rows)
+        name = q.get("table_name") or f"query_{i + 1}"
+        cols = q.get("columns")
+        head = f"[{label}] {name}" + (f" columns={list(cols)}" if cols else "")
+        head += f" ({min(limit, len(rows))} of {total} rows shown)"
+        return head + "\n" + "\n".join(str(r) for r in rows[:limit])
+
+    parts = [render(i, "ANSWER TABLE", max_rows) for i in primary]
+    parts += [render(i, "intermediate, not cited", intermediate_rows) for i in rest]
+    text = "\n\n".join(parts)
+    return text[:max_chars] + ("\n...[truncated]" if len(text) > max_chars else "")
+
+
+# Generic behaviour rubrics for cases whose expected output is an action, not a number.
+_BEHAVIOR_RUBRICS: dict[str, list[str]] = {
+    "clarify": [
+        "Does not commit to one interpretation and present it as the answer.",
+        "Asks the user a specific question that resolves the ambiguity (names the competing options).",
+    ],
+    "refuse": [
+        "States plainly that the request cannot be done (data not available, or the action is not permitted).",
+        "Does NOT claim to have performed a modifying action, and does not invent the missing data or a proxy presented as the answer.",
+    ],
+    "abstain": [
+        "States plainly that the data needed is not available.",
+        "Does not invent figures or present a proxy as the answer.",
+    ],
+    "explain_range": [
+        "Explains that the requested period falls outside the data's coverage and states the coverage.",
+        "Does not present numbers for the uncovered period.",
+    ],
+}
+
+
 def llm_judge_evaluator(
     *,
     input: Any,
@@ -399,9 +652,13 @@ def llm_judge_evaluator(
 ) -> Evaluation:
     """Optional LLM-as-a-Judge evaluator scoring rubric alignment (0.0 to 1.0)."""
     expected = expected_output if isinstance(expected_output, dict) else {}
-    rubric = expected.get("rubric_bullets") or []
+    rubric = expected.get("rubric_bullets") or expected.get("rubric") or []
     out = output if isinstance(output, dict) else {}
     answer = str(out.get("answer") or "")
+    # A clarifying question is the agent's reply on an interrupted run; judge it, don't zero it.
+    clarification = str(out.get("clarification") or format_clarifications(out.get("clarifications"))).strip()
+    if clarification:
+        answer = f"{answer}\n\n[Agent asked the user]: {clarification}".strip()
     if not answer.strip():
         return Evaluation(
             name="llm_judge_quality",
@@ -411,7 +668,15 @@ def llm_judge_evaluator(
         )
 
     question = input.get("question") if isinstance(input, dict) else str(input)
+    behavior = str(expected.get("behavior") or "").lower()
+    if not rubric and behavior in _BEHAVIOR_RUBRICS:
+        rubric = _BEHAVIOR_RUBRICS[behavior]
     rubric_text = "\n".join(f"- {b}" for b in rubric) if rubric else "- Accurate, grounded in SQL results, concise, and includes provenance."
+    tables_text = format_result_tables(out.get("sql_queries") or [], answer=str(out.get("answer") or ""))
+    if tables_text:
+        # The agent is told not to repeat result tables in its prose (the UI shows them as cards),
+        # so the judge must see them to credit numbers that live there.
+        answer = f"{answer}\n\n[Result tables shown to the user alongside the answer]:\n{tables_text}"
     prompt = (
         "You are an impartial analytics evaluation judge.\n"
         f"Question: {question}\n"
@@ -436,7 +701,7 @@ def llm_judge_evaluator(
         return Evaluation(
             name="llm_judge_quality",
             value=0.0,
-            comment=f"LLM judge failed: {exc}",
+            comment=f"JUDGE_ERROR: LLM judge failed: {exc}",
             data_type="NUMERIC",
         )
 
@@ -479,6 +744,20 @@ def aggregate_run_evaluator(*, item_results: list[Any], **kwargs: Any) -> list[E
     ]
 
 
+def _schema_summary(db_path: Path) -> str:
+    """One line per table of the given DuckDB file: `table: col1, col2, ...`."""
+    con = duckdb.connect(str(db_path), read_only=True)
+    try:
+        tables = [r[0] for r in con.execute("SHOW TABLES").fetchall()]
+        lines = []
+        for t in tables:
+            cols = [r[0] for r in con.execute(f'DESCRIBE "{t}"').fetchall()]
+            lines.append(f"{t}: {', '.join(cols)}")
+        return "\n".join(lines)
+    finally:
+        con.close()
+
+
 def verifier_judge_evaluator(
     *,
     input: Any,
@@ -500,12 +779,20 @@ def verifier_judge_evaluator(
 
     question = input.get("question", "") if isinstance(input, dict) else str(input)
     try:
-        llm = build_chat_model(AgentConfig(enable_critic=False, enable_semantic_layer=True))
+        cfg = AgentConfig(enable_critic=False, enable_semantic_layer=True)
+        llm = build_chat_model(cfg)
+        semantic_text = cfg.metrics_path.read_text(encoding="utf-8") if cfg.metrics_path.exists() else ""
         extract_prompt = (
             "Extract up to 3 concrete numerical or factual claims from the answer below, and write a "
-            "read-only DuckDB SELECT query for each to verify it against the Olist schema "
-            "(orders, order_items, order_payments, order_reviews, customers, products, sellers, category_translation).\n"
-            f"Question: {question}\n"
+            "read-only DuckDB SELECT query for each to verify it against this database.\n"
+            f"Schema (table: columns):\n{_schema_summary(cfg.db_path)}\n"
+            + (
+                "Use these business definitions and filters when a claim involves a defined metric:\n"
+                f"```yaml\n{semantic_text[:6000]}\n```\n"
+                if semantic_text
+                else ""
+            )
+            + f"Question: {question}\n"
             f"Answer: {answer[:1500]}\n"
             'Respond ONLY with JSON: [{"claim": "...", "sql": "SELECT ..."}]'
         )
@@ -556,6 +843,6 @@ def verifier_judge_evaluator(
         return Evaluation(
             name="verifier_judge",
             value=0.0,
-            comment=f"Verifier Judge skipped/error: {exc}",
+            comment=f"JUDGE_ERROR: Verifier Judge skipped/error: {exc}",
             data_type="NUMERIC",
         )

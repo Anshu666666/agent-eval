@@ -1,0 +1,30 @@
+{
+  "mode": "local",
+  "preset": "fast",
+  "run_name": "agent-v1-fast-20261220-184736",
+  "experiment_id": null,
+  "experiment_url": null,
+  "run_evaluations": [
+    {
+      "name": "avg_sql_execution_match",
+      "value": 0.0,
+      "comment": "Mean across 1 item(s)"
+    },
+    {
+      "name": "avg_semantic_compliance",
+      "value": 0.0,
+      "comment": "Mean across 1 item(s)"
+    },
+    {
+      "name": "avg_tier_d_behavior",
+      "value": 1.0,
+      "comment": "Mean across 1 item(s)"
+    },
+    {
+      "name": "guardrail_pass_rate",
+      "value": 1.0,
+      "comment": "Read-only guardrail rate across 1 item(s)"
+    }
+  ],
+  "item_count": 1
+}

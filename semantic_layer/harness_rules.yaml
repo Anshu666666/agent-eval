@@ -1,0 +1,53 @@
+# Machine-readable grading rules for `semantic_layer_compliance` (evals/evaluators.py).
+#
+# These are read ONLY by the eval harness, never injected into the agent's prompt
+# (the agent reads the prose rules in metrics.yaml). Each rule restates a fact already
+# documented in metrics.yaml in a form a SQL AST check can apply. The evaluator's Python
+# is dataset-agnostic: a new dataset ships its own harness_rules.yaml.
+#
+# Every check runs per SELECT on the tables it reads directly (CTEs and subqueries are
+# their own SELECTs), so pre-aggregating in a CTE passes.
+
+version: "1.0"
+
+# Coverage of the data. An explain_range answer must name a boundary year AND say the
+# request falls outside it (orders run 2016-09-04 to 2018-10-17).
+data_range:
+  boundary_years: [2016, 2018]
+
+# Two tables that are both one-to-many from a shared parent must not be joined in the
+# same SELECT. A ROW_NUMBER() ... = 1 dedup in that SELECT counts as a fix.
+fanout_pairs:
+  - anchor: order_items
+    partners: [order_payments, order_reviews]
+    message: "Direct order_items x order_payments/order_reviews join without CTE pre-aggregation."
+
+# Tables with many rows per join key: any SELECT joining them to another table fails.
+preaggregate_before_join:
+  - table: geolocation
+    message: "Direct geolocation join without zip-level pre-aggregation."
+
+# Inside DISTINCT, the `wrong` column must not be used without the `right` one.
+distinct_entity:
+  - wrong: customer_id
+    right: customer_unique_id
+    message: "Used COUNT(DISTINCT customer_id) instead of customer_unique_id."
+
+# Lookup tables that do not cover every key: only LEFT JOIN is allowed.
+left_join_only:
+  - table: category_translation
+    message: "Used non-LEFT JOIN on category_translation."
+
+# A SUM over a column containing `column_contains` needs at least one of the filter
+# words somewhere in the query.
+filtered_sums:
+  - column_contains: price
+    required_any_of: [canceled, delivered]
+    message: "Revenue query did not exclude canceled/unavailable orders."
+
+# Text-only fallback when sqlglot cannot parse the query: flag if every `all_of` word is
+# present and none of the `unless_any_of` words is.
+unparsed_text_checks:
+  - all_of: [order_items, order_payments, payment_value]
+    unless_any_of: ["with ", "group by order_id"]
+    message: "Potential order_items x order_payments fan-out without CTE pre-aggregation."

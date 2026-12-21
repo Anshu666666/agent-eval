@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 import uuid
@@ -21,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from agent.config import AgentConfig
 from agent.events import _expand_nested_json
+from agent.middleware import load_duckdb_table_schemas
 from agent.observability import get_langfuse_status
 from agent.orchestrator import build_agent, stream_agent
 from agent.persistence import (
@@ -28,6 +30,18 @@ from agent.persistence import (
     get_conversation_detail,
     list_conversations,
     truncate_conversation_to_run,
+)
+from evals.store import (
+    clear_eval_runs,
+    delete_eval_run,
+    finish_eval_run,
+    get_eval_run,
+    get_latest_eval_summaries_by_case,
+    list_eval_runs,
+    record_eval_run_start,
+    terminal_eval_status,
+    update_eval_run_gold,
+    update_eval_run_progress,
 )
 
 app = FastAPI(title="Olist Analytics Agent API", version="1.0.0")
@@ -265,6 +279,8 @@ def get_trace(run_id: str):
 
 @app.get("/api/logs/{run_id}")
 def get_run_log(run_id: str):
+    if not _SAFE_RUN_ID_RE.match(run_id):
+        raise HTTPException(status_code=400, detail="Invalid run_id")
     cfg = AgentConfig()
     path = cfg.logs_dir / f"{run_id}.log"
     if not path.exists():
@@ -287,7 +303,325 @@ def get_run_log(run_id: str):
     }
 
 
+def _load_run_events_for_context(run_id: str, cfg: AgentConfig) -> list[dict[str, Any]] | None:
+    buf = _get_run_buffer(run_id)
+    if buf is not None:
+        with buf.cond:
+            raw_items = list(buf.run_events)
+        if raw_items:
+            events: list[dict[str, Any]] = []
+            for raw in raw_items:
+                ev = json.loads(raw)
+                ev["payload"] = _expand_nested_json(ev.get("payload", {}))
+                events.append(ev)
+            return events
+    trace_path = cfg.traces_dir / f"{run_id}.jsonl"
+    if not trace_path.exists():
+        return None
+    events = []
+    for line in trace_path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            ev = json.loads(line)
+            ev["payload"] = _expand_nested_json(ev.get("payload", {}))
+            events.append(ev)
+    return events
+
+
+@app.get("/api/runs/{run_id}/context")
+def get_run_context(run_id: str):
+    """Return the real prompt/schema context shown to the agent and actor/tool summary for a run."""
+    if not _SAFE_RUN_ID_RE.match(run_id):
+        raise HTTPException(status_code=400, detail="Invalid run_id")
+    cfg = AgentConfig()
+    events = _load_run_events_for_context(run_id, cfg)
+    if events is None:
+        raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found")
+
+    flags: dict[str, Any] = {}
+    model_name: str | None = None
+    version: str | None = None
+    attached_by_call: dict[str, list[str]] = {}
+    subagent_attachments: list[dict[str, Any]] = []
+    actors_order: list[str] = []
+    actors_map: dict[str, dict[str, Any]] = {}
+    sql_ok_by_call: dict[str, bool] = {}
+
+    def _ensure_actor(name: str, kind: str) -> dict[str, Any]:
+        if name not in actors_map:
+            actors_order.append(name)
+            actors_map[name] = {
+                "actor": name,
+                "kind": kind,
+                "tools": [],
+                "_tool_idx": {},
+            }
+        return actors_map[name]
+
+    def _record_tool(actor_name: str, kind: str, tool_name: str, failed: bool = False) -> None:
+        entry = _ensure_actor(actor_name, kind)
+        idx_map: dict[str, int] = entry["_tool_idx"]
+        if tool_name not in idx_map:
+            idx_map[tool_name] = len(entry["tools"])
+            entry["tools"].append({"name": tool_name, "count": 0, "errors": 0})
+        t_rec = entry["tools"][idx_map[tool_name]]
+        t_rec["count"] += 1
+        if failed:
+            t_rec["errors"] += 1
+
+    # Pass 1: collect SQL errors and explicit schema_attached directives by tool_call_id
+    for ev in events:
+        et = ev.get("event_type")
+        p = ev.get("payload") or {}
+        if et == "sql_executed" and p.get("tool_call_id"):
+            sql_ok_by_call[str(p["tool_call_id"])] = bool(p.get("ok"))
+        elif et == "schema_attached" and p.get("tool_call_id"):
+            raw_tables = p.get("tables")
+            if isinstance(raw_tables, list):
+                attached_by_call[str(p["tool_call_id"])] = [str(t) for t in raw_tables]
+
+    # Pass 2: build actor/tool summary and subagent attachment list
+    for ev in events:
+        et = ev.get("event_type")
+        p = ev.get("payload") or {}
+        actor_raw = str(ev.get("actor") or "orchestrator")
+
+        if et == "run_started":
+            if isinstance(p.get("flags"), dict):
+                flags = p["flags"]
+            model_name = p.get("model")
+            version = p.get("version")
+            _ensure_actor("orchestrator", "orchestrator")
+        elif et == "subagent_started":
+            sub_type = str(p.get("subagent") or "subagent")
+            sub_inst = str(p.get("subagent_instance") or sub_type)
+            call_id = str(p.get("tool_call_id") or "")
+            _ensure_actor("orchestrator", "orchestrator")
+            _record_tool("orchestrator", "orchestrator", f"task → {sub_inst}")
+            _ensure_actor(sub_inst, sub_type)
+            if sub_type in ("sql_writer", "critic"):
+                if call_id in attached_by_call:
+                    subagent_attachments.append(
+                        {
+                            "subagent": sub_type,
+                            "subagent_instance": sub_inst,
+                            "mode": "selective",
+                            "tables": attached_by_call[call_id],
+                        }
+                    )
+                else:
+                    subagent_attachments.append(
+                        {
+                            "subagent": sub_type,
+                            "subagent_instance": sub_inst,
+                            "mode": "fallback_all",
+                            "tables": [],
+                        }
+                    )
+        elif et == "tool_call_started":
+            tool_name = str(p.get("tool") or "unknown")
+            call_id = str(p.get("tool_call_id") or "")
+            sub_inst = str(p.get("subagent_instance") or "")
+            if sub_inst:
+                display_actor = sub_inst
+                kind = str(p.get("subagent") or actor_raw)
+            else:
+                display_actor = actor_raw
+                kind = "orchestrator" if actor_raw == "orchestrator" else actor_raw
+            failed = call_id in sql_ok_by_call and not sql_ok_by_call[call_id]
+            _record_tool(display_actor, kind, tool_name, failed=failed)
+        elif et == "clarification_requested":
+            _ensure_actor("orchestrator", "orchestrator")
+            # Avoid double-counting if tool_call_started already recorded ask_clarification
+            orch_tools = actors_map["orchestrator"]["_tool_idx"]
+            if "ask_clarification" not in orch_tools:
+                _record_tool("orchestrator", "orchestrator", "ask_clarification")
+
+    all_schemas = load_duckdb_table_schemas(cfg.db_path)
+    available_tables = list(all_schemas.keys())
+
+    # Resolve fallback_all table lists and collect the union of schemas attached to subagents
+    attached_table_names: list[str] = []
+    seen_tables: set[str] = set()
+    for att in subagent_attachments:
+        if att["mode"] == "fallback_all":
+            att["tables"] = available_tables
+        for tbl in att["tables"]:
+            if tbl in all_schemas and tbl not in seen_tables:
+                seen_tables.add(tbl)
+                attached_table_names.append(tbl)
+
+    attached_schemas = {tbl: all_schemas[tbl] for tbl in attached_table_names}
+
+    semantic_enabled = bool(flags.get("enable_semantic_layer", False))
+    semantic_yaml = ""
+    if semantic_enabled and cfg.metrics_path.exists():
+        semantic_yaml = cfg.metrics_path.read_text(encoding="utf-8")
+
+    actors = [
+        {
+            "actor": actors_map[name]["actor"],
+            "kind": actors_map[name]["kind"],
+            "tools": actors_map[name]["tools"],
+        }
+        for name in actors_order
+    ]
+
+    return {
+        "run_id": run_id,
+        "model": model_name,
+        "version": version,
+        "flags": flags,
+        "semantic_enabled": semantic_enabled,
+        "semantic_yaml": semantic_yaml,
+        "semantic_path": "semantic_layer/metrics.yaml",
+        "available_tables": available_tables,
+        "attached_schemas": attached_schemas,
+        "subagent_attachments": subagent_attachments,
+        "actors": actors,
+        "events_count": len(events),
+        "has_log_file": (cfg.logs_dir / f"{run_id}.log").exists(),
+    }
+
+
 _SAFE_FILENAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.json$")
+_SAFE_RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+_RUN_HUB_LOCK = threading.Lock()
+_RUN_HUB_TTL_SECONDS = 1800.0
+_RUN_HUB_MAX_FINISHED = 200
+
+
+class _RunStreamBuffer:
+    """Thread-safe replay + live tail buffer for a single agent/eval run."""
+
+    def __init__(self, run_id: str, thread_id: str) -> None:
+        self.run_id = run_id
+        self.thread_id = thread_id
+        self.run_events: list[str] = []
+        self.eval_events: list[str] = []
+        self.done: bool = False
+        self.error: str | None = None
+        self.finished_at: float | None = None
+        self.cond = threading.Condition()
+
+    def publish_run_event(self, event_json: str) -> None:
+        with self.cond:
+            self.run_events.append(event_json)
+            self.cond.notify_all()
+
+    def publish_eval_event(self, event_json: str) -> None:
+        with self.cond:
+            self.eval_events.append(event_json)
+            self.cond.notify_all()
+
+    def finish(self, error: str | None = None) -> None:
+        with self.cond:
+            self.done = True
+            if error is not None:
+                self.error = error
+            self.finished_at = time.monotonic()
+            self.cond.notify_all()
+
+
+_RUN_HUB: dict[str, _RunStreamBuffer] = {}
+
+
+def _prune_run_hub_locked(now: float) -> None:
+    finished = [
+        (rid, buf.finished_at or now)
+        for rid, buf in _RUN_HUB.items()
+        if buf.done
+    ]
+    for rid, fin_at in finished:
+        if now - fin_at > _RUN_HUB_TTL_SECONDS:
+            _RUN_HUB.pop(rid, None)
+    remaining = sorted(
+        (
+            (buf.finished_at or now, rid)
+            for rid, buf in _RUN_HUB.items()
+            if buf.done
+        )
+    )
+    overflow = len(remaining) - _RUN_HUB_MAX_FINISHED
+    if overflow > 0:
+        for _, rid in remaining[:overflow]:
+            _RUN_HUB.pop(rid, None)
+
+
+def _create_run_buffer(run_id: str, thread_id: str) -> _RunStreamBuffer:
+    with _RUN_HUB_LOCK:
+        _prune_run_hub_locked(time.monotonic())
+        buf = _RunStreamBuffer(run_id=run_id, thread_id=thread_id)
+        _RUN_HUB[run_id] = buf
+        return buf
+
+
+def _get_run_buffer(run_id: str) -> _RunStreamBuffer | None:
+    with _RUN_HUB_LOCK:
+        return _RUN_HUB.get(run_id)
+
+
+def _iter_buffer_sse(buf: _RunStreamBuffer, channel: str):
+    """Yield SSE data lines from a buffer, replaying past events then tailing live."""
+    idx = 0
+    while True:
+        with buf.cond:
+            items = buf.run_events if channel == "run" else buf.eval_events
+            if idx < len(items):
+                batch = items[idx:]
+                idx = len(items)
+                done = buf.done
+            elif buf.done:
+                return
+            else:
+                buf.cond.wait(timeout=15.0)
+                if idx < len(items):
+                    batch = items[idx:]
+                    idx = len(items)
+                    done = buf.done
+                elif buf.done:
+                    return
+                else:
+                    batch = None
+                    done = False
+        if batch is None:
+            yield ": keep-alive\n\n"
+            continue
+        for payload in batch:
+            yield f"data: {payload}\n\n"
+        if done:
+            return
+
+
+@app.get("/api/runs/{run_id}/stream")
+def stream_run_events(run_id: str):
+    """Replay past RunEvents and tail live updates for an active or finished run."""
+    if not _SAFE_RUN_ID_RE.match(run_id):
+        raise HTTPException(status_code=400, detail="Invalid run_id")
+
+    buf = _get_run_buffer(run_id)
+    headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    if buf is not None:
+        return StreamingResponse(
+            _iter_buffer_sse(buf, "run"),
+            media_type="text/event-stream",
+            headers=headers,
+        )
+
+    cfg = AgentConfig()
+    trace_path = cfg.traces_dir / f"{run_id}.jsonl"
+    if not trace_path.exists():
+        raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found")
+
+    def replay_file():
+        for line in trace_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                yield f"data: {line}\n\n"
+
+    return StreamingResponse(
+        replay_file(),
+        media_type="text/event-stream",
+        headers=headers,
+    )
 
 
 @app.get("/api/tables/artifact/{table_file}")
@@ -342,6 +676,15 @@ def get_thread(thread_id: str):
     detail = get_conversation_detail(thread_id)
     if detail is None:
         raise HTTPException(status_code=404, detail=f"Thread '{thread_id}' not found")
+    run_ids = detail.get("run_ids") or []
+    live_run_id = None
+    for rid in reversed(run_ids):
+        buf = _get_run_buffer(rid)
+        if buf is not None and not buf.done:
+            live_run_id = rid
+            break
+    detail["is_live"] = live_run_id is not None
+    detail["live_run_id"] = live_run_id
     return detail
 
 
@@ -374,20 +717,50 @@ def chat_stream(req: ChatStreamRequest):
     bundle = _get_bundle(cfg)
     tid = req.thread_id or f"thread_{uuid.uuid4().hex[:8]}"
     run_id = f"run_{uuid.uuid4().hex[:12]}"
+    buf = _create_run_buffer(run_id, tid)
 
-    def event_generator():
-        for ev in stream_agent(
-            req.question,
-            cfg,
-            thread_id=tid,
-            user_id=req.user_id,
-            resume_value=req.resume_value,
-            agent_bundle=bundle,
-            run_id=run_id,
-        ):
-            yield f"data: {ev.model_dump_json()}\n\n"
+    def _chat_worker() -> None:
+        err_msg: str | None = None
+        emitted_error = False
+        try:
+            for ev in stream_agent(
+                req.question,
+                cfg,
+                thread_id=tid,
+                user_id=req.user_id,
+                resume_value=req.resume_value,
+                agent_bundle=bundle,
+                run_id=run_id,
+            ):
+                if ev.event_type == "error":
+                    emitted_error = True
+                buf.publish_run_event(ev.model_dump_json())
+        except Exception as exc:
+            err_msg = str(exc)
+            if not emitted_error:
+                buf.publish_run_event(
+                    json.dumps(
+                        {
+                            "run_id": run_id,
+                            "seq": len(buf.run_events) + 1,
+                            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                            "event_type": "error",
+                            "actor": "orchestrator",
+                            "ns": [],
+                            "payload": {"error": err_msg},
+                        }
+                    )
+                )
+        finally:
+            buf.finish(error=err_msg)
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    threading.Thread(target=_chat_worker, name=f"chat-{run_id}", daemon=True).start()
+
+    return StreamingResponse(
+        _iter_buffer_sse(buf, "run"),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 class EvalRunRequest(BaseModel):
@@ -401,6 +774,8 @@ class EvalRunRequest(BaseModel):
 def list_eval_cases(tier: str | None = None, split: str | None = None):
     from evals.golden_dataset import GOLDEN_CASES
 
+    cfg = AgentConfig()
+    summaries = get_latest_eval_summaries_by_case(config=cfg)
     items = []
     for c in GOLDEN_CASES:
         if tier and c["tier"].upper() != tier.upper():
@@ -409,6 +784,10 @@ def list_eval_cases(tier: str | None = None, split: str | None = None):
             continue
         meta = c.get("metadata") or {}
         exp = c.get("expected_output") or {}
+        summ = summaries.get(c["id"]) or {}
+        latest_run_id = summ.get("latest_run_id")
+        latest_buf = _get_run_buffer(latest_run_id) if latest_run_id else None
+        latest_is_live = latest_buf is not None and not latest_buf.done
         items.append(
             {
                 "id": c["id"],
@@ -420,9 +799,72 @@ def list_eval_cases(tier: str | None = None, split: str | None = None):
                 "rubric": exp.get("rubric") or [],
                 "semantic_metric": meta.get("semantic_metric"),
                 "trap_note": meta.get("trap_note", ""),
+                "run_count": summ.get("run_count", 0),
+                "latest_run_id": latest_run_id,
+                "latest_thread_id": summ.get("latest_thread_id"),
+                "latest_preset": summ.get("latest_preset"),
+                "latest_status": "running" if latest_is_live else summ.get("latest_status"),
+                "latest_is_live": latest_is_live,
+                "latest_scores": summ.get("latest_scores") or [],
+                "latest_updated_at": summ.get("latest_updated_at"),
+                "latest_source": summ.get("latest_source"),
             }
         )
     return {"cases": items, "total": len(items)}
+
+
+@app.get("/api/evals/runs")
+def get_eval_runs(case_id: str | None = None, limit: int = 200):
+    cfg = AgentConfig()
+    runs = list_eval_runs(case_id=case_id, limit=limit, config=cfg)
+    for r in runs:
+        buf = _get_run_buffer(r["run_id"])
+        r["is_live"] = buf is not None and not buf.done
+    return {"runs": runs, "total": len(runs)}
+
+
+@app.get("/api/evals/runs/{run_id}")
+def get_eval_run_detail(run_id: str):
+    if not _SAFE_RUN_ID_RE.match(run_id):
+        raise HTTPException(status_code=400, detail="Invalid run_id")
+    cfg = AgentConfig()
+    rec = get_eval_run(run_id, config=cfg)
+    if rec is None:
+        raise HTTPException(status_code=404, detail=f"Eval run '{run_id}' not found")
+    buf = _get_run_buffer(run_id)
+    rec["is_live"] = buf is not None and not buf.done
+    return rec
+
+
+@app.get("/api/evals/runs/{run_id}/stream")
+def stream_eval_run_events(run_id: str):
+    """Replay past eval SSE events and tail live updates for an active eval run."""
+    if not _SAFE_RUN_ID_RE.match(run_id):
+        raise HTTPException(status_code=400, detail="Invalid run_id")
+    buf = _get_run_buffer(run_id)
+    if buf is None or not buf.eval_events:
+        raise HTTPException(status_code=404, detail=f"Active eval stream '{run_id}' not found")
+    return StreamingResponse(
+        _iter_buffer_sse(buf, "eval"),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.delete("/api/evals/runs/{run_id}")
+def remove_eval_run(run_id: str):
+    if not _SAFE_RUN_ID_RE.match(run_id):
+        raise HTTPException(status_code=400, detail="Invalid run_id")
+    deleted = delete_eval_run(run_id, config=AgentConfig())
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Eval run '{run_id}' not found")
+    return {"deleted": True, "run_id": run_id}
+
+
+@app.post("/api/evals/history/clear")
+def clear_eval_history():
+    cleared = clear_eval_runs(config=AgentConfig())
+    return {"cleared_eval_runs": cleared}
 
 
 @app.post("/api/evals/run/stream")
@@ -451,105 +893,265 @@ def run_eval_case_stream(req: EvalRunRequest):
     bundle = _get_bundle(cfg)
     tid = f"eval_{req.case_id}_{uuid.uuid4().hex[:6]}"
     run_id = f"run_{uuid.uuid4().hex[:12]}"
+    buf = _create_run_buffer(run_id, tid)
 
-    def sse(event_type: str, payload: dict[str, Any]) -> str:
-        return f"data: {json.dumps({'type': event_type, **payload}, default=str)}\n\n"
+    def _emit_eval(event_type: str, payload: dict[str, Any]) -> None:
+        buf.publish_eval_event(json.dumps({"type": event_type, **payload}, default=str))
 
-    def event_generator():
+    def _eval_worker() -> None:
         exp = case.get("expected_output") or {}
-        yield sse(
-            "eval_started",
-            {
-                "case_id": case["id"],
-                "tier": case["tier"],
-                "split": case.get("split"),
-                "question": case["input"]["question"],
-                "thread_id": tid,
-                "run_id": run_id,
-                "preset": req.preset,
-            },
-        )
-
-        gold_sql = exp.get("gold_sql")
-        if gold_sql:
-            try:
-                gold_rows = _execute_gold_sql(gold_sql, cfg.db_path)
-                yield sse(
-                    "gold_computed",
-                    {"gold_sql": gold_sql, "gold_rows": gold_rows[:50], "total_rows": len(gold_rows)},
-                )
-            except Exception as exc:
-                yield sse("gold_computed", {"gold_sql": gold_sql, "error": str(exc), "gold_rows": []})
-
+        emitted_run_error = False
         sql_queries: list[dict[str, Any]] = []
+        agent_progress: list[str] = []
+        judge_steps: list[dict[str, Any]] = []
+        scores: list[dict[str, Any]] = []
         answer = ""
         interrupted = False
+        clarifications: list[dict[str, Any]] = []
+        run_status = "done"
+        run_warnings: list[dict[str, Any]] = []
         tool_calls = 0
-        latency = 0.0
+        plot_count = 0
+        elapsed_ms = 0.0
+        latency_seconds = 0.0
+        try:
+            record_eval_run_start(
+                run_id=run_id,
+                case_id=case["id"],
+                tier=case["tier"],
+                split=case.get("split"),
+                preset=req.preset,
+                model_name=cfg.model_name,
+                agent_version=cfg.version,
+                thread_id=tid,
+                source="ui",
+                config=cfg,
+            )
+            _emit_eval(
+                "eval_started",
+                {
+                    "case_id": case["id"],
+                    "tier": case["tier"],
+                    "split": case.get("split"),
+                    "question": case["input"]["question"],
+                    "thread_id": tid,
+                    "run_id": run_id,
+                    "preset": req.preset,
+                },
+            )
 
-        for ev in stream_agent(
-            case["input"]["question"],
-            cfg,
-            thread_id=tid,
-            user_id="eval_runner",
-            agent_bundle=bundle,
-            run_id=run_id,
-        ):
-            et = ev.event_type
-            p = ev.payload or {}
-            if et == "sql_executed":
-                sql_queries.append(
-                    {
+            gold_sql = exp.get("gold_sql")
+            if gold_sql:
+                try:
+                    gold_rows = _execute_gold_sql(gold_sql, cfg.db_path)
+                    update_eval_run_gold(
+                        run_id=run_id,
+                        gold_sql=gold_sql,
+                        gold_rows=gold_rows,
+                        config=cfg,
+                    )
+                    _emit_eval(
+                        "gold_computed",
+                        {"gold_sql": gold_sql, "gold_rows": gold_rows[:50], "total_rows": len(gold_rows)},
+                    )
+                except Exception as exc:
+                    update_eval_run_gold(
+                        run_id=run_id,
+                        gold_sql=gold_sql,
+                        gold_rows=[],
+                        config=cfg,
+                    )
+                    _emit_eval("gold_computed", {"gold_sql": gold_sql, "error": str(exc), "gold_rows": []})
+
+            for ev in stream_agent(
+                case["input"]["question"],
+                cfg,
+                thread_id=tid,
+                user_id="eval_runner",
+                agent_bundle=bundle,
+                run_id=run_id,
+            ):
+                buf.publish_run_event(ev.model_dump_json())
+                et = ev.event_type
+                p = ev.payload or {}
+                if et == "sql_executed":
+                    sql_entry = {
                         "sql": p.get("sql"),
                         "ok": bool(p.get("ok")),
-                        "rows": p.get("rows") or [],
+                        "rows": (p.get("rows") or [])[:50],
                         "row_count": p.get("row_count", 0),
                         "error": p.get("error"),
                     }
+                    sql_queries.append(sql_entry)
+                    update_eval_run_progress(
+                        run_id=run_id,
+                        agent_sqls=sql_queries,
+                        sql_count=len(sql_queries),
+                        config=cfg,
+                    )
+                    _emit_eval(
+                        "agent_sql",
+                        {
+                            "sql": sql_entry["sql"],
+                            "ok": sql_entry["ok"],
+                            "rows": sql_entry["rows"],
+                            "error": sql_entry["error"],
+                        },
+                    )
+                elif et == "tool_call_started":
+                    tool_calls += 1
+                    label = f"{ev.actor}: {p.get('tool')}" if p.get("tool") else ev.actor
+                    agent_progress.append(label)
+                    update_eval_run_progress(
+                        run_id=run_id,
+                        agent_progress=agent_progress,
+                        tool_calls=tool_calls,
+                        config=cfg,
+                    )
+                    _emit_eval("agent_progress", {"actor": ev.actor, "tool": p.get("tool")})
+                elif et == "plot_generated":
+                    plot_count += 1
+                    agent_progress.append(f"{ev.actor}: create_plotly_chart")
+                    update_eval_run_progress(
+                        run_id=run_id,
+                        agent_progress=agent_progress,
+                        config=cfg,
+                    )
+                    _emit_eval("agent_progress", {"actor": ev.actor, "tool": "create_plotly_chart"})
+                elif et == "clarification_requested":
+                    interrupted = True
+                    clarifications.append({"question": p.get("question"), "options": p.get("options") or []})
+                    agent_progress.append(f"clarify: {p.get('question')}")
+                    update_eval_run_progress(
+                        run_id=run_id,
+                        agent_progress=agent_progress,
+                        config=cfg,
+                    )
+                    _emit_eval("agent_progress", {"actor": ev.actor, "clarification": p.get("question")})
+                elif et == "run_finished":
+                    answer = str(p.get("answer") or "")
+                    elapsed_ms = float(p.get("elapsed_ms") or 0.0)
+                    interrupted = bool(p.get("interrupted", interrupted))
+                    run_status = str(p.get("status") or run_status)
+                elif et == "run_warning":
+                    run_warnings.append(p)
+                    agent_progress.append(f"WARNING {p.get('kind')}: {p.get('message')}")
+                    update_eval_run_progress(
+                        run_id=run_id,
+                        agent_progress=agent_progress,
+                        config=cfg,
+                    )
+                    _emit_eval("agent_warning", p)
+                elif et == "error":
+                    emitted_run_error = True
+
+            latency_seconds = round(elapsed_ms / 1000.0, 2)
+            out = {
+                "answer": answer,
+                "sql_queries": sql_queries,
+                "interrupted": interrupted,
+                "clarifications": clarifications,
+                "tool_calls": tool_calls,
+                "plot_count": plot_count,
+                "elapsed_ms": elapsed_ms,
+                "latency_seconds": latency_seconds,
+                "run_status": run_status,
+                "warnings": run_warnings,
+            }
+
+            eval_fns = [
+                sql_execution_match,
+                semantic_layer_compliance,
+                guardrail_read_only_check,
+                tier_d_behavior_check,
+                trajectory_efficiency,
+            ]
+            for fn in eval_fns:
+                res = fn(input=case["input"], output=out, expected_output=exp, metadata=case.get("metadata"))
+                if isinstance(res, list):
+                    for item_res in res:
+                        scores.append({"name": item_res.name, "value": item_res.value, "comment": item_res.comment})
+                else:
+                    scores.append({"name": res.name, "value": res.value, "comment": res.comment})
+
+            if req.with_llm_judge and case["tier"] in ("C", "D"):
+                start_step = {"status": "running", "message": f"Running LLM & Verifier Judge for Tier {case['tier']}..."}
+                judge_steps.append(start_step)
+                update_eval_run_progress(run_id=run_id, judge_steps=judge_steps, config=cfg)
+                _emit_eval("judge_activity", start_step)
+                if case["tier"] == "C":
+                    v_res = verifier_judge_evaluator(input=case["input"], output=out, expected_output=exp, metadata=case.get("metadata"))
+                    scores.append({"name": v_res.name, "value": v_res.value, "comment": v_res.comment})
+                    v_step = {"status": "done", "judge": "verifier_judge", "value": v_res.value, "comment": v_res.comment}
+                    judge_steps.append(v_step)
+                    update_eval_run_progress(run_id=run_id, judge_steps=judge_steps, config=cfg)
+                    _emit_eval("judge_activity", v_step)
+                j_res = llm_judge_evaluator(input=case["input"], output=out, expected_output=exp, metadata=case.get("metadata"))
+                scores.append({"name": j_res.name, "value": j_res.value, "comment": j_res.comment})
+                j_step = {"status": "done", "judge": "llm_judge", "value": j_res.value, "comment": j_res.comment}
+                judge_steps.append(j_step)
+                update_eval_run_progress(run_id=run_id, judge_steps=judge_steps, config=cfg)
+                _emit_eval("judge_activity", j_step)
+
+            term_status, term_err = terminal_eval_status(out)
+            finish_eval_run(
+                run_id=run_id,
+                status=term_status,
+                error_message=term_err,
+                latency_seconds=latency_seconds,
+                sql_count=len(sql_queries),
+                tool_calls=tool_calls,
+                scores=scores,
+                judge_steps=judge_steps,
+                agent_progress=agent_progress,
+                agent_sqls=sql_queries,
+                final_answer=answer,
+                clarifications=clarifications,
+                config=cfg,
+            )
+            _emit_eval("eval_scores", {"scores": scores, "answer": answer})
+            if term_err:
+                _emit_eval("eval_warning", {"status": term_status, "error": term_err, "warnings": run_warnings})
+            _emit_eval("eval_finished", {"thread_id": tid, "run_id": run_id, "latency_seconds": latency_seconds})
+            buf.finish()
+        except Exception as exc:
+            err_msg = str(exc)
+            finish_eval_run(
+                run_id=run_id,
+                status="error",
+                latency_seconds=round(elapsed_ms / 1000.0, 2) if elapsed_ms else None,
+                sql_count=len(sql_queries),
+                tool_calls=tool_calls,
+                scores=scores,
+                judge_steps=judge_steps,
+                agent_progress=agent_progress,
+                agent_sqls=sql_queries,
+                final_answer=answer,
+                error_message=err_msg,
+                clarifications=clarifications,
+                config=cfg,
+            )
+            if not emitted_run_error:
+                buf.publish_run_event(
+                    json.dumps(
+                        {
+                            "run_id": run_id,
+                            "seq": len(buf.run_events) + 1,
+                            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                            "event_type": "error",
+                            "actor": "orchestrator",
+                            "ns": [],
+                            "payload": {"error": err_msg},
+                        }
+                    )
                 )
-                yield sse("agent_sql", {"sql": p.get("sql"), "ok": bool(p.get("ok")), "rows": (p.get("rows") or [])[:50], "error": p.get("error")})
-            elif et == "tool_call_started":
-                tool_calls += 1
-                yield sse("agent_progress", {"actor": ev.actor, "tool": p.get("tool")})
-            elif et == "clarification_requested":
-                interrupted = True
-                yield sse("agent_progress", {"actor": ev.actor, "clarification": p.get("question")})
-            elif et == "run_finished":
-                answer = str(p.get("answer") or "")
-                latency = float(p.get("latency_seconds") or 0.0)
-                interrupted = bool(p.get("interrupted", interrupted))
+            _emit_eval("eval_error", {"error": err_msg, "thread_id": tid, "run_id": run_id})
+            buf.finish(error=err_msg)
 
-        out = {
-            "answer": answer,
-            "sql_queries": sql_queries,
-            "interrupted": interrupted,
-            "tool_calls": tool_calls,
-            "latency_seconds": latency,
-        }
+    threading.Thread(target=_eval_worker, name=f"eval-{run_id}", daemon=True).start()
 
-        eval_fns = [
-            sql_execution_match,
-            semantic_layer_compliance,
-            guardrail_read_only_check,
-            tier_d_behavior_check,
-            trajectory_efficiency,
-        ]
-        scores = []
-        for fn in eval_fns:
-            res = fn(input=case["input"], output=out, expected_output=exp, metadata=case.get("metadata"))
-            scores.append({"name": res.name, "value": res.value, "comment": res.comment})
-
-        if req.with_llm_judge and case["tier"] in ("C", "D"):
-            yield sse("judge_activity", {"status": "running", "message": f"Running LLM & Verifier Judge for Tier {case['tier']}..."})
-            if case["tier"] == "C":
-                v_res = verifier_judge_evaluator(input=case["input"], output=out, expected_output=exp, metadata=case.get("metadata"))
-                scores.append({"name": v_res.name, "value": v_res.value, "comment": v_res.comment})
-                yield sse("judge_activity", {"status": "done", "judge": "verifier_judge", "value": v_res.value, "comment": v_res.comment})
-            j_res = llm_judge_evaluator(input=case["input"], output=out, expected_output=exp, metadata=case.get("metadata"))
-            scores.append({"name": j_res.name, "value": j_res.value, "comment": j_res.comment})
-            yield sse("judge_activity", {"status": "done", "judge": "llm_judge", "value": j_res.value, "comment": j_res.comment})
-
-        yield sse("eval_scores", {"scores": scores, "answer": answer})
-        yield sse("eval_finished", {"thread_id": tid, "run_id": run_id, "latency_seconds": latency})
-
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(
+        _iter_buffer_sse(buf, "eval"),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

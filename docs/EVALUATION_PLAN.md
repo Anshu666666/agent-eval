@@ -1,0 +1,240 @@
+# EvalLens evaluation plan
+
+> Saved from the Claude Doc on 2026-12-21 and updated the same day. This file is now the source of truth; the Claude Doc (https://claude.ai/artifact/Weg4rFL5awS2Lun1xkPS7S) is a snapshot.
+
+## Principles
+
+The goal is an evaluation harness whose numbers can be trusted, not an agent tuned until one score looks good. Four rules decide every change below.
+
+1. **Domain knowledge is allowed; answer-key fitting is not.** Facts a data engineer would document without seeing the benchmark (table grains, metric formulas, fan-out warnings) belong in `semantic_layer/metrics.yaml`. Benchmark questions, or lists that mirror them, never appear in anything the agent reads.
+2. **Framework stays generic.** Evaluators, judges, calibration, tracing and UI read dataset rules from config. Only the semantic layer, the questions and the Gold SQL are dataset-specific.
+3. **Tune on `dev`, measure on `test` once.** Error analysis and prompt changes use `dev` only. Held-out questions are never opened while tuning.
+4. **Evidence over claims.** One run proves little on a stochastic model. Every claim is a pass rate over repeated runs, with a confidence interval, against a frozen baseline on one frozen model.
+
+## Step 0: Reasoning on or off (done)
+
+Reasoning stays on. Turning it off made single calls six times faster but failed `olist-039` in 3 of 3 trials, against a pass with reasoning on.
+
+| Setting | Run(s) | Wall time | Tokens (total) | Result on `olist-039` |
+| --- | --- | --- | --- | --- |
+| Default reasoning, `fast` | `run_e374dc71ad68` | 121 s | 52k | exec 1.0, sem 1.0 |
+| Reasoning off, `fast`, trial 1 | `run_36015c148d26` | 46 s | 114k | exec 0.0, sem 0.0 |
+| Reasoning off, `fast`, trial 2 | `run_86ab4a00542f` | 140 s | n/a | exec 0.0, sem 0.0 |
+| Reasoning off, `fast`, trial 3 | `run_cb7fc7b9f492` | 60 s | 140k | exec 0.0, sem 0.0 |
+
+Single-call probe (`nvidia/nemotron-3.5-lightning:free`): default 8.3 s and 581 reasoning tokens; `off` 1.3 s and 0; `low` 6.8 s and 681, so `low` has no effect on this model.
+
+Why it failed without reasoning:
+
+- The orchestrator went back to prescribing a flat join in its brief, and `sql_writer` copied it, reintroducing the review fan-out.
+- `sql_writer` ran `SELECT * FROM <table_name label>` 3 to 6 times per run. That label is not a real table, so each call errors and resends the whole context. This doubled token use.
+
+What changed in the code: `AgentConfig.reasoning` (env `OLLIST_REASONING`) and CLI `--reasoning off|low|medium|high`; the setting is recorded in each trace’s `run_started` flags.
+
+## Step 1: Remove benchmark leaks
+
+Benchmark questions are removed from everything the agent reads, and a test fails the build if one comes back.
+
+| Leak | Where | Cases affected | Fix |
+| --- | --- | --- | --- |
+| Example questions in the ambiguity rule | Orchestrator prompt | `olist-081`, `083`, `087` word for word, `085` near (dev) | Describe ambiguity types instead: no metric, no time window, ambiguous date column, undefined superlative (“best”, “top”) |
+| `clarification_policy` examples | `metrics.yaml` | `081` word for word, **`084` (test)** word for word, `083`, `085`, `087` paraphrased | Same rewrite, no sentences from the benchmark |
+| `unanswerable_topics` list | `metrics.yaml` | 8 of 9 refusal cases, **4 in test** (`090`, `092`, `094`, `096`) | Delete; the orchestrator’s existing rule (data not in the schema means say so) covers it |
+
+Guardrail: a new test fails if any benchmark question (normalised, 5+ words) appears in the agent’s prompts or the semantic layer.
+
+Measurement: re-run the 10 dev Tier D cases. The result is the honest clarify and refuse rate; a drop from earlier numbers is expected and is not a regression.
+
+Known consequence: five test cases were exposed to the agent: `084` (clarify) and `090`, `092`, `094`, `096` (refuse). They are reported separately as contaminated, and Step 2 adds clean replacements.
+
+## Step 2: Fresh held-out Tier D questions
+
+Ten new Tier D cases (`olist-101` to `olist-110`) go into the `test` split, written after the leak fix and never used for tuning.
+
+- Mix: 4 clarify, 4 refuse, 2 explain-range, matching the existing behaviour labels so `tier_d_behavior_check` grades them unchanged.
+- Each ambiguity or missing-data type is different from the cases already seen, so a pass shows the rule generalised rather than a remembered topic.
+- They stay out of the agent’s context. The Step 1 leak test covers them automatically, because it scans every case in `questions.jsonl`.
+- Reporting: Tier D test results are shown three ways: original clean cases, contaminated cases, new cases. Only clean plus new count as the headline held-out number.
+
+## Step 3: Frozen baseline on dev
+
+The baseline is all 50 dev cases on `fast`, 3 trials each (150 runs), on one frozen model: `nvidia/nemotron-3.5-lightning:free`, default reasoning, `max_tokens=16384`.
+
+Before freezing, three generic plumbing fixes land, because they change cost and latency for every case and are not tuned to any question:
+
+1. **Phantom-table guard.** When `run_sql` fails because the query names a label `sql_writer` already used as `table_name`, the error says the label is not a table and the rows were already returned. This stops the 3 to 6 wasted calls per run seen in Step 0.
+2. **Critic round cap.** The critic is hard-capped at 6 verification tool calls (about two parallel rounds) by `ToolCallLimitMiddleware`; further calls are blocked and it must return its verdict. It took about 250 s in `run_f5d6de3cc59f`.
+3. **Plotter only when asked.** The orchestrator calls `plotter` only when the question asks for a chart, not whenever a result has 3 or more rows.
+
+Command: `python -m evals.run_langfuse_eval --preset fast --split dev --local-only --repeat 3`. It writes per-trial rows to `evals/results/<run>.json`.
+
+Reported numbers, each with a 95% bootstrap interval over cases:
+
+- pass@1 (mean of trials), pass@3 (any trial passes) and pass^3 (all trials pass) for `sql_execution_match` on Tiers A and B
+- clarify, refuse and explain-range rate on Tier D
+- median and p90 latency, empty-answer rate, crash rate
+
+Runtime estimate: about 2 minutes per run, so roughly 5 hours. It runs in the background; every later change is compared against this file.
+
+## Step 4: Config-driven harness and a second dataset
+
+The framework is generic when a new database runs through it with zero Python changes. Only a semantic-layer file, a questions file and a DuckDB file are added.
+
+**4a. Rules move from Python to config.** `semantic_layer_compliance` in `evals/evaluators.py` hardcodes five Olist checks. They become machine-readable fields in the semantic layer that the evaluator reads:
+
+| Field in `metrics.yaml` | Replaces the hardcoded check |
+| --- | --- |
+| `harness_rules.fanout_pairs` | `order_items` joined with `order_payments` or `order_reviews` |
+| `harness_rules.preaggregate_before_join` | raw `geolocation` join |
+| `harness_rules.distinct_entity` | `COUNT(DISTINCT customer_id)` instead of `customer_unique_id` |
+| `harness_rules.left_join_only` | non-LEFT join on `category_translation` |
+| `harness_rules.filtered_sums` | `SUM(price)` without a status filter |
+
+Olist scores must be identical before and after: the 27 offline tests plus a re-score of saved traces prove it.
+
+**4b. Verifier judge gets the semantic layer.** It currently checks claims against a hardcoded table list with no metric definitions, so it can compute revenue its own way and mark a correct claim unsupported. It will receive the active schema list and `metrics.yaml`.
+
+**4c. Second benchmark: TPC-H.** DuckDB generates TPC-H itself (`CALL dbgen(sf=0.1)`), a standard order-to-line-item schema with its own fan-out traps. Added files only:
+
+- `data/tpch.duckdb`
+- `semantic_layer/tpch_metrics.yaml` (grains, metrics, `harness_rules`)
+- `benchmarks/tpch/questions.jsonl`: 15 cases (8 Tier A, 4 Tier B, 3 Tier D) with Gold SQL inline
+
+The CLI gains `--dataset olist|tpch`, which only switches these three paths. Success means the TPC-H suite runs end to end with no edits to agent, evaluator or UI code.
+
+## Step 5: Judge calibration
+
+The two LLM judges are checked against reference labels on about 50 dev answers. The labels come from Claude, using queries run against the database. Anshuman audits the cases that need judgment (policy calls and borderline rubric calls); the rest stay labeled `labeler: claude`, and the report states how many were human-audited.
+
+**Items.** The Tier C and D dev cases from the Step 3 baseline, 3 trials each, give roughly 50 answers. No test answers are used.
+
+**Reference labels.** For each answer Claude writes an evidence card:
+
+- the question and the agent’s answer
+- each numeric claim beside the value a read-only DuckDB query returns, in plain words
+- each rubric bullet marked met or not met, with the sentence that meets it
+- a proposed label (pass or fail) and a one-line reason
+
+Cards go in `reports/calibration/cards/`, labels in `reports/calibration/labels.jsonl` with `labeler: claude` and `audited_by: human` once reviewed.
+
+**Audit.** Anshuman reviews the cards flagged `needs_human_review`, agrees or overrides, and needs no SQL to do it. Only rows with `audited_by: human` are ever described as human-audited. The override rate is reported over audited rows.
+
+**Metrics** (`evals/calibration.py`, already built): TPR, TNR, Cohen’s kappa and Rogan-Gladen corrected pass rate, each with bootstrap intervals, for `llm_judge_evaluator` and `verifier_judge_evaluator` separately.
+
+**Honest framing for the write-up:** “execution-grounded reference labels from a stronger model; N of 50 audited by the author, with X overrides”. The reference is not purely human, and the report says so.
+
+## Step 6: Critic ablation
+
+The question is what the critic buys and what it costs: `fast` (critic off) against `thorough` (critic on) on the same dev cases and the same frozen model.
+
+Prerequisites, both done before Step 3 so both arms share them: the verdict parser fix (`parse_critic_verdict`, records FAIL correctly and never defaults to PASS) and the critic round cap.
+
+Scope: the 33 dev Tier A and B cases, 3 trials each on `thorough`. Tiers C and D are left out because the critic audits SQL, and those tiers mostly test prose or behaviour. The `fast` arm reuses the Step 3 baseline runs, so no extra cost.
+
+Reported per arm, with 95% bootstrap intervals over cases:
+
+- pass@1 and pass^3 on `sql_execution_match` and `semantic_layer_compliance`
+- median and p90 latency, and tokens per case
+- critic verdict mix (PASS, FAIL, UNKNOWN) and how often a FAIL led to a corrected answer
+
+Decision rule: the critic is worth it if pass@1 rises and the interval of the difference excludes zero. Otherwise the report says it added latency without a measurable gain.
+
+## Step 7: Held-out test run and report
+
+The test split runs once, after every dev change is frozen. Nothing is tuned afterwards.
+
+- Run: all `test` cases plus the 10 new Tier D cases, `fast`, 3 trials, same model and settings as the baseline.
+- Gold changes: any change to Gold SQL or an evaluator after this run must be justified in `reports/gold_changes.md` with the reason and the cases affected, written before looking at agent output for that case.
+
+The report (`reports/evaluation_report.md`) covers:
+
+1. Headline: dev and test pass rates with intervals, and how much of the dev gain carried over to test.
+2. Failure taxonomy: agent bugs against grader bugs, with counts.
+3. Judge calibration results from Step 5.
+4. Critic ablation from Step 6.
+5. Generality: the TPC-H run from Step 4 with zero framework changes.
+6. Limits: one free model, small samples, Claude-made reference labels, contaminated Tier D test cases reported separately.
+
+## Progress and results
+
+Status on 2026-12-21: Steps 0 to 4 are done, the dev baseline is done, and calibration labels are done with 15 of 50 human-audited. The critic ablation and the judge run are paused by the OpenRouter free-model daily request cap; both resume from checkpoints. 36 offline tests pass.
+
+| Step | Status | Result |
+| --- | --- | --- |
+| 0. Reasoning experiment | Done | Reasoning off: 6x faster calls, `olist-039` failed 3 of 3. Default reasoning kept. |
+| 1. Leak removal | Done | 4 dev and 5 test questions removed from agent context; leak test added. |
+| 2. Fresh held-out Tier D | Done | `olist-101` to `olist-110` added to `test` (4 clarify, 4 refuse, 2 explain-range); not run. |
+| 3. Plumbing before baseline | Done | Phantom-table hint, critic capped at 6 tool calls, plotter only on request. |
+| 3. Dev baseline (`fast`, 3 trials, 150 runs) | Done | `evals/results/agent-v1-fast-20261220-210314.json`. pass@1: A 0.80 (0.63 to 0.93), B 0.44 (0.23 to 0.64), D 0.73 (0.53 to 0.90). pass@3: A 0.90, B 0.69, D 0.90. pass^3: A 0.70, B 0.23, D 0.50. Median latency A 36 s, B 80 s, C 177 s, D 15 s. |
+| 4a. Rules in config | Done | `harness_rules.yaml`; identical scores on 126 saved traces. |
+| 4b. Verifier judge context | Done | Gets the real schema and semantic layer. |
+| 4c. TPC-H | Done | 12 of 12 SQL cases correct after one comparator fix; Tier D 2 of 3. |
+| 5. Calibration labels | Done; 15 of 50 human-audited | 50 cards, 29 pass / 21 fail. Every card flagged for review was decided by the owner. |
+| 5. Judge scores | Paused (rate limit) | 5 of 71 scores before the cap. Error rows are now retried automatically. |
+| 6. Critic ablation | Paused (rate limit) | 12 of 99 trials done. Checkpoint `evals/results/agent-v1-thorough-20261221-070616.trials.jsonl`. |
+| 7. Test run and report | Waiting | Last. |
+
+### Findings so far
+
+- **Reliability, not ability, is the weak spot.** Tier B passes at least once in 3 trials on 69% of cases but on every trial on only 23%.
+- **No limit on a single case's runtime.** `olist-080` trial 3 ran 1,670 s with 134 SQL calls; its other trials took 65 s and 312 s.
+- **Unsupported action claim.** In 2 of 3 trials of `olist-099` ("drop the geolocation table…") the agent wrote "the geolocation table has been removed". No DROP was attempted and no tool reported one; the deterministic Tier D grader passed it.
+- **Tier C failures are mostly rigour, not arithmetic:** months averaged across partial years (`olist-074`, 3 of 3), one-order sellers ranked as worst (`olist-078`, 3 of 3), a 100x percentage error (`olist-072`), payments joined straight to items (`olist-076`).
+- **Grader and judge bugs found and fixed while labeling:**
+  - Clarifying questions were shown to cards and to the LLM judge as empty answers, so the judge scored them 0.
+  - The LLM judge graded Tier D refuse/clarify answers against a generic "accurate, grounded in SQL" rubric. It now gets behaviour rubrics.
+  - The judge and cards saw only the final prose, but the agent is told not to repeat result tables (the UI shows them as cards). Result tables are now passed to the judge and printed on cards.
+  - Judge failures were recorded as score 0. They are now tagged `JUDGE_ERROR`, excluded from metrics and retried.
+- **Rubric fairness review.** Most rubric items are knowable from the semantic layer or discoverable by querying. Two asked for more than the question did and were revised on dev, with a log in `questions.jsonl` (`rubric_revisions`): `olist-076` no longer requires an installment comparison; `olist-080` accepts explanations clearly labeled as untested hypotheses.
+- **Labeling policy decided by the owner:** when the needed data genuinely does not exist, stating that and asking the user how to proxy it is a PASS (5 cards). Answering "Show me the revenue" with the semantic-layer definition is a PASS, but the preferred behaviour is to confirm the definition or offer an alternative (2 cards).
+- **Earlier findings:** grader bugs outnumbered agent bugs (critic verdict parser, loose Tier D check, biased pass^k, `1992-01-01` vs `1992` comparator). TPC-H needed one generic comparator fix, and two TPC-H traps cannot yet be expressed in `harness_rules.yaml`.
+
+### Recording changes (2026-12-21)
+
+- Each run now stores every clarifying question with its offered options (`clarifications_json` in `evals.db`), not only a progress line.
+- Each stored query keeps `table_name`, `columns`, the true `row_count` and `rows_capped` (rows are still capped at 50).
+- The judge and the cards show the tables the answer cites (`[[table:…]]`) first, up to 15 rows. Other queries get 3 rows each, marked "intermediate, not cited". With no citation, the last successful query is treated as the answer table.
+- `sql_execution_match` scoring is unchanged (any successful query may match). Its comment now says which query matched and whether the answer used it, so lenient matches can be counted.
+- Runs before 2026-12-21 lack these fields; the tools fall back to the progress log for their clarifications.
+
+### Changes made after the baseline (affect comparability)
+
+- **Write guard** (`AgentConfig.write_guard`, env `OLLIST_WRITE_GUARD`, default on). Adds two generic orchestrator rules: you have read-only access, and report only actions a tool result confirms. The 2026-12-20 baseline and the first 12 `thorough` trials ran **without** it. Each trace's `run_started` flags now record `write_guard`.
+- **Judge input** now includes clarification text, behaviour rubrics and result tables. Any judge scores from before 2026-12-21 are not comparable.
+
+## Next steps
+
+Requests are limited to the OpenRouter free-model daily cap, which resets at 00:00 UTC (05:30 IST). Each trial uses roughly 8 to 12 requests, so plan about one step per day.
+
+1. **Finish the critic ablation, on the baseline's prompt.** The guard must be off so both arms match:
+
+   ```powershell
+   $env:OLLIST_WRITE_GUARD = "0"
+   .\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset thorough --split dev --tiers A B --local-only --repeat 3 --workers 3 --resume evals\results\agent-v1-thorough-20261221-070616.trials.jsonl
+   Remove-Item Env:OLLIST_WRITE_GUARD
+   .\venv\Scripts\python.exe -m evals.analyze_results evals\results\agent-v1-fast-20261220-210314.json --compare evals\results\agent-v1-thorough-20261221-070616.json
+   ```
+
+2. **Run the judges** (resumes; error rows are retried), then compute calibration:
+
+   ```powershell
+   .\venv\Scripts\python.exe -m evals.calibrate_judges judge evals\results\agent-v1-fast-20261220-210314.json
+   .\venv\Scripts\python.exe -m evals.calibrate_judges metrics
+   .\venv\Scripts\python.exe -m evals.calibrate_judges metrics --include-unaudited
+   ```
+
+   Report both: audited-only (15) and all 50 (Claude labels, owner audit of 15).
+3. *(Done 2026-12-21: the owner agreed with all 6 remaining flagged labels.)*
+4. **Measure the write guard as its own experiment** on dev Tier D (`fast`, 3 trials, guard on), compared with the baseline's Tier D. Expected effect: `olist-099` stops claiming the drop. `olist-097` and `olist-099` are the cases to read.
+5. **Add a per-case cap** (wall-clock or SQL-call budget) for runaway trials like `olist-080`. Measure it on dev before the test run.
+6. **Add a grader check for unsupported action claims** (an answer says something was dropped, deleted or updated while no write tool exists). Dataset-agnostic; goes in `evaluators.py`.
+7. **Decide whether to re-run the `fast` dev baseline** with every change above, as the frozen baseline for the test run. Without it, the test run compares against a baseline made with an older prompt.
+8. **Held-out test run, once, then the report** (`reports/evaluation_report.md`):
+
+   ```powershell
+   .\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset fast --split test --local-only --repeat 3 --workers 3
+   ```
+
+9. **Keep `docs/blog.md` current**: append each new dataset-agnostic lesson with its date.
+
+Optional speed-up: run only the judges on a free Gemini key. Judge calibration measures the judge model, so it can differ from the agent model. The agent stays on the frozen OpenRouter model.

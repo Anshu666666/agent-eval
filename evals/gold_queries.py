@@ -310,9 +310,9 @@ GOLD_SQL_AB: dict[str, str] = {
     "olist-051": (
         "WITH seller_orders AS (SELECT DISTINCT oi.seller_id, o.order_id, CASE WHEN o.order_delivered_customer_date <= o.order_estimated_delivery_date THEN 1.0 ELSE 0.0 END AS on_time "
         "FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL), "
-        "seller_perf AS (SELECT seller_id, COUNT(*) AS delivered_orders, ROUND(AVG(on_time), 4) AS on_time_rate FROM seller_orders GROUP BY seller_id HAVING COUNT(*) >= 50), "
+        "seller_perf AS (SELECT seller_id, ROUND(AVG(on_time), 4) AS on_time_rate FROM seller_orders GROUP BY seller_id HAVING COUNT(*) >= 50), "
         "seller_rev AS (SELECT oi.seller_id, ROUND(SUM(oi.price), 2) AS revenue FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.order_status NOT IN ('canceled', 'unavailable') GROUP BY oi.seller_id) "
-        "SELECT sp.seller_id, sp.delivered_orders, sp.on_time_rate, sr.revenue FROM seller_perf sp JOIN seller_rev sr ON sp.seller_id = sr.seller_id ORDER BY sp.on_time_rate ASC LIMIT 5"
+        "SELECT sp.seller_id, sp.on_time_rate, sr.revenue FROM seller_perf sp JOIN seller_rev sr ON sp.seller_id = sr.seller_id ORDER BY sp.on_time_rate ASC LIMIT 5"
     ),
     "olist-052": (
         "WITH order_rev AS (SELECT o.order_id, SUM(oi.price) AS revenue FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.order_status NOT IN ('canceled', 'unavailable') GROUP BY o.order_id), "

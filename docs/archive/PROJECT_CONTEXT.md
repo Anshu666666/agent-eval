@@ -1,6 +1,6 @@
 # Project Context: Olist Analytics Agent + Evals Portfolio Project
 
-> Handoff document. Put this in the repo root (or merge into `CLAUDE.md`) so Claude Code has the full context of the planning conversation.
+> **Claude Code handoff:** To save context window, start with [`CLAUDE.md`](../../CLAUDE.md) and read only the relevant topic file in [`docs/context/`](../context/). This document is kept as the full planning archive.
 
 ---
 
