@@ -223,6 +223,6 @@ independently of the code that wrote it. *(2026-12-21.)*
 **3.9 Hand-check every disagreement when you introduce a grader.** The first version of the answer-value check
 disagreed with the old SQL check on 4 of 98 answers. Hand-checking found 2 real catches and 2 false fails (column
 order; correct values that were only in the prose). The fix then created a false pass: the prose listed the 14 right
-states plus 9 wrong ones. Only after rule "states every gold row and no non-gold row" did all 3 remaining
+states plus 8 wrong ones. Only after rule "states every gold row and no non-gold row" did all 3 remaining
 disagreements check out as correct. A new grader is a hypothesis until its disagreements with the old one have been
 read one by one. *(2026-12-21.)*
