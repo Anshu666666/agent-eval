@@ -869,3 +869,37 @@ def test_answer_value_match_column_order_and_wrong_extras(monkeypatch):
     assert score(full, "[[table:t]] PB R$216.34 (531 orders); AP R$198.15 (68 orders).") == 1.0
     # Prose lists the qualifying ones plus a wrong extra (olist-055 trial 3): fail.
     assert score(full, "[[table:t]] PB 216.34 531; AP 198.15 68; SP 125.57 41,125.") == 0.0
+
+
+def test_chat_model_retries_empty_provider_body(monkeypatch):
+    """An empty/non-JSON provider reply is retried instead of crashing the whole agent run."""
+    import json as _json
+
+    from langchain_core.outputs import ChatGeneration, ChatResult
+    from langchain_core.messages import AIMessage
+    from langchain_openai import ChatOpenAI
+
+    import agent.config as config_mod
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(config_mod.time, "sleep", lambda s: None)
+    calls = {"n": 0}
+
+    def flaky_generate(self, *a, **k):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise _json.JSONDecodeError("Expecting value", "", 0)
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(content="ok"))])
+
+    monkeypatch.setattr(ChatOpenAI, "_generate", flaky_generate)
+    model = config_mod.build_chat_model(config_mod.AgentConfig())
+    assert model.invoke("hi").content == "ok"
+    assert calls["n"] == 3
+
+    calls["n"] = -10  # always fails within the retry budget -> error surfaces
+    try:
+        model.invoke("hi")
+    except _json.JSONDecodeError:
+        pass
+    else:
+        raise AssertionError("persistent empty bodies must still raise")
