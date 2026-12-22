@@ -232,3 +232,12 @@ agent step and one scored line per finished trial, flushed immediately, so a sta
 seconds instead of in a summary hours later. Also stop the run after a few failures in a row: once a daily cap is hit
 every later trial fails too, and an earlier run burned 87 of 99 scheduled trials as crashes before anyone noticed.
 Unstarted trials stay unrecorded, so resume picks them up. *(2026-12-22.)*
+
+**6.12 Get the stack trace before you fix a crash, and check whether crashes share a cause.** Runs kept dying
+with "Expecting value: line 1 column 1", which reads like an empty reply from the model provider, so a retry was
+added. Crashes continued. Lining up the trace files showed that every one of 17 crashes came right after a sub-agent
+hit its tool-call limit, and the traceback pointed at the harness itself: it parsed every tool result as JSON, but
+a blocked call returns plain text. One earlier crash blamed on an "API error" was the same bug. Two habits follow:
+record a traceback tail with every crash, and before calling crashes "infrastructure noise", check whether they
+cluster on one code path. Crashes that cluster are a bug, and silently dropping them biases the results toward the
+easy cases. *(2026-12-22.)*
