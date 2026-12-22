@@ -27,6 +27,7 @@ import os
 import sys
 import threading
 import time
+import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 
@@ -506,8 +507,13 @@ def run_experiment_preset(
             try:
                 out = run_single_case(case, cfg, preset_name=preset_name, label=label)
             except Exception as exc:  # keep long batches alive; the failure is recorded
+                # Keep where it failed, not just the message: a bare "Expecting value" hid
+                # that every crash came from one code path.
+                tb = traceback.format_exc()
+                print(f"[eval] {label} traceback (last frames):\n{tb[-2500:]}", flush=True)
                 row = {"case_id": case["id"], "tier": case["tier"], "split": case.get("split"),
-                       "trial": trial, "status": "crashed", "error": str(exc)[:500], "scores": {}}
+                       "trial": trial, "status": "crashed", "error": str(exc)[:500],
+                       "traceback_tail": tb[-1500:], "scores": {}}
                 with rows_lock:
                     counter["crashed"] += 1
                     item_rows.append(row)

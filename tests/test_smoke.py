@@ -869,3 +869,18 @@ def test_answer_value_match_column_order_and_wrong_extras(monkeypatch):
     assert score(full, "[[table:t]] PB R$216.34 (531 orders); AP R$198.15 (68 orders).") == 1.0
     # Prose lists the qualifying ones plus a wrong extra (olist-055 trial 3): fail.
     assert score(full, "[[table:t]] PB 216.34 531; AP 198.15 68; SP 125.57 41,125.") == 0.0
+
+
+def test_blocked_tool_call_text_is_not_parsed_as_a_query():
+    """Middleware may answer a tool call with plain text (a tool-call limit, an unknown tool).
+    That must be recorded as 'no query ran', not crash the run (17 thorough trials crashed so)."""
+    import inspect
+
+    import agent.orchestrator as orch
+
+    assert orch._tool_json('{"ok": true, "rows": []}') == {"ok": True, "rows": []}
+    assert orch._tool_json("Tool call limit exceeded. Do not make additional tool calls.") is None
+    assert orch._tool_json("Error: run_sql is not a valid tool, try one of [ls, task].") is None
+    assert orch._tool_json("") is None
+    assert orch._tool_json("[1, 2]") is None
+    assert "json.loads(content_str)" not in inspect.getsource(orch.stream_agent)

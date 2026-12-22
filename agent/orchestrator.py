@@ -256,6 +256,19 @@ def build_agent(
     return agent, ckpt, mem_store
 
 
+def _tool_json(content: str) -> dict[str, Any] | None:
+    """Parse a tool's JSON result; None when the tool did not run.
+
+    Middleware can answer a tool call with plain text instead of the tool's output,
+    e.g. "Tool call limit exceeded..." from ToolCallLimitMiddleware. Treating that as
+    JSON crashed every run in which the critic hit its limit."""
+    try:
+        obj = json.loads(content)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
 def _actor_from_ns(ns: tuple[str, ...]) -> str:
     if not ns:
         return "orchestrator"
@@ -667,7 +680,8 @@ def stream_agent(
                                 preview_str = content_str[:2000]
                                 parsed_plot: dict[str, Any] | None = None
                                 if tname == "create_plotly_chart":
-                                    parsed_plot = json.loads(content_str)
+                                    parsed_plot = _tool_json(content_str)
+                                if parsed_plot is not None:
                                     preview_obj = {
                                         k: v for k, v in parsed_plot.items() if k != "html"
                                     }
@@ -703,8 +717,10 @@ def stream_agent(
                                         ns=ns,
                                         payload=plot_payload,
                                     )
-                                if tname == "run_sql":
-                                    parsed = json.loads(content_str)
+                                # A blocked call (e.g. the critic's tool-call limit) returns plain
+                                # text, not the tool's JSON: no query ran, so record nothing.
+                                parsed = _tool_json(content_str) if tname == "run_sql" else None
+                                if parsed is not None:
                                     if tc_id:
                                         parsed["tool_call_id"] = tc_id
                                     if tool_parent_id:
@@ -794,7 +810,17 @@ def stream_agent(
             write_keys=err_write_keys,
             config=cfg,
         )
-        yield recorder.emit("error", payload={"error": str(exc), "elapsed_ms": elapsed_ms})
+        import traceback as _tb
+
+        yield recorder.emit(
+            "error",
+            payload={
+                "error": str(exc),
+                "error_type": type(exc).__name__,
+                "traceback_tail": _tb.format_exc()[-3000:],
+                "elapsed_ms": elapsed_ms,
+            },
+        )
         raise
 
 
