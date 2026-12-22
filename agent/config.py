@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 import os
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from dotenv import load_dotenv
@@ -94,39 +92,6 @@ class AgentConfig:
     recursion_limit: int = 50
 
 
-class _RetryingChatOpenAI(ChatOpenAI):
-    """ChatOpenAI that retries a provider reply with an empty or non-JSON body.
-
-    Free OpenRouter endpoints sometimes return such a body; the OpenAI SDK raises
-    json.JSONDecodeError and does not retry it, which kills a whole agent run. Retrying
-    the same request changes nothing the agent sees, so measurements stay comparable."""
-
-    _empty_body_retries: int = 3
-
-    def _generate(self, *args, **kwargs):
-        for attempt in range(self._empty_body_retries + 1):
-            try:
-                return super()._generate(*args, **kwargs)
-            except json.JSONDecodeError:
-                if attempt == self._empty_body_retries:
-                    raise
-                time.sleep(2 * (attempt + 1))
-
-    def _stream(self, *args, **kwargs):
-        for attempt in range(self._empty_body_retries + 1):
-            started = False
-            try:
-                for chunk in super()._stream(*args, **kwargs):
-                    started = True
-                    yield chunk
-                return
-            except json.JSONDecodeError:
-                # Only safe to retry before anything reached the caller.
-                if started or attempt == self._empty_body_retries:
-                    raise
-                time.sleep(2 * (attempt + 1))
-
-
 def build_chat_model(config: AgentConfig) -> ChatOpenAI:
     """Construct a ChatOpenAI instance pointed at OpenRouter."""
     api_key = os.getenv("OPENROUTER_API_KEY")
@@ -143,7 +108,7 @@ def build_chat_model(config: AgentConfig) -> ChatOpenAI:
         extra_body["reasoning"] = {"effort": reasoning}
     elif reasoning:
         raise ValueError(f"Unknown reasoning setting {config.reasoning!r}; use off|low|medium|high.")
-    return _RetryingChatOpenAI(
+    return ChatOpenAI(
         model=config.model_name,
         api_key=api_key,
         base_url=base_url,
