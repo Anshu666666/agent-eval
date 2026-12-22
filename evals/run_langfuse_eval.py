@@ -26,6 +26,7 @@ from pathlib import Path
 import os
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 
@@ -127,14 +128,26 @@ def sync_golden_dataset(
     return client.get_dataset(dataset_name)
 
 
-def run_single_case(item: Any, cfg: AgentConfig, *, preset_name: str = "fast") -> dict[str, Any]:
-    """Execute one eval item through `stream_agent`, persist to evals.db, and return structured outputs."""
+def run_single_case(
+    item: Any, cfg: AgentConfig, *, preset_name: str = "fast", label: str | None = None
+) -> dict[str, Any]:
+    """Execute one eval item through `stream_agent`, persist to evals.db, and return structured outputs.
+
+    Prints one line per agent step (tool call, SQL result, clarification) so a long
+    run shows where it is and a stall or failure is visible as it happens."""
     inp, exp, meta = _extract_item_fields(item)
     exp_dict = exp if isinstance(exp, dict) else {}
     case_id = str(meta.get("case_id") or (item.get("id") if isinstance(item, dict) else "case"))
     tier = str(meta.get("tier") or (item.get("tier") if isinstance(item, dict) else "A"))
     split = meta.get("split") or (item.get("split") if isinstance(item, dict) else None)
-    print(f"[eval] Running {case_id}...", flush=True)
+    tag = label or case_id
+    started = time.monotonic()
+
+    def _step(msg: str) -> None:
+        print(f"  [{tag} {time.monotonic() - started:5.0f}s] {msg}", flush=True)
+
+    if label is None:  # the local batch loop prints its own numbered "Running" line
+        print(f"[eval] Running {tag}...", flush=True)
     question = inp.get("question") if isinstance(inp, dict) else str(inp)
 
     run_id = f"run_{uuid.uuid4().hex[:12]}"
@@ -183,16 +196,23 @@ def run_single_case(item: Any, cfg: AgentConfig, *, preset_name: str = "fast") -
             p = ev.payload or {}
             if ev.event_type == "sql_executed":
                 sql_queries.append(p)
+                if p.get("ok", True) and not p.get("error"):
+                    _step(f"sql #{len(sql_queries)} ok, {p.get('row_count', '?')} rows")
+                else:
+                    _step(f"sql #{len(sql_queries)} FAILED: {str(p.get('error'))[:120]}")
             elif ev.event_type == "tool_call_started":
                 tool_calls += 1
                 agent_progress.append(f"{ev.actor}: {p.get('tool')}" if p.get("tool") else ev.actor)
+                _step(f"step {tool_calls}: {ev.actor} -> {p.get('tool') or '?'}")
             elif ev.event_type == "plot_generated":
                 plot_count += 1
                 agent_progress.append(f"{ev.actor}: create_plotly_chart")
+                _step("chart generated")
             elif ev.event_type == "clarification_requested":
                 interrupted = True
                 clarifications.append({"question": p.get("question"), "options": p.get("options") or []})
                 agent_progress.append(f"clarify: {p.get('question')}")
+                _step(f"asked to clarify: {str(p.get('question'))[:120]}")
             elif ev.event_type == "run_finished":
                 answer = str(p.get("answer") or "")
                 elapsed_ms = float(p.get("elapsed_ms") or 0.0)
@@ -293,6 +313,7 @@ def run_experiment_preset(
     workers: int = 1,
     resume: str | None = None,
     dry_run: bool = False,
+    max_consecutive_failures: int = 3,
     with_llm_judge: bool = False,
     max_concurrency: int = 2,
     local_only: bool = False,
@@ -454,23 +475,44 @@ def run_experiment_preset(
             print(f"[eval] dry run: would run {len(schedule)} trial(s) over {len(remaining)} case(s); nothing executed.")
             return {"mode": "dry_run", "checkpoint": ckpt_path.name, "done": len(done),
                     "to_run": len(schedule), "first": [f"{c['id']}#t{t}" for c, t in schedule[:5]]}
-        counter = {"n": len(done)}
+        counter = {"n": len(done), "finished": len(done), "failed_in_a_row": 0, "crashed": 0, "passed": 0}
         rows_lock = threading.Lock()
+        # Stop early when trials keep failing (e.g. the provider's daily cap): every later
+        # trial would crash too, and crashed trials are retried on --resume anyway.
+        stop = threading.Event()
+        run_t0 = time.monotonic()
+
+        def _note_finished(case_id: str, trial: int, failed: bool, line: str) -> None:
+            with rows_lock:
+                counter["finished"] += 1
+                counter["failed_in_a_row"] = counter["failed_in_a_row"] + 1 if failed else 0
+                n_fin, n_row = counter["finished"], counter["failed_in_a_row"]
+                mins = (time.monotonic() - run_t0) / 60
+            print(f"[done {n_fin}/{total} | {mins:.1f} min | crashed {counter['crashed']}] "
+                  f"{case_id} t{trial}: {line}", flush=True)
+            if max_consecutive_failures and n_row >= max_consecutive_failures and not stop.is_set():
+                stop.set()
+                print(f"[eval] STOPPING: {n_row} trials failed in a row (last: {line}). "
+                      f"Finished trials are saved; resume later with --resume {ckpt_path}", flush=True)
 
         def _run_one(case: dict[str, Any], trial: int) -> None:
+            if stop.is_set():
+                return  # not recorded, so --resume schedules it again
             with rows_lock:
                 counter["n"] += 1
                 idx = counter["n"]
-            print(f"[{idx}/{total}] Running {case['id']} (Tier {case['tier']}, trial {trial}/{repeat})...", flush=True)
+            label = f"{case['id']} t{trial}"
+            print(f"[{idx}/{total}] Running {label} (Tier {case['tier']}, trial {trial}/{repeat})...", flush=True)
             try:
-                out = run_single_case(case, cfg, preset_name=preset_name)
+                out = run_single_case(case, cfg, preset_name=preset_name, label=label)
             except Exception as exc:  # keep long batches alive; the failure is recorded
-                print(f"[eval] {case['id']} trial {trial} crashed: {exc}", flush=True)
                 row = {"case_id": case["id"], "tier": case["tier"], "split": case.get("split"),
                        "trial": trial, "status": "crashed", "error": str(exc)[:500], "scores": {}}
                 with rows_lock:
+                    counter["crashed"] += 1
                     item_rows.append(row)
                     append_checkpoint_line(ckpt_path, row)
+                _note_finished(case["id"], trial, True, f"CRASHED: {str(exc)[:200]}")
                 return
             evals: list[Any] = []
             for fn in evaluators:
@@ -511,6 +553,14 @@ def run_experiment_preset(
             with rows_lock:
                 item_rows.append(row)
                 append_checkpoint_line(ckpt_path, row)
+            score_txt = " ".join(
+                f"{k}={v:.2f}" if isinstance(v, (int, float)) else f"{k}={v}" for k, v in row["scores"].items()
+            )
+            _note_finished(
+                case["id"], trial, term_status == "error",
+                f"{term_status} in {row['latency_s']:.0f}s, {row['sql_count']} sql | {score_txt}"
+                + (f" | {term_err}" if term_err else ""),
+            )
 
         if workers <= 1:
             for case, trial in schedule:
@@ -538,6 +588,7 @@ def run_experiment_preset(
             "repeat": repeat,
             "split": split,
             "workers": workers,
+            "stopped_early": stop.is_set(),
             "checkpoint": ckpt_path.name,
             "items": item_rows,
         }
@@ -608,6 +659,13 @@ def main() -> None:
         help="Continue a stopped local run from its evals/results/<run>.trials.jsonl checkpoint. "
         "Pass the same preset/split/tiers/repeat flags as the original run.",
     )
+    parser.add_argument(
+        "--max-consecutive-failures",
+        type=int,
+        default=3,
+        help="Stop a local run after this many trials crash or error in a row (0 = never). "
+        "Saved trials are kept; continue with --resume.",
+    )
     parser.add_argument("--with-llm-judge", action="store_true", help="Enable LLM-as-a-Judge evaluator.")
     parser.add_argument("--max-concurrency", type=int, default=2)
     parser.add_argument(
@@ -632,11 +690,13 @@ def main() -> None:
             workers=args.workers,
             resume=args.resume,
             dry_run=args.dry_run,
+            max_consecutive_failures=args.max_consecutive_failures,
             with_llm_judge=args.with_llm_judge,
             max_concurrency=args.max_concurrency,
             local_only=args.local_only,
         )
-        print(json.dumps(res, indent=2))
+        # Per-trial rows were already printed as they finished; keep the final dump short.
+        print(json.dumps({k: v for k, v in res.items() if k != "items"}, indent=2))
 
 
 if __name__ == "__main__":

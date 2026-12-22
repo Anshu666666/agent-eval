@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -129,8 +130,12 @@ def run_judges(results: Path) -> None:
     CAL_DIR.mkdir(parents=True, exist_ok=True)
     JUDGE_SCORES.write_text("".join(json.dumps(r) + "\n" for r in kept), encoding="utf-8")
     done = {(r["run_id"], r["judge"]) for r in kept}
+    items = list(_cd_items(results))
+    total = sum(1 + (cases[it["case_id"]]["tier"] == "C") for it in items)
+    print(f"[judge] {len(done)} score(s) already saved, {total - len(done)} to go of {total}.", flush=True)
+    n, errors_in_a_row, t0 = len(done), 0, time.monotonic()
     with JUDGE_SCORES.open("a", encoding="utf-8") as fh:
-        for it in _cd_items(results):
+        for it in items:
             rec = get_eval_run(it["run_id"]) or {}
             case = cases[it["case_id"]]
             out = {
@@ -151,7 +156,16 @@ def run_judges(results: Path) -> None:
                        "value": res.value, "comment": res.comment}
                 fh.write(json.dumps(row) + "\n")
                 fh.flush()
-                print(it["case_id"], name, res.value)
+                n += 1
+                is_err = str(res.comment or "").startswith("JUDGE_ERROR")
+                errors_in_a_row = errors_in_a_row + 1 if is_err else 0
+                print(f"[judge {n}/{total} | {(time.monotonic() - t0) / 60:.1f} min] {it['case_id']} "
+                      f"{it['run_id']} {name} = {res.value}" + (f"  ({str(res.comment)[:150]})" if is_err else ""),
+                      flush=True)
+                if errors_in_a_row >= 3:
+                    print("[judge] STOPPING: 3 judge errors in a row (likely the API cap). Saved scores are "
+                          "kept; error rows are retried on the next run.", flush=True)
+                    return
 
 
 def metrics(include_unaudited: bool, threshold: float) -> None:

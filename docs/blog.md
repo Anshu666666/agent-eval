@@ -119,6 +119,13 @@ key gold values appear correctly in the final answer. *(2026-12-21, `olist-035`.
 **3.7 Empty answers are errors, not silent zeros.** A run that ends with no answer (truncation, a crash) should get
 a terminal error status and a warning in the trace, so it can't pass, or fail, quietly. *(2026-12-20.)*
 
+**3.9 Hand-check every disagreement when you introduce a grader.** The first version of the answer-value check
+disagreed with the old SQL check on 4 of 98 answers. Hand-checking found 2 real catches and 2 false fails (column
+order; correct values that were only in the prose). The fix then created a false pass: the prose listed the 14 right
+states plus 8 wrong ones. Only after rule "states every gold row and no non-gold row" did all 3 remaining
+disagreements check out as correct. A new grader is a hypothesis until its disagreements with the old one have been
+read one by one. *(2026-12-21.)*
+
 ## 4. LLM judges and calibration
 
 **4.1 The judge must see what the user saw.** The agent was told not to repeat result tables in its prose because
@@ -220,9 +227,8 @@ fields, older runs were backfilled from their trace files instead of re-run: 149
 first, update a run only if its trace matches what is already stored, make the backfill idempotent, and verify it
 independently of the code that wrote it. *(2026-12-21.)*
 
-**3.9 Hand-check every disagreement when you introduce a grader.** The first version of the answer-value check
-disagreed with the old SQL check on 4 of 98 answers. Hand-checking found 2 real catches and 2 false fails (column
-order; correct values that were only in the prose). The fix then created a false pass: the prose listed the 14 right
-states plus 8 wrong ones. Only after rule "states every gold row and no non-gold row" did all 3 remaining
-disagreements check out as correct. A new grader is a hypothesis until its disagreements with the old one have been
-read one by one. *(2026-12-21.)*
+**6.11 Long runs must report progress step by step and stop themselves when the provider fails.** Print one line per
+agent step and one scored line per finished trial, flushed immediately, so a stall or an error shows up within
+seconds instead of in a summary hours later. Also stop the run after a few failures in a row: once a daily cap is hit
+every later trial fails too, and an earlier run burned 87 of 99 scheduled trials as crashes before anyone noticed.
+Unstarted trials stay unrecorded, so resume picks them up. *(2026-12-22.)*

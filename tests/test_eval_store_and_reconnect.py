@@ -260,7 +260,7 @@ def test_local_runner_checkpoints_resumes_and_runs_in_parallel(monkeypatch, tmp_
     lock = threading.Lock()
     crash_on = {("olist-001", 2)}
 
-    def fake_run_single_case(case, cfg, *, preset_name="fast"):
+    def fake_run_single_case(case, cfg, *, preset_name="fast", **_kw):
         trial = sum(1 for c in state["calls"] if c == case["id"]) + 1
         with lock:
             state["calls"].append(case["id"])
@@ -303,3 +303,37 @@ def test_local_runner_checkpoints_resumes_and_runs_in_parallel(monkeypatch, tmp_
 
     with pytest.raises(ValueError, match="Checkpoint settings differ"):
         runner.run_experiment_preset("fast", resume=str(ckpt), tiers={"A"}, split="dev", local_only=True, repeat=3)
+
+
+def test_local_runner_stops_after_consecutive_failures_and_resumes(monkeypatch, tmp_path: Path):
+    """A provider cap makes every trial fail; the run must stop early, not burn the whole schedule."""
+    import evals.run_langfuse_eval as runner
+
+    _isolate_eval_db(monkeypatch, tmp_path)
+    results_dir = tmp_path / "results"
+    monkeypatch.setattr(runner, "__file__", str(tmp_path / "run_langfuse_eval.py"))
+    calls: list[str] = []
+    capped = {"on": True}
+
+    def fake_run_single_case(case, cfg, *, preset_name="fast", **_kw):
+        calls.append(case["id"])
+        if capped["on"]:
+            raise RuntimeError("429 free-models-per-day")
+        return {"run_id": f"run_{len(calls):012d}", "answer": "ok", "sql_queries": [],
+                "interrupted": False, "elapsed_ms": 1000.0, "tool_calls": 0, "agent_progress": []}
+
+    monkeypatch.setattr(runner, "run_single_case", fake_run_single_case)
+    kw = dict(tiers={"A"}, split="dev", local_only=True, repeat=1)
+
+    first = runner.run_experiment_preset("fast", workers=1, max_consecutive_failures=3, **kw)
+    assert first["stopped_early"] is True
+    assert len(calls) == 3, "sequential run must stop right after the 3rd failure in a row"
+
+    capped["on"] = False
+    calls.clear()
+    second = runner.run_experiment_preset(
+        "fast", workers=1, resume=str(results_dir / first["checkpoint"]), **kw
+    )
+    assert second["stopped_early"] is False
+    assert second["item_count"] == 20 and all(r["status"] != "crashed" for r in second["items"])
+    assert len(calls) == 20, "the 3 crashed trials and the 17 never started are all run on resume"
