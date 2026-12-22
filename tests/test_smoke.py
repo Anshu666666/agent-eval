@@ -884,3 +884,42 @@ def test_blocked_tool_call_text_is_not_parsed_as_a_query():
     assert orch._tool_json("") is None
     assert orch._tool_json("[1, 2]") is None
     assert "json.loads(content_str)" not in inspect.getsource(orch.stream_agent)
+
+
+def test_answer_value_match_rules_from_ablation_hand_check(monkeypatch):
+    """Each case below was a wrong verdict found by hand-checking grader disagreements (2026-12-22)."""
+    import evals.evaluators as ev
+
+    def grade(gold, answer, queries):
+        monkeypatch.setattr(ev, "_execute_gold_sql", lambda sql, db_path=None: gold)
+        return ev.answer_value_match(input={}, output={"answer": answer, "sql_queries": queries},
+                                     expected_output={"gold_sql": "SELECT 1"}).value
+
+    # Prose restates a result row with wrong numbers -> fail, even though the table is right.
+    gold = [["2018-07-30", 2030, 274389.78], ["2018-08-06", 1961, 275772.04]]
+    q = [{"ok": True, "table_name": "w", "rows": gold}]
+    bad = "| week | orders | revenue |\n|---|---|---|\n| 2018‑07‑30 | ~1 627 | ~$226 k |\n| 2018-08-06 | 1,961 | 275,772 |"
+    good = "| week | orders | revenue |\n|---|---|---|\n| 2018-07-30 | 2,030 | 274,390 |\n| 2018-08-06 | 1,961 | 275,772 |"
+    assert grade(gold, bad + " [[table:w]]", q) == 0.0
+    assert grade(gold, good + " [[table:w]]", q) == 1.0
+
+    # A gold 0 shown as "0.0%" agrees.
+    gold0 = [["credit_card", 0.159], ["boleto", 0.0]]
+    q0 = [{"ok": True, "table_name": "p", "rows": gold0}]
+    assert grade(gold0, "| type | share |\n|---|---|\n| credit_card | 15.9% |\n| boleto | 0.0% | [[table:p]]", q0) == 1.0
+
+    # Month buckets written without the day match their first-day gold dates.
+    goldm = [["2017-01-01", 120098.27], ["2017-02-01", 244959.35]]
+    qm = [{"ok": True, "table_name": "m", "rows": [["2017-01", 120098.27], ["2017-02", 244959.35]]}]
+    assert grade(goldm, "Monthly revenue [[table:m]]", qm) == 1.0
+
+    # Prose gives every count right; the cited table is a raw column whose bare values are not "extra rows".
+    goldh = [[1, 11424], [5, 57328]]
+    qh = [{"ok": True, "table_name": "h", "rows": [[5], [4], [1]]}]
+    assert grade(goldh, "Score 5: 57,328 reviews. Score 1: 11,424 reviews. [[table:h]]", qh) == 1.0
+
+    # A single value the table check accepts (137.41 vs gold 137.42) is accepted in the prose too.
+    assert grade([[137.42]], "AOV is **$137.41**. [[table:a]]",
+                 [{"ok": True, "table_name": "a", "rows": [[137.4077]]}]) == 1.0
+    # ...but the precision guard still rejects "0.0%" for 3.04%.
+    assert grade([[0.0304]], "Share is 0.0%. [[table:s]]", [{"ok": True, "table_name": "s", "rows": [[0.0304]]}]) == 0.0

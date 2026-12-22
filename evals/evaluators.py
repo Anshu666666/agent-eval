@@ -170,9 +170,48 @@ def _stated_in_prose(gold: float, numbers: list[tuple[float, float, str | None]]
         else:
             targets = [(c, val, half) for c in candidates]
         for g, p, h in targets:
-            if g != 0 and abs(p - g) <= h + 1e-9 and h / abs(g) <= max_rel:
+            if g != 0 and float(g).is_integer() and p == g:
+                return True  # an integer stated exactly ("Score 1"); the precision guard is for fractions
+            # Rounding interval widened by the same 0.5% relative tolerance the table check
+            # uses (_val_approx_equal), so "137.41" is not failed against a gold of 137.42 that
+            # the table check accepts. The precision guard (h / |g|) is unchanged.
+            if g != 0 and abs(p - g) <= h + 0.005 * abs(g) + 1e-9 and h / abs(g) <= max_rel:
                 return True
     return False
+
+
+_UNICODE_DASHES = re.compile(r"[\u2010\u2011\u2012\u2013\u2014\u2212]")
+_MONTH = re.compile(r"^(\d{4}-\d{2})(?:-01)?(?:[ T]00:00:00(?:\.0+)?)?$")
+
+
+def _clean_text(text: str) -> str:
+    """Prose as compared: no table pills, ASCII hyphens, digit groups joined ("1 627" -> "1627")."""
+    text = _TABLE_REF.sub(" ", text or "")
+    text = _UNICODE_DASHES.sub("-", text)
+    return re.sub(r"(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))", "", text)
+
+
+def _canon_value(v: Any) -> Any:
+    """Like _normalize_scalar, but a month bucket and its first day compare equal
+    ("2017-01" == "2017-01-01" == "2017-01-01T00:00:00"). answer_value_match only."""
+    v = _normalize_scalar(v)
+    if isinstance(v, str):
+        m = _MONTH.match(_UNICODE_DASHES.sub("-", v))
+        if m:
+            return f"{m.group(1)}-01"
+    return v
+
+
+def _canon_rows(rows: list[Any]) -> list[list[Any]]:
+    return [[_canon_value(v) for v in r] for r in rows]
+
+
+def _string_stated(value: str, low: str) -> bool:
+    s = str(value).lower()
+    if s in low:
+        return True
+    m = _MONTH.match(s)  # a month bucket may be written without its day
+    return bool(m) and s.endswith("-01") and m.group(1) in low
 
 
 _PROSE_TABLE_MAX_ROWS = 30
@@ -221,10 +260,53 @@ def _row_stated(row: list[Any], low: str, numbers: list[tuple[float, float, str 
                 continue
             if not _stated_in_prose(float(v), numbers):
                 return False
-        elif str(_normalize_scalar(v)).lower() not in low:
+        elif not _string_stated(str(_canon_value(v)), low):
             return False
         checked += 1
     return checked > 0
+
+
+_MD_ROW = re.compile(r"^\s*\|(.+)\|\s*$")
+
+
+def _prose_table_contradictions(gold: list[list[Any]], answer: str) -> list[str]:
+    """Keys of markdown-table rows in the prose that restate a gold row with wrong numbers.
+
+    A prose row is matched to a gold row by its first cell (e.g. the week or the state). It
+    contradicts the result when it shows numbers and none of them is a correct rendering of a
+    number in that gold row. Rows the prose leaves out are not penalised (the table card shows
+    them); extra derived columns are tolerated as long as one number agrees.
+    """
+    from decimal import Decimal
+
+    by_key: dict[str, list[float]] = {}
+    for row in gold:
+        nums = [float(v) for v in row if isinstance(v, (int, float, Decimal)) and not isinstance(v, bool)]
+        for v in row:
+            if isinstance(v, str) or not isinstance(v, (int, float, Decimal)):
+                key = str(_canon_value(v)).lower()
+                by_key.setdefault(key, nums)
+    bad: list[str] = []
+    for line in _clean_text(answer).splitlines():
+        m = _MD_ROW.match(line)
+        if not m:
+            continue
+        cells = [c.strip(" *_`~") for c in m.group(1).split("|")]
+        if not cells or set(cells[0]) <= set("-: "):
+            continue
+        key = str(_canon_value(cells[0])).lower()
+        gold_nums = by_key.get(key)
+        if gold_nums is None:
+            continue
+        shown = [n for c in cells[1:] for n in _prose_numbers(c.replace("$", ""))]
+        if not shown or not gold_nums:
+            continue
+        agrees = any(_stated_in_prose(g, shown) for g in gold_nums if g != 0) or (
+            any(g == 0 for g in gold_nums) and any(v == 0 for v, _, _ in shown)  # "0.0%" for a gold 0
+        )
+        if not agrees:
+            bad.append(cells[0])
+    return bad
 
 
 def _prose_covers_gold(gold: list[list[Any]], answer: str, answer_tables: list[dict[str, Any]] | None = None) -> bool:
@@ -234,14 +316,19 @@ def _prose_covers_gold(gold: list[list[Any]], answer: str, answer_tables: list[d
     where 14 qualify) from passing. Strings must appear verbatim (case-insensitive); non-zero numbers
     as a correct rounding (see _stated_in_prose).
     """
-    text = _TABLE_REF.sub(" ", answer or "")
+    text = _clean_text(answer)
     low = text.lower()
     numbers = _prose_numbers(text)
     if not all(_row_stated(row, low, numbers) for row in gold):
         return False
+    width = max((sum(v is not None for v in g) for g in gold), default=0)
     for q in answer_tables or []:
         for row in q.get("rows") or []:
-            if any(_table_covers_gold([g], [row]) for g in gold):
+            # Only rows comparable to a gold row can be a "wrong extra": a bare value such as
+            # a single review score from a raw column is not a claim about a gold row.
+            if sum(v is not None for v in row) < width:
+                continue
+            if any(_table_covers_gold(_canon_rows([g]), _canon_rows([row])) for g in gold):
                 continue  # this result row is one of the gold rows
             if _row_stated(list(row), low, numbers):
                 return False
@@ -284,8 +371,10 @@ def answer_value_match(
         return Evaluation(name=name, value=0.0, comment=f"JUDGE_ERROR: gold SQL failed: {exc}", data_type="NUMERIC")
 
     answer_tables = [queries[i] for i in primary]
+    g_canon = _canon_rows(gold_rows)
     table_ok = any(
-        _rows_approx_equal(gold_rows, q.get("rows") or []) or _table_covers_gold(gold_rows, q.get("rows") or [])
+        _rows_approx_equal(g_canon, _canon_rows(q.get("rows") or []))
+        or _table_covers_gold(g_canon, _canon_rows(q.get("rows") or []))
         for q in answer_tables
     ) or (len(answer_tables) > 1 and _multipart_sql_match(gold_rows, answer_tables))
     if not table_ok:
@@ -297,8 +386,14 @@ def answer_value_match(
                           comment=f"The answer's table(s) ({len(answer_tables)}) do not match gold ({len(gold_rows)} row(s)), nor does the prose.",
                           data_type="NUMERIC")
     if len(gold_rows) != 1:
+        bad = _prose_table_contradictions(gold_rows, answer)
+        if bad:
+            return Evaluation(name=name, value=0.0,
+                              comment=f"Answer table matches gold, but the prose restates {len(bad)} row(s) with wrong "
+                                      f"numbers: {bad[:5]}.",
+                              data_type="NUMERIC")
         return Evaluation(name=name, value=1.0,
-                          comment=f"Answer table matches gold ({len(gold_rows)} rows; prose not checked for multi-row results).",
+                          comment=f"Answer table matches gold ({len(gold_rows)} rows); no prose row contradicts it.",
                           data_type="NUMERIC")
 
     numbers = _prose_numbers(answer)

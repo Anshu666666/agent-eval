@@ -68,11 +68,45 @@ def rescore_tier_d(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def rescore_answer_value(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """Re-grade answer_value_match for every A/B trial with the CURRENT grader, from stored answers.
+
+    Both runs of a comparison must be graded by the same rules: older runs lack the score and
+    newer ones carry a value from an earlier grader version (kept as answer_value_match_stored)."""
+    from evals.evaluators import answer_value_match
+    from evals.golden_dataset import GOLDEN_CASES
+    from evals.store import get_eval_run
+
+    cases = {c["id"]: c for c in GOLDEN_CASES}
+    out, filled = [], 0
+    for it in items:
+        it = dict(it)
+        scores = dict(it.get("scores") or {})
+        if it.get("tier") in ("A", "B") and it.get("run_id"):
+            rec = get_eval_run(it["run_id"]) or {}
+            case = cases[it["case_id"]]
+            res = answer_value_match(
+                input=case["input"],
+                output={"answer": rec.get("final_answer") or "", "sql_queries": rec.get("agent_sqls") or []},
+                expected_output=case["expected_output"],
+                metadata=case.get("metadata"),
+            )
+            if "answer_value_match" in scores:
+                scores["answer_value_match_stored"] = scores["answer_value_match"]
+            scores["answer_value_match"] = res.value
+            it["scores"] = scores
+            filled += 1
+        out.append(it)
+    return out, filled
+
+
 def per_case_outcomes(items: list[dict[str, Any]], score: str) -> dict[str, list[bool]]:
+    """Per-case pass/fail lists. Crashed trials are skipped, not failed: a crash is an
+    infrastructure event (rate limit, harness bug) that --resume re-runs, and counting it
+    as a fail makes an unfinished run look worse than the agent is."""
     by_case: dict[str, list[bool]] = defaultdict(list)
     for it in items:
         if it.get("status") == "crashed":
-            by_case[it["case_id"]].append(False)
             continue
         val = (it.get("scores") or {}).get(score)
         if val is None:
@@ -139,26 +173,56 @@ def paired_difference(base: list[dict[str, Any]], var: list[dict[str, Any]], sco
     }
 
 
+def _tiers_graded_by(score: str) -> set[str]:
+    return {t for t, s in PRIMARY_SCORE.items() if s == score} | {
+        t for t, ss in SECONDARY_SCORES.items() if score in ss
+    }
+
+
+def unfinished_trials(items: list[dict[str, Any]], k: int) -> dict[str, Any]:
+    """Crashed trials and cases with fewer than k scored trials: the run is not complete."""
+    crashed = sorted(f"{it['case_id']} t{it['trial']}" for it in items if it.get("status") == "crashed")
+    scored: dict[str, int] = defaultdict(int)
+    for it in items:
+        if it.get("status") != "crashed":
+            scored[it["case_id"]] += 1
+    short = sorted(c for c, n in scored.items() if n < k)
+    return {"crashed_trials": crashed, "cases_with_fewer_than_k_trials": short}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("results", type=Path)
     ap.add_argument("--compare", type=Path, default=None, help="Variant results file for a paired comparison.")
     ap.add_argument("--k", type=int, default=3)
     ap.add_argument("--rescore-tier-d", action="store_true", help="Re-grade Tier D with the current evaluator.")
+    ap.add_argument("--rescore-answer-value", action="store_true",
+                    help="Re-grade answer_value_match offline with the current grader (all A/B trials).")
     args = ap.parse_args()
 
-    base = load_items(args.results)
-    if args.rescore_tier_d:
-        base = rescore_tier_d(base)
-    out: dict[str, Any] = {"results": str(args.results), "summary": summarise(base, args.k)}
-    if args.compare:
-        var = load_items(args.compare)
+    def _load(path: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        items = load_items(path)
+        notes: dict[str, Any] = {}
         if args.rescore_tier_d:
-            var = rescore_tier_d(var)
-        out["variant"] = {"results": str(args.compare), "summary": summarise(var, args.k)}
-        out["paired"] = {
-            s: paired_difference(base, var, s) for s in ("sql_execution_match", "answer_value_match", "semantic_layer_compliance", "tier_d_behavior")
-        }
+            items = rescore_tier_d(items)
+        if args.rescore_answer_value:
+            items, n = rescore_answer_value(items)
+            notes["answer_value_match_regraded_offline"] = n
+        notes["unfinished"] = unfinished_trials(items, args.k)
+        return items, notes
+
+    base, base_notes = _load(args.results)
+    out: dict[str, Any] = {"results": str(args.results), **base_notes, "summary": summarise(base, args.k)}
+    if args.compare:
+        var, var_notes = _load(args.compare)
+        out["variant"] = {"results": str(args.compare), **var_notes, "summary": summarise(var, args.k)}
+        out["paired"] = {}
+        for s in ("sql_execution_match", "answer_value_match", "semantic_layer_compliance", "tier_d_behavior"):
+            tiers = _tiers_graded_by(s)
+            out["paired"][s] = {
+                "tiers": sorted(tiers),
+                **paired_difference([i for i in base if i["tier"] in tiers], [i for i in var if i["tier"] in tiers], s),
+            }
     print(json.dumps(out, indent=2, default=str))
 
 

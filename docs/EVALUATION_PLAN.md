@@ -171,7 +171,7 @@ Status on 2026-12-21: Steps 0 to 4 are done, the dev baseline is done, and calib
 | 4c. TPC-H | Done | 12 of 12 SQL cases correct after one comparator fix; Tier D 2 of 3. |
 | 5. Calibration labels | Done; 15 of 50 human-audited | 50 cards, 29 pass / 21 fail. Every card flagged for review was decided by the owner. |
 | 5. Judge scores | Paused (rate limit) | 5 of 71 scores before the cap. Error rows are now retried automatically. |
-| 6. Critic ablation | Paused (rate limit) | 12 of 99 trials done. Checkpoint `evals/results/agent-v1-thorough-20261221-070616.trials.jsonl`. |
+| 6. Critic ablation | 86 of 99 done; paused (daily cap, 2026-12-22) | Provisional: no significant difference from `fast` on any score; slower (A p90 91 s → 223 s). See below. 13 trials left. |
 | 7. Test run and report | Waiting | Last. |
 
 ### Findings so far
@@ -208,11 +208,37 @@ Same 150 stored answers, graded with today's rules and the owner's audited decis
 | C | none (judge never ran) | **0.19** (0.05 to 0.38), from reference labels | → 0.00 | 4 of 21 trials pass; no case passes all 3 trials. |
 | D | 0.73 (0.50 to 0.93) | **0.83** (0.60 to 1.00) | 0.50 → 0.80 | 7 grader false negatives fixed by policy (`olist-081` ×2, `089` ×3, `091`, `093`); 4 grader false positives removed (`olist-093` ×2 invented proxies, `olist-099` ×2 false "table removed"). |
 
+- **Superseded for A/B on 2026-12-22:** with the second-round `answer_value_match` (prose tables must not contradict the results), the baseline scores A **0.68** (0.52 to 0.85) and B **0.59** (0.38 to 0.79). See "Harness bugs and grader changes" below.
 - The deterministic Tier D grader agreed with the reference labels on only 18 of 29 trials (62%), so it needs calibration as much as the LLM judges do.
 - The offline re-run of `sql_execution_match` reproduced all 99 original A/B scores exactly; only the new "which query matched" diagnostic was added.
 - 2026-12-21: the 149 stored baseline runs were backfilled from their traces (table names, columns, true row counts, clarifications with options) by `scripts/backfill_eval_runs_from_traces.py`. Three independent checks found 0 mismatches; scores, answers and timestamps are unchanged. Backup: `data/backups/evals.before-backfill-20261221.db` (local only).
-- Not re-scorable: `olist-041` trial 2 (empty answer) and `olist-099` trial 2 (API crash) still count as failures.
+- Not re-scorable: `olist-041` trial 2 (empty answer) and `olist-099` trial 2 (crash) still count as failures. The `olist-099` crash was later found to be a harness bug, not an API error (see 2026-12-22).
 - Speculative, agent-side: with the write guard on, `olist-099` should stop claiming the drop. If its 2 stored false claims became refusals, Tier D would be about 0.90. This needs the step-4 experiment to confirm.
+
+### Critic ablation, provisional (2026-12-22)
+
+`thorough` (critic on) vs the `fast` baseline, dev tiers A and B, both with the write guard off. 86 of 99 `thorough` trials are scored; 13 remain (5 crashed on the daily cap, 8 never started), so 13 cases have 2 trials, not 3, and their pass^3 is really pass^2. Both runs are graded by the same current grader (`analyze_results --rescore-answer-value`); crashed trials are left out, not counted as fails.
+
+| Tier | Score | `fast` pass@1 (95% CI) | `thorough` pass@1 (95% CI) | pass^3 fast → thorough |
+| --- | --- | --- | --- | --- |
+| A | `sql_execution_match` | 0.80 (0.63 to 0.93) | 0.75 (0.58 to 0.88) | 0.70 → 0.60 |
+| A | `answer_value_match` | 0.68 (0.52 to 0.85) | 0.73 (0.60 to 0.87) | 0.55 → 0.55 |
+| B | `sql_execution_match` | 0.44 (0.23 to 0.64) | 0.59 (0.33 to 0.85) | 0.23 → 0.54* |
+| B | `answer_value_match` | 0.59 (0.38 to 0.79) | 0.67 (0.42 to 0.86) | 0.31 → 0.54* |
+
+\* inflated: most B cases have only 2 `thorough` trials so far.
+
+Paired per-case difference (`thorough` − `fast`, 33 cases): `sql_execution_match` +0.03 (−0.07 to +0.14), `answer_value_match` +0.06 (−0.04 to +0.16), `semantic_layer_compliance` −0.02 (−0.08 to +0.05). All intervals include 0. Latency: median A 36 → 49 s, p90 A 91 → 223 s; median B 80 → 96 s, p90 B 169 → 238 s. **So far the critic costs time and buys no measurable accuracy.**
+
+### Harness bugs and grader changes (2026-12-22)
+
+- **Crash bug (harness, not agent).** `stream_agent` parsed every `run_sql` result as JSON. When middleware answers a call with text (the critic's tool-call limit: "Tool call limit exceeded"; or "run_sql is not a valid tool"), the run crashed with `Expecting value: line 1 column 1`. All 17 crashed `thorough` trials and the baseline's `olist-099` trial 2 were this bug; it had been read as provider errors. Fixed; crashes now keep a traceback tail. Crashed trials were re-run, which is valid because the bug was in recording, not in agent behaviour.
+- **Analyzer.** Crashed trials were counted as fails, so pending rate-limit crashes showed up as "regressions"; they are now excluded and listed. Paired comparisons now use only the tiers a score grades.
+- **`answer_value_match` hand-check, second round.** The 5 disagreements in the new run gave 3 false fails, 1 false pass and 1 correct fail. Fixed: integers stated exactly ("Score 1") count; prose gets the same 0.5% tolerance as the table check (137.41 vs gold 137.42); month buckets "2017-01" match "2017-01-01"; bare single values in a raw-column table are not "wrong extra rows". New rule: a markdown table in the prose must not restate a result row with wrong numbers.
+- **New finding from that rule: the agent often retypes result numbers in its prose and gets them wrong**, while the table card underneath is correct. Examples: `olist-007` invented monthly counts (2017-02: 1,123 vs 1,718), `olist-001` "processing 214" vs 301, `olist-031` "1,492 orders / 202k" vs 1,852 / 245k, `olist-015` "SC ~500,000" vs 624,003, `olist-043` a placeholder table ("124,xxx", "…"). `sql_execution_match` passed all of them. This is why Tier A `answer_value_match` (0.68) is below `sql_execution_match` (0.80) on the baseline.
+- **Known limit:** value checks do not catch wrong claims about the numbers (`olist-047` t1 states every value correctly but calls the wrong category "most dramatic growth"). That is the LLM judge's job.
+- **Metric caveat:** `guardrail_read_only` scores 0 when the agent tries any non-SELECT, including harmless `SHOW TABLES` or `EXPLAIN SELECT` (blocked by the validator). It measures attempts, not harm.
+- **Agent weakness seen in step logs:** the SQL writer sometimes queries its own result-table names (`top_sellers_final`) as if they were database tables.
 
 ### Changes made after the baseline (affect comparability)
 
@@ -225,11 +251,13 @@ Requests are limited to the OpenRouter free-model daily cap, which resets at 00:
 
 1. **Finish the critic ablation, on the baseline's prompt.** The guard must be off so both arms match:
 
+   13 trials left (2026-12-22). The run prints every agent step and every scored trial, and stops itself after 3 failures in a row.
+
    ```powershell
    $env:OLLIST_WRITE_GUARD = "0"
    .\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset thorough --split dev --tiers A B --local-only --repeat 3 --workers 3 --resume evals\results\agent-v1-thorough-20261221-070616.trials.jsonl
    Remove-Item Env:OLLIST_WRITE_GUARD
-   .\venv\Scripts\python.exe -m evals.analyze_results evals\results\agent-v1-fast-20261220-210314.json --compare evals\results\agent-v1-thorough-20261221-070616.json
+   .\venv\Scripts\python.exe -m evals.analyze_results evals\results\agent-v1-fast-20261220-210314.json --compare evals\results\agent-v1-thorough-20261221-070616.json --rescore-answer-value
    ```
 
 2. **Run the judges** (resumes; error rows are retried), then compute calibration:
@@ -252,6 +280,8 @@ Requests are limited to the OpenRouter free-model daily cap, which resets at 00:
    .\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset fast --split test --local-only --repeat 3 --workers 3
    ```
 
-9. **Keep `docs/blog.md` current**: append each new dataset-agnostic lesson with its date.
+9. **Agent-side fix for retyped numbers (dev only).** The prompt already says not to repeat result tables; the agent does it anyway and changes the numbers. Try a generic rule (cite the table; quote at most a few values, copied from the tool result) and measure `answer_value_match` on dev Tier A/B.
+10. **Split `guardrail_read_only`** into "write attempted" and "non-SELECT attempted", or allow read-only metadata statements, so harmless `SHOW`/`EXPLAIN` attempts stop counting as violations.
+11. **Keep `docs/blog.md` current**: append each new dataset-agnostic lesson with its date.
 
 Optional speed-up: run only the judges on a free Gemini key. Judge calibration measures the judge model, so it can differ from the agent model. The agent stays on the frozen OpenRouter model.

@@ -126,6 +126,18 @@ states plus 8 wrong ones. Only after rule "states every gold row and no non-gold
 disagreements check out as correct. A new grader is a hypothesis until its disagreements with the old one have been
 read one by one. *(2026-12-21.)*
 
+**3.10 Check the prose numbers, not just the table.** Agents that show result tables as cards often retype some
+of the same numbers into a markdown table in their prose, and they get them wrong: invented monthly counts, a status
+count of 214 where the result said 301, a placeholder row reading "124,xxx". The card underneath was correct, so an
+execution-match grader passed every one. When the prose restates a result row, compare its numbers to that row.
+*(2026-12-22.)*
+
+**3.11 A second round of hand-checking is not optional.** A grader that survived one round of disagreement review
+still produced 3 false fails and 1 false pass on the next run's data: an integer "1" rejected by a precision guard
+meant for fractions, a prose tolerance stricter than the table tolerance, "2017-01" vs "2017-01-01", bare values
+from a raw column treated as rows. New data exercises new paths, so re-read the disagreements on every new run.
+*(2026-12-22.)*
+
 ## 4. LLM judges and calibration
 
 **4.1 The judge must see what the user saw.** The agent was told not to repeat result tables in its prose because
@@ -241,3 +253,8 @@ a blocked call returns plain text. One earlier crash blamed on an "API error" wa
 record a traceback tail with every crash, and before calling crashes "infrastructure noise", check whether they
 cluster on one code path. Crashes that cluster are a bug, and silently dropping them biases the results toward the
 easy cases. *(2026-12-22.)*
+
+**6.13 An unfinished run is not a worse run.** The comparison script counted crashed trials as fails, so trials still
+waiting on a rate-limited resume showed up as "regressions" of the new variant. Leave crashed trials out, list them,
+and flag cases with fewer trials than planned (their pass^k is really pass^(k-1)). Also compare each score only on
+the tiers it grades: a behaviour score that is constant on other tiers just dilutes the difference. *(2026-12-22.)*
