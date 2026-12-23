@@ -870,6 +870,7 @@ def clear_eval_history():
 @app.post("/api/evals/run/stream")
 def run_eval_case_stream(req: EvalRunRequest):
     from evals.evaluators import (
+        ITEM_EVALUATORS,
         _execute_gold_sql,
         guardrail_read_only_check,
         llm_judge_evaluator,
@@ -1060,14 +1061,7 @@ def run_eval_case_stream(req: EvalRunRequest):
                 "warnings": run_warnings,
             }
 
-            eval_fns = [
-                sql_execution_match,
-                answer_value_match,
-                semantic_layer_compliance,
-                guardrail_read_only_check,
-                tier_d_behavior_check,
-                trajectory_efficiency,
-            ]
+            eval_fns = list(ITEM_EVALUATORS)
             for fn in eval_fns:
                 res = fn(input=case["input"], output=out, expected_output=exp, metadata=case.get("metadata"))
                 if isinstance(res, list):

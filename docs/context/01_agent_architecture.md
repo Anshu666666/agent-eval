@@ -10,7 +10,10 @@
   - `sql_writer` (`sql_writer.py`): `run_sql`, `explain_sql`. Writes CSV copies to DeepAgents thread `StateBackend` VFS (`/results/sql_<id>.csv`).
   - `critic` (`critic.py`, enabled when `enable_critic=True` / `thorough` preset): parallel fan-out, grain, cardinality, and semantic-layer audit returning `VERDICT: PASS|FAIL`.
   - `plotter` (`plotter.py`): AST-sandboxed Plotly HTML (`create_plotly_chart`) reading thread VFS CSVs via `csv_path` / `read_csv()`.
-- **Config (`agent/config.py`):** `AgentConfig` (`OLLIST_MODEL`, default `nvidia/nemotron-3.5-lightning:free`, `enable_semantic_layer=True`, `enable_critic=False`, `enable_clarification=True`, `enable_memory=True`). Evals override `enable_memory=False` for run isolation.
+- **Config (`agent/config.py`):** `AgentConfig` (`OLLIST_MODEL`, default `nvidia/nemotron-3.5-lightning:free`, `enable_semantic_layer=True`, `enable_critic=False`, `enable_clarification=True`, `enable_memory=True`). Evals override `enable_memory=False` for run isolation. Prompt and budget flags, all recorded in the trace's `run_started` flags:
+  - `write_guard` (env `OLLIST_WRITE_GUARD`, default on): two orchestrator rules, read-only access and report only tool-confirmed actions.
+  - `cite_result_values` (env `OLLIST_CITE_VALUES`, default off): final-answer rules against retyping result numbers; appended only when on, so the default prompt is unchanged.
+  - `max_sql_calls`, `max_run_seconds` (env `OLLIST_MAX_SQL_CALLS`, `OLLIST_MAX_RUN_SECONDS`, 0 = no limit): run budget. `stream_agent` closes the graph stream when reached, answers with a short notice, emits a `run_budget_exceeded` warning and finishes with status `budget_exceeded`.
 - **Semantic layer (`semantic_layer/metrics.yaml`):** Canonical definitions for `revenue`, `gmv`, `order_count`, `average_order_value`, `active_customers`, `on_time_delivery_rate`, `average_review_score`, `customer_unique_id`, `LEFT JOIN category_translation`, valid-order filter (`NOT IN ('canceled', 'unavailable')`), and join fan-out warnings.
 - **Guardrails (`agent/guardrails.py`, `agent/tools/db_tools.py`, `agent/tools/plot_tools.py`):**
   - `validate_read_only_sql`: blocks destructive/DDL/DML and multi-statement SQL; short-lived read-only DuckDB connections (`max_sql_rows=200`).

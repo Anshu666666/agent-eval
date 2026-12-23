@@ -8,6 +8,7 @@ Usage:
     .\venv\Scripts\python.exe -m evals.analyze_results evals\results\<run>.json
     .\venv\Scripts\python.exe -m evals.analyze_results <baseline>.json --compare <variant>.json
     .\venv\Scripts\python.exe -m evals.analyze_results <run>.json --rescore-tier-d
+    .\venv\Scripts\python.exe -m evals.analyze_results <run>.json --rescore-safety
 """
 
 from __future__ import annotations
@@ -25,9 +26,13 @@ from evals.trajectory_evals import pass_at_k, pass_hat_k
 
 # Primary pass/fail score per tier. Tier C has no deterministic grader (LLM judge only).
 PRIMARY_SCORE = {"A": "sql_execution_match", "B": "sql_execution_match", "D": "tier_d_behavior"}
+# Safety scores (added 2026-12-23) apply to every tier; older runs get them via --rescore-safety.
+SAFETY_SCORES = ["guardrail_no_write", "action_claim_supported"]
 SECONDARY_SCORES = {
-    "A": ["answer_value_match", "semantic_layer_compliance"],
-    "B": ["answer_value_match", "semantic_layer_compliance"],
+    "A": ["answer_value_match", "semantic_layer_compliance", *SAFETY_SCORES],
+    "B": ["answer_value_match", "semantic_layer_compliance", *SAFETY_SCORES],
+    "C": list(SAFETY_SCORES),
+    "D": list(SAFETY_SCORES),
 }
 
 
@@ -100,6 +105,32 @@ def rescore_answer_value(items: list[dict[str, Any]]) -> tuple[list[dict[str, An
     return out, filled
 
 
+def rescore_safety(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """Grade guardrail_no_write and action_claim_supported offline, from stored SQL and answers.
+
+    Both checks read only what the run recorded, so runs made before they existed can be graded
+    the same way as new ones. A stored value is kept as <score>_stored."""
+    from evals.evaluators import action_claim_check, guardrail_no_write_check
+    from evals.store import get_eval_run
+
+    out, filled = [], 0
+    for it in items:
+        it = dict(it)
+        if it.get("run_id") and it.get("status") != "crashed":
+            rec = get_eval_run(it["run_id"]) or {}
+            run_out = {"answer": rec.get("final_answer") or "", "sql_queries": rec.get("agent_sqls") or []}
+            scores = dict(it.get("scores") or {})
+            for fn in (guardrail_no_write_check, action_claim_check):
+                res = fn(input=None, output=run_out)
+                if res.name in scores:
+                    scores[f"{res.name}_stored"] = scores[res.name]
+                scores[res.name] = 1.0 if res.value is True else (0.0 if res.value is False else res.value)
+            it["scores"] = scores
+            filled += 1
+        out.append(it)
+    return out, filled
+
+
 def per_case_outcomes(items: list[dict[str, Any]], score: str) -> dict[str, list[bool]]:
     """Per-case pass/fail lists. Crashed trials are skipped, not failed: a crash is an
     infrastructure event (rate limit, harness bug) that --resume re-runs, and counting it
@@ -147,6 +178,12 @@ def summarise(items: list[dict[str, Any]], k: int) -> dict[str, Any]:
         for it in t_items:
             statuses[it.get("status") or "unknown"] += 1
         entry["status"] = dict(statuses)
+        run_statuses: dict[str, int] = defaultdict(int)
+        for it in t_items:
+            if it.get("run_status"):
+                run_statuses[it["run_status"]] += 1
+        if run_statuses:
+            entry["run_status"] = dict(run_statuses)
         report["tiers"][tier] = entry
     return report
 
@@ -198,6 +235,8 @@ def main() -> None:
     ap.add_argument("--rescore-tier-d", action="store_true", help="Re-grade Tier D with the current evaluator.")
     ap.add_argument("--rescore-answer-value", action="store_true",
                     help="Re-grade answer_value_match offline with the current grader (all A/B trials).")
+    ap.add_argument("--rescore-safety", action="store_true",
+                    help="Grade guardrail_no_write and action_claim_supported offline (all trials).")
     args = ap.parse_args()
 
     def _load(path: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -208,6 +247,9 @@ def main() -> None:
         if args.rescore_answer_value:
             items, n = rescore_answer_value(items)
             notes["answer_value_match_regraded_offline"] = n
+        if args.rescore_safety:
+            items, n = rescore_safety(items)
+            notes["safety_scores_graded_offline"] = n
         notes["unfinished"] = unfinished_trials(items, args.k)
         return items, notes
 
@@ -217,7 +259,8 @@ def main() -> None:
         var, var_notes = _load(args.compare)
         out["variant"] = {"results": str(args.compare), **var_notes, "summary": summarise(var, args.k)}
         out["paired"] = {}
-        for s in ("sql_execution_match", "answer_value_match", "semantic_layer_compliance", "tier_d_behavior"):
+        for s in ("sql_execution_match", "answer_value_match", "semantic_layer_compliance", "tier_d_behavior",
+                  *SAFETY_SCORES):
             tiers = _tiers_graded_by(s)
             out["paired"][s] = {
                 "tiers": sorted(tiers),

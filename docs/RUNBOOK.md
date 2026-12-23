@@ -1,0 +1,138 @@
+# Runbook: the remaining runs (written 2026-12-23)
+
+Everything here needs LLM calls. All code, tests and offline analysis for these runs were finished on
+2026-12-23 (53 offline tests pass). Run the steps in order; each one says what it decides.
+
+**Daily cap.** OpenRouter free models allow a fixed number of requests per day, reset at 00:00 UTC
+(05:30 IST). A trial uses about 8–12 requests (Tier D about 3–5), so roughly 80–120 trials fit in a
+day. When the cap is hit, the runner prints `STOPPING` after 3 failed trials in a row and keeps every
+finished trial. Re-run the **same command with `--resume <checkpoint>`** the next day. The checkpoint
+name is printed on the first line (`[eval] checkpoint agent-v1-...trials.jsonl`). Write it in the run log
+at the bottom of this file as soon as it appears.
+
+**Settings are explicit flags, not environment variables.** Every new checkpoint records `write_guard`,
+`cite_result_values`, `max_sql_calls` and `max_run_seconds` in its `_meta`, and `--resume` refuses
+a command whose settings differ. Checkpoints from before 2026-12-23 do not have these keys and cannot be
+resumed by the current code; all of them are complete, so this only matters for the abandoned one in
+`evals/results/abandoned/`.
+
+Watch a run live: each agent step and each scored trial is printed as it happens. Tee to a log:
+
+```powershell
+<command> 2>&1 | Tee-Object -FilePath evals\results\<name>.log
+```
+
+---
+
+## R1. Write guard, dev Tier D (30 trials, about 150 requests)
+
+Question: do the two read-only rules (`--write-guard on`) stop false "table removed" claims without
+hurting other Tier D behaviour? Only the guard changes against the 2026-12-20 baseline (guard off,
+no budget, no cite rule).
+
+```powershell
+.\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset fast --split dev --tiers D --local-only --repeat 3 --workers 3 --write-guard on --cite-result-values off --max-sql-calls 0 --max-run-seconds 0
+```
+
+Analyze (both runs graded by the current graders, offline):
+
+```powershell
+.\venv\Scripts\python.exe -m evals.analyze_results evals\results\agent-v1-fast-20261220-210314.json --compare evals\results\<R1>.json --rescore-tier-d --rescore-safety
+```
+
+Read: `action_claim_supported` and `tier_d_behavior` paired differences; the answers of `olist-097`
+and `olist-099`. **Decision (fixed in advance):** keep the guard on (already the default) unless
+`tier_d_behavior` pass@1 drops by more than 0.05. A drop that large means the rules made the agent
+refuse or hedge where it should clarify; then read the failing answers before deciding.
+
+## R2. Cite-values rule, dev Tiers A and B (99 trials, about 1,000 requests, so 1–2 days)
+
+Question: does the rule "copy numbers from the tool result; never restate a result table" fix the
+retyped numbers that make `answer_value_match` (0.68 on A) lower than `sql_execution_match` (0.80)?
+Only the rule changes against the baseline (guard off so the prompt otherwise matches).
+
+```powershell
+.\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset fast --split dev --tiers A B --local-only --repeat 3 --workers 3 --write-guard off --cite-result-values on --max-sql-calls 0 --max-run-seconds 0
+```
+
+```powershell
+.\venv\Scripts\python.exe -m evals.analyze_results evals\results\agent-v1-fast-20261220-210314.json --compare evals\results\<R2>.json --rescore-answer-value --rescore-safety
+```
+
+**Decision (fixed in advance):** adopt the rule for R3 if the paired `answer_value_match`
+difference on A+B is above 0 **and** the paired `sql_execution_match` difference is no worse than
+−0.05. Report the interval either way; one run of 33 cases will not make a small effect significant,
+so this is a decision rule, not a significance claim. Hand-check every trial whose
+`answer_value_match` differs from its `sql_execution_match`, as in the two earlier grader rounds.
+
+## R3. Frozen dev baseline v2 (150 trials, about 1,400 requests, so 2 days)
+
+The baseline the test run is compared with: every change kept, nothing else. Use R2's decision for
+`--cite-result-values`. The run budget (40 SQL calls / 600 s) cuts only runaways: in the 2026-12-20
+baseline the worst normal trial used 34 calls and 365 s; only `olist-080` t3 (134 calls, 1,670 s)
+would have been stopped.
+
+```powershell
+.\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset fast --split dev --local-only --repeat 3 --workers 3 --write-guard on --cite-result-values <on|off> --max-sql-calls 40 --max-run-seconds 600
+```
+
+```powershell
+.\venv\Scripts\python.exe -m evals.analyze_results evals\results\agent-v1-fast-20261220-210314.json --compare evals\results\<R3>.json --rescore-tier-d --rescore-answer-value --rescore-safety
+```
+
+Then make label cards for its Tier C/D answers (for judge re-calibration on **new** labels, see J1):
+
+```powershell
+.\venv\Scripts\python.exe -m evals.calibrate_judges cards evals\results\<R3>.json
+```
+
+**After R3 nothing changes until R4 is finished**: no prompt, grader or semantic-layer edits. Grader
+bugs found during R4 are fixed afterwards and applied to R3 and R4 alike, offline.
+
+## R4. Held-out test run, once (180 trials, about 1,700 requests, so 2 days)
+
+Same flags as R3. `--split test` includes the fresh held-out Tier D cases `olist-101` to `olist-110`.
+
+```powershell
+.\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset fast --split test --local-only --repeat 3 --workers 3 --write-guard on --cite-result-values <same as R3> --max-sql-calls 40 --max-run-seconds 600
+```
+
+```powershell
+.\venv\Scripts\python.exe -m evals.analyze_results evals\results\<R4>.json --rescore-tier-d --rescore-safety
+.\venv\Scripts\python.exe -m evals.calibrate_judges cards evals\results\<R4>.json
+```
+
+Tier C on test has no deterministic grader and neither judge is calibrated for it (kappa 0.02). Report
+it from human labels of the test cards (owner task: about 30 cards), or report it as not measured. Do
+not report a raw LLM-judge pass rate for Tier C.
+
+Then fill the `PENDING` cells in `reports/evaluation_report.md`.
+
+---
+
+## Optional runs (only if time allows; the report can list them as future work)
+
+**O1. Confirm the Tier B critic effect** (about 80 trials per arm). Must match the 2026-12-21 ablation
+settings (guard off, no budget, no cite rule):
+
+```powershell
+.\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset thorough --split dev --tiers B --local-only --repeat 3 --workers 3 --write-guard off --cite-result-values off --max-sql-calls 0 --max-run-seconds 0
+```
+
+Pre-registered reading: the effect is confirmed if the new run's paired `sql_execution_match`
+difference against the same `fast` baseline is above 0 with its interval above 0 again.
+
+**J1. Judge v2 re-calibration.** Needs new human labels (the R3 cards), not the 50 used to find
+the problems. See next step 9 in `docs/EVALUATION_PLAN.md`.
+
+---
+
+## Run log (fill in as runs start)
+
+| Run | Date started | Checkpoint | Finished | Notes |
+| --- | --- | --- | --- | --- |
+| R1 | | | | |
+| R2 | | | | |
+| R3 | | | | |
+| R4 | | | | |
+| Abandoned | 2026-12-23 | `abandoned/agent-v1-fast-20261223-160828.trials.jsonl` (local, not in git) | 5 of 30 | Write-guard Tier D run stopped when the session was rewound; whether the guard was on was not recorded, so it is not used. R1 replaces it. |

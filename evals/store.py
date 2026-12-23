@@ -463,6 +463,9 @@ def terminal_eval_status(out: dict[str, Any]) -> tuple[str, str | None]:
     An empty final answer on a non-interrupted run is never a silent "done":
     it is surfaced as "error" with the truncation warnings as the message.
     """
+    if out.get("run_status") == "budget_exceeded":
+        msgs = [str(w.get("message")) for w in (out.get("warnings") or []) if w.get("message")]
+        return "error", "BUDGET_EXCEEDED: " + ("; ".join(msgs) or "run stopped at its budget")
     if out.get("run_status") == "empty_answer" or (
         not out.get("interrupted") and not str(out.get("answer") or "").strip()
     ):

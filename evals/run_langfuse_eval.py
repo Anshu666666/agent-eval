@@ -48,6 +48,7 @@ from agent.config import AgentConfig
 from agent.observability import is_langfuse_enabled
 from agent.orchestrator import stream_agent
 from evals.evaluators import (
+    ITEM_EVALUATORS,
     answer_value_match,
     format_clarifications,
     _execute_gold_sql,
@@ -315,6 +316,10 @@ def run_experiment_preset(
     resume: str | None = None,
     dry_run: bool = False,
     max_consecutive_failures: int = 3,
+    write_guard: bool | None = None,
+    cite_result_values: bool | None = None,
+    max_sql_calls: int | None = None,
+    max_run_seconds: float | None = None,
     with_llm_judge: bool = False,
     max_concurrency: int = 2,
     local_only: bool = False,
@@ -327,6 +332,10 @@ def run_experiment_preset(
             preset_flags
             | ({"model_name": model_name} if model_name else {})
             | ({"reasoning": reasoning} if reasoning is not None else {})
+            | ({"write_guard": write_guard} if write_guard is not None else {})
+            | ({"cite_result_values": cite_result_values} if cite_result_values is not None else {})
+            | ({"max_sql_calls": max_sql_calls} if max_sql_calls is not None else {})
+            | ({"max_run_seconds": max_run_seconds} if max_run_seconds is not None else {})
         ),
     )
     if (repeat > 1 or workers > 1 or resume) and not local_only:
@@ -340,14 +349,7 @@ def run_experiment_preset(
         and (not case_id or c["id"] == case_id)
     ]
 
-    evaluators: list[Any] = [
-        sql_execution_match,
-        answer_value_match,
-        semantic_layer_compliance,
-        guardrail_read_only_check,
-        tier_d_behavior_check,
-        trajectory_efficiency,
-    ]
+    evaluators: list[Any] = list(ITEM_EVALUATORS)
     if with_llm_judge:
         evaluators.append(llm_judge_evaluator)
 
@@ -440,6 +442,12 @@ def run_experiment_preset(
             "tiers": sorted(tiers) if tiers else None,
             "case_id": case_id,
             "repeat": repeat,
+            # Prompt and budget settings (recorded from 2026-12-23; an earlier checkpoint lacks
+            # them, so it cannot be resumed by this version, which is intended).
+            "write_guard": cfg.write_guard,
+            "cite_result_values": cfg.cite_result_values,
+            "max_sql_calls": cfg.max_sql_calls,
+            "max_run_seconds": cfg.max_run_seconds,
         }
         if resume:
             ckpt_path = Path(resume)
@@ -552,6 +560,7 @@ def run_experiment_preset(
             row = {
                 "case_id": case["id"], "tier": case["tier"], "split": case.get("split"), "trial": trial,
                 "run_id": out["run_id"], "status": term_status, "error": term_err,
+                "run_status": out.get("run_status"),
                 "latency_s": round(float(out.get("elapsed_ms") or 0.0) / 1000.0, 2),
                 "sql_count": len(out.get("sql_queries") or []),
                 "scores": {e.name: e.value for e in evals},
@@ -562,8 +571,10 @@ def run_experiment_preset(
             score_txt = " ".join(
                 f"{k}={v:.2f}" if isinstance(v, (int, float)) else f"{k}={v}" for k, v in row["scores"].items()
             )
+            # A budget stop is the agent's own outcome (graded as a fail), not a provider failure,
+            # so it does not count toward stopping the batch.
             _note_finished(
-                case["id"], trial, term_status == "error",
+                case["id"], trial, term_status == "error" and out.get("run_status") != "budget_exceeded",
                 f"{term_status} in {row['latency_s']:.0f}s, {row['sql_count']} sql | {score_txt}"
                 + (f" | {term_err}" if term_err else ""),
             )
@@ -672,6 +683,31 @@ def main() -> None:
         help="Stop a local run after this many trials crash or error in a row (0 = never). "
         "Saved trials are kept; continue with --resume.",
     )
+    parser.add_argument(
+        "--write-guard",
+        choices=["on", "off"],
+        default=None,
+        help="Orchestrator read-only rules (default: env OLLIST_WRITE_GUARD, on). The 2026-12-20 "
+        "dev baseline and the critic ablation ran with it off.",
+    )
+    parser.add_argument(
+        "--cite-result-values",
+        choices=["on", "off"],
+        default=None,
+        help="Final-answer rule against retyping result numbers (default: env OLLIST_CITE_VALUES, off).",
+    )
+    parser.add_argument(
+        "--max-sql-calls",
+        type=int,
+        default=None,
+        help="Stop a run after this many SQL calls; graded as a fail (default: env OLLIST_MAX_SQL_CALLS, 0 = none).",
+    )
+    parser.add_argument(
+        "--max-run-seconds",
+        type=float,
+        default=None,
+        help="Stop a run after this many seconds; graded as a fail (default: env OLLIST_MAX_RUN_SECONDS, 0 = none).",
+    )
     parser.add_argument("--with-llm-judge", action="store_true", help="Enable LLM-as-a-Judge evaluator.")
     parser.add_argument("--max-concurrency", type=int, default=2)
     parser.add_argument(
@@ -697,6 +733,10 @@ def main() -> None:
             resume=args.resume,
             dry_run=args.dry_run,
             max_consecutive_failures=args.max_consecutive_failures,
+            write_guard=None if args.write_guard is None else args.write_guard == "on",
+            cite_result_values=None if args.cite_result_values is None else args.cite_result_values == "on",
+            max_sql_calls=args.max_sql_calls,
+            max_run_seconds=args.max_run_seconds,
             with_llm_judge=args.with_llm_judge,
             max_concurrency=args.max_concurrency,
             local_only=args.local_only,

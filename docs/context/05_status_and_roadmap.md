@@ -31,9 +31,10 @@
 - **Plumbing (before baseline):** phantom-table hint in `run_sql` errors; critic capped at 6 tool calls (`ToolCallLimitMiddleware`); plotter only when a chart is requested.
 - **Generality:** evaluator rules moved to `harness_rules.yaml`; verifier judge gets real schema + semantic layer; `--dataset` convention; TPC-H benchmark added.
 
-## Remaining Work (once OpenRouter rate limit clears)
-1. **Fix the 4 agent bugs + Tier D clarification recall** (`017`, `039`, `051`, `064`, `081`, `085`, `087`) via prompts/tools, then re-verify on `dev`.
-2. **Judge Calibration (`reports/judge_calibration.md`):** hand-label 50–100 Tier C/D traces (or Langfuse Annotation Queue) and compute TPR, TNR, Cohen's kappa, Rogan-Gladen correction, and bootstrap CIs on `llm_judge_evaluator` vs `verifier_judge_evaluator`.
-3. **Ablations & held-out `test` run:** compare `fast` vs `thorough` (Critic off vs on) on `dev` with bootstrap CIs, then run the held-out `test` split once.
-4. **Day 5 Retrieval / `enable_er_map` ablation:** evaluate `recall@k`, `MRR`, `nDCG@k` on TPC-DS schema.
-5. **UI polish (optional):** check `tier_d_behavior_check` handling of `refuse`/`explain_range` vs `abstain` (currently `abstain` branch checks keywords; `refuse`/`explain_range` fall through to default non-empty answer check).
+## Current status and remaining work (2026-12-23)
+The live plan and results are in `docs/EVALUATION_PLAN.md` (progress table, findings, next steps). Done: dev
+baseline (150 trials), critic ablation (99 of 99), judge calibration (71 scores), and all code for the
+remaining runs (run budget, `guardrail_no_write`, `action_claim_supported`, cite-values rule). Left, all
+needing LLM calls: runs R1 to R4 in `docs/RUNBOOK.md` (write guard, cite rule, frozen dev baseline v2,
+held-out test once), owner labeling of new Tier C cards, then the PENDING cells of
+`reports/evaluation_report.md`. Optional: judge v2, confirm the Tier B critic effect.

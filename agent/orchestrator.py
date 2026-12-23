@@ -157,6 +157,13 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
             "- **MANDATORY `[[table:<table_name>]]` pills:** Whenever you refer to a Result Table or Thought Table in your final answer, you MUST reference it inline using `[[table:<table_name>]]` **without backticks** (e.g. `As shown in [[table:top5_states_revenue_2018]], ...`, NEVER `` `[[table:...]]` ``) so the user can click it to scroll and highlight the table.",
         ]
     )
+    if config.cite_result_values:
+        parts.extend(
+            [
+                "- **Copy numbers, never retype them (CRITICAL):** every number in your final answer must be copied from a tool result in this conversation, digit for digit (rounding is fine when you keep the same value, e.g. 1234.567 -> 1,234.57). Do not recompute, re-add, or re-derive values yourself.",
+                "- **State the answer, cite the detail:** in prose, state the values that directly answer the question (when the answer is one row, all of its values), plus at most a few highlights. For every other row, refer the reader to the result table with its `[[table:<table_name>]]` pill. Never write a Markdown table, list, or row-by-row summary that restates the rows of a result table.",
+            ]
+        )
 
     return "\n".join(parts)
 
@@ -254,6 +261,15 @@ def build_agent(
 
     agent = create_deep_agent(**kwargs)
     return agent, ckpt, mem_store
+
+
+def _run_budget_reason(cfg: AgentConfig, sql_count: int, elapsed_s: float) -> str | None:
+    """Which run budget is used up, or None. A limit of 0 means no limit."""
+    if cfg.max_sql_calls and sql_count >= cfg.max_sql_calls:
+        return f"{sql_count} SQL calls, limit {cfg.max_sql_calls}"
+    if cfg.max_run_seconds and elapsed_s >= cfg.max_run_seconds:
+        return f"{elapsed_s:.0f} s, limit {cfg.max_run_seconds:.0f} s"
+    return None
 
 
 def _tool_json(content: str) -> dict[str, Any] | None:
@@ -356,6 +372,9 @@ def stream_agent(
                 "reasoning": cfg.reasoning or "default",
                 "max_tokens": cfg.max_tokens,
                 "write_guard": cfg.write_guard,
+                "cite_result_values": cfg.cite_result_values,
+                "max_sql_calls": cfg.max_sql_calls,
+                "max_run_seconds": cfg.max_run_seconds,
             },
         },
     )
@@ -421,15 +440,21 @@ def stream_agent(
     if lf_metadata:
         stream_config["metadata"] = lf_metadata
 
+    budget_hit: str | None = None
     try:
-        for chunk in agent.stream(
+        stream_iter = agent.stream(
             input_payload,
             config=stream_config,
             context=RunContext(user_id=user_id),
             stream_mode=["updates", "messages"],
             subgraphs=True,
             version="v2",
-        ):
+        )
+        for chunk in stream_iter:
+            budget_hit = _run_budget_reason(cfg, len(sql_queries), time.perf_counter() - t0)
+            if budget_hit:
+                stream_iter.close()  # stop the graph; no further model or tool calls start
+                break
             ctype = chunk.get("type")
             ns = tuple(chunk.get("ns", ()))
             data = chunk.get("data")
@@ -742,7 +767,19 @@ def stream_agent(
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
         final_answer = final_answer_parts[-1] if final_answer_parts else ""
         run_status = "interrupted" if interrupted else "done"
-        if not interrupted and not final_answer.strip():
+        if budget_hit:
+            run_status = "budget_exceeded"
+            interrupted = False
+            final_answer = (
+                f"I stopped before finishing: this question reached the run budget ({budget_hit}). "
+                "Try a narrower question, for example one metric, period or group at a time."
+            )
+            warn = {"kind": "run_budget_exceeded", "actor": "orchestrator",
+                    "message": f"Run stopped at its budget: {budget_hit}."}
+            run_warnings.append(warn)
+            yield recorder.emit("run_warning", actor="orchestrator", payload=warn)
+            yield recorder.emit("answer_chunk", actor="orchestrator", payload={"text": final_answer})
+        elif not interrupted and not final_answer.strip():
             run_status = "empty_answer"
             warn = {
                 "kind": "empty_final_answer",

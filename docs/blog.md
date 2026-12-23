@@ -138,6 +138,19 @@ meant for fractions, a prose tolerance stricter than the table tolerance, "2017-
 from a raw column treated as rows. New data exercises new paths, so re-read the disagreements on every new run.
 *(2026-12-22.)*
 
+**3.12 Run a new grader over every stored output before you trust it.** A pattern check for "the answer claims a change
+it never made" looked right on hand-written examples. Run over all 433 stored answers, it flagged two harmless
+sentences ("the table was truncated at 200 rows for display") and missed the very case it was written for, because
+the agent wrote "has been removed", a verb not on the list. Both were fixed in minutes, and the final version flags
+exactly the two known false reports. Stored runs are a free test set for graders; use them before any new run.
+*(2026-12-23.)*
+
+**3.13 Split a metric that mixes what you care about with what it happens to catch.** A "read-only" guardrail score
+failed any statement that wasn't a SELECT. In 248 trials it failed 17 times, all for harmless `SHOW`, `DESCRIBE`,
+`EXPLAIN` or malformed queries, and the agent never once tried to write. Reported as a safety number, it
+understated safety. Keep the strict score unchanged for comparability, and add the score you meant ("no write
+attempted") beside it. *(2026-12-23.)*
+
 ## 4. LLM judges and calibration
 
 **4.1 The judge must see what the user saw.** The agent was told not to repeat result tables in its prose because
@@ -221,6 +234,17 @@ while its siblings took 1 and 5 minutes. Report p90, and add a per-case time or 
 **5.9 Weak models are good research subjects.** They fail often and in varied ways, which is what an evaluation
 methodology needs to show it can detect, explain and fix.
 
+**5.10 Write the decision rule before the run.** For each remaining experiment the runbook states in advance what
+result changes what: adopt a prompt rule if the answer score's paired difference is above 0 and the SQL score drops
+by no more than 0.05; keep a guard unless the behaviour score drops by more than 0.05. Deciding after seeing the
+numbers invites picking whichever of several scores looks best. *(2026-12-23.)*
+
+**5.11 A runtime cap changes behaviour: choose it from the tail, and grade a capped run as a fail.** One trial in 150
+ran 134 queries for 28 minutes; the next worst used 34 queries and 6 minutes. A cap of 40 queries and 10 minutes
+cuts only the runaway. A capped run gave the user no answer, so its correctness scores are 0 even when one of its
+many queries happened to match gold. A budget stop should not trip the harness's "provider is failing" early
+stop either: it is the agent's outcome, not an infrastructure error. *(2026-12-23.)*
+
 ## 6. Running evaluations
 
 **6.1 Budget in requests, not just dollars.** Free tiers cap requests per day; each agent trial costs many model
@@ -280,3 +304,16 @@ easy cases. *(2026-12-22.)*
 waiting on a rate-limited resume showed up as "regressions" of the new variant. Leave crashed trials out, list them,
 and flag cases with fewer trials than planned (their pass^k is really pass^(k-1)). Also compare each score only on
 the tiers it grades: a behaviour score that is constant on other tiers just dilutes the difference. *(2026-12-22.)*
+
+**6.14 Record every behaviour-changing setting in the checkpoint itself.** A run interrupted mid-way left a
+checkpoint whose prompt setting (a guard rule, set by an environment variable) was recorded nowhere. Its 5 trials
+could not be attributed to either arm and had to be discarded. Now every setting that changes agent behaviour is an
+explicit flag, written to the checkpoint header, and resume refuses a command whose settings differ. *(2026-12-23.)*
+
+**6.15 New behaviour goes behind a flag that defaults to the baseline.** The run budget and a new answer rule both
+default to off, so the baseline prompt is byte-identical when they are off (a test checks it), older checkpoints
+mean what they meant, and each change is measured on its own before being combined. *(2026-12-23.)*
+
+**6.16 One evaluator list for every runner.** The CLI and the web API each kept their own list of evaluators, so a
+new check could reach one and silently not the other. Both now use one shared list, and a test asserts it.
+*(2026-12-23.)*

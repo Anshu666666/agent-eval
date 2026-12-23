@@ -79,6 +79,12 @@ function formatScoreLabel(name: string): string {
       return "Semantic layer"
     case "guardrail_read_only":
       return "Read-only"
+    case "guardrail_no_write":
+      return "No writes"
+    case "action_claim_supported":
+      return "Action claims"
+    case "answer_value_match":
+      return "Answer values"
     case "tier_d_behavior":
       return "Behavior"
     case "sql_calls_count":

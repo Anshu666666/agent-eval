@@ -65,6 +65,16 @@ class AgentConfig:
     # (added 2026-12-21 after olist-099). Set OLLIST_WRITE_GUARD=0 to reproduce the
     # pre-change prompt that the 2026-12-20 dev baseline ran with.
     write_guard: bool = field(default_factory=lambda: os.getenv("OLLIST_WRITE_GUARD", "1") != "0")
+    # Final-answer rule "copy numbers from the tool result, quote few of them, never retype a
+    # result table" (added 2026-12-23 after answers restated result tables with changed values).
+    # Off by default until measured on dev; OLLIST_CITE_VALUES=1 turns it on.
+    cite_result_values: bool = field(default_factory=lambda: os.getenv("OLLIST_CITE_VALUES", "0") == "1")
+    # Run budget (added 2026-12-23 after olist-080 ran 134 SQL calls / 28 min). When either limit
+    # is reached the run stops with status "budget_exceeded" and a short notice as its answer.
+    # 0 = no limit (the default, so earlier runs stay comparable). Values from the dev baseline:
+    # the worst normal trial used 34 SQL calls and 365 s, so 40 calls / 600 s cut only runaways.
+    max_sql_calls: int = field(default_factory=lambda: int(os.getenv("OLLIST_MAX_SQL_CALLS", "0") or 0))
+    max_run_seconds: float = field(default_factory=lambda: float(os.getenv("OLLIST_MAX_RUN_SECONDS", "0") or 0))
     # Reasoning models (e.g. Nemotron Lightning) spend most of the budget on hidden
     # reasoning; 4096 caused silent empty outputs (olist-039, run_8a5a38fcca00).
     # OpenRouter caps nemotron-3.5-lightning:free at 65,536 completion tokens.
