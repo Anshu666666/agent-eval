@@ -169,6 +169,28 @@ exactly how many labels were human-audited; never mark a label as human-audited 
 **4.8 Labeling is a grader audit in disguise.** Writing 50 reference labels surfaced four grader/judge bugs (4.1,
 4.3, 4.4, 3.5) before a single calibration number was computed. *(2026-12-21.)*
 
+**4.9 Calibrate a judge per task type; one number hides two instruments.** The same LLM judge agreed with the
+reference labels at kappa 0.67 on behaviour questions (clarify, refuse) and at kappa 0.02 on open analysis questions.
+Pooled, it looked mediocre (0.15), which describes neither. Report agreement per tier and decide per tier whether the
+judge can be used. *(2026-12-23.)*
+
+**4.10 Holistic judges rubber-stamp analysis that is wrong by design.** On analysis questions, the judge passed answers
+whose numbers were right but whose method was wrong: averages over partial years, fan-out joins, rankings built on a
+handful of rows, conclusions the numbers contradict. Its scores sat between 0.6 and 0.75 for good and flawed answers
+alike. Ask the judge about each known design flaw separately instead of for one overall score. *(2026-12-23.)*
+
+**4.11 A threshold picked on the calibration labels is an optimistic number.** Moving the pass threshold from 0.5 to
+0.8 lifted kappa from 0.02 to 0.40 on the same 21 answers. Any threshold, rubric or prompt change tuned on these labels
+needs fresh labels to be measured honestly. *(2026-12-23.)*
+
+**4.12 A claim verifier must use the same tolerance as the rest of the grading.** A verifier that re-ran queries and
+compared exact values failed every good answer because prose rounds ("$481,143" for 481,142.73) and because it
+re-derived counts with slightly different filters. Without a rounding tolerance and the same definitions as the
+answer, it measures formatting, not truth. *(2026-12-23.)*
+
+**4.13 Parse judge output defensively.** Models put text after the JSON they were asked for; a strict parser turns that
+into a judge error. Read the first complete JSON value and ignore the rest. *(2026-12-23.)*
+
 ## 5. Statistics and experimental design
 
 **5.1 One run proves little on a stochastic agent.** Run each case several times. One case asked for clarification

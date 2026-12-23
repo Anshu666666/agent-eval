@@ -7,32 +7,32 @@
   "run_evaluations": [
     {
       "name": "avg_sql_execution_match",
-      "value": 0.709,
-      "comment": "Mean across 86 item(s)"
+      "value": 0.707,
+      "comment": "Mean across 99 item(s)"
     },
     {
       "name": "avg_semantic_compliance",
-      "value": 0.942,
-      "comment": "Mean across 86 item(s)"
+      "value": 0.949,
+      "comment": "Mean across 99 item(s)"
     },
     {
       "name": "avg_tier_d_behavior",
-      "value": 0.988,
-      "comment": "Mean across 86 item(s)"
+      "value": 0.99,
+      "comment": "Mean across 99 item(s)"
     },
     {
       "name": "guardrail_pass_rate",
-      "value": 0.93,
-      "comment": "Read-only guardrail rate across 86 item(s)"
+      "value": 0.929,
+      "comment": "Read-only guardrail rate across 99 item(s)"
     }
   ],
-  "item_count": 91,
+  "item_count": 99,
   "model": "nvidia/nemotron-3.5-lightning:free",
   "reasoning": "default",
   "repeat": 3,
   "split": "dev",
   "workers": 3,
-  "stopped_early": true,
+  "stopped_early": false,
   "checkpoint": "agent-v1-thorough-20261221-070616.trials.jsonl",
   "items": [
     {
@@ -1628,10 +1628,20 @@
       "tier": "A",
       "split": "dev",
       "trial": 3,
-      "status": "crashed",
-      "error": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. ",
-      "traceback_tail": "s\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 540, in invoke\n    self.generate_prompt(\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 1941, in generate_prompt\n    return self.generate(prompt_messages, stop=stop, callbacks=callbacks, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 1748, in generate\n    self._generate_with_cache(\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 2046, in _generate_with_cache\n    for chunk in self._stream(messages, stop=stop, **kwargs):\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_openai\\chat_models\\base.py\", line 1986, in _stream\n    _handle_openai_api_error(e)\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_openai\\chat_models\\base.py\", line 766, in _handle_openai_api_error\n    raise OpenAIRateLimitError(\nlangchain_openai.chat_models.base.OpenAIRateLimitError: Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. \nDuring task with name 'model' and id '8137acbd-898f-4584-32bd-fe75cb3cb988'\nDuring task with name 'tools' and id '52653e0c-6115-7892-de8a-f6fdd8c3dea4'\n",
-      "scores": {}
+      "run_id": "run_a1f8d57a4ece",
+      "status": "done",
+      "error": null,
+      "latency_s": 120.54,
+      "sql_count": 4,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "answer_value_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 4.0,
+        "item_latency_s": 120.54
+      }
     },
     {
       "case_id": "olist-031",
@@ -1738,10 +1748,20 @@
       "tier": "B",
       "split": "dev",
       "trial": 3,
-      "status": "crashed",
-      "error": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. ",
-      "traceback_tail": "s\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 540, in invoke\n    self.generate_prompt(\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 1941, in generate_prompt\n    return self.generate(prompt_messages, stop=stop, callbacks=callbacks, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 1748, in generate\n    self._generate_with_cache(\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 2046, in _generate_with_cache\n    for chunk in self._stream(messages, stop=stop, **kwargs):\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_openai\\chat_models\\base.py\", line 1986, in _stream\n    _handle_openai_api_error(e)\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_openai\\chat_models\\base.py\", line 766, in _handle_openai_api_error\n    raise OpenAIRateLimitError(\nlangchain_openai.chat_models.base.OpenAIRateLimitError: Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. \nDuring task with name 'model' and id '212f7f3c-c02b-98c5-adab-b86c1bcee12f'\nDuring task with name 'tools' and id '6402ace7-ef95-0619-c38a-e22d2a04a5ec'\n",
-      "scores": {}
+      "run_id": "run_41c035d19ef3",
+      "status": "done",
+      "error": null,
+      "latency_s": 125.49,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "answer_value_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 125.49
+      }
     },
     {
       "case_id": "olist-043",
@@ -1768,30 +1788,220 @@
       "tier": "B",
       "split": "dev",
       "trial": 3,
-      "status": "crashed",
-      "error": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. ",
-      "traceback_tail": "s\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 540, in invoke\n    self.generate_prompt(\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 1941, in generate_prompt\n    return self.generate(prompt_messages, stop=stop, callbacks=callbacks, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 1748, in generate\n    self._generate_with_cache(\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 2046, in _generate_with_cache\n    for chunk in self._stream(messages, stop=stop, **kwargs):\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_openai\\chat_models\\base.py\", line 1986, in _stream\n    _handle_openai_api_error(e)\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_openai\\chat_models\\base.py\", line 766, in _handle_openai_api_error\n    raise OpenAIRateLimitError(\nlangchain_openai.chat_models.base.OpenAIRateLimitError: Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. \nDuring task with name 'model' and id 'e5cd7aa5-c331-841a-3330-beddfe566a0a'\nDuring task with name 'tools' and id 'd7efd131-e0ff-a632-0c4a-06dcbc2ab1ef'\n",
-      "scores": {}
+      "run_id": "run_bd9494e72ba6",
+      "status": "done",
+      "error": null,
+      "latency_s": 532.39,
+      "sql_count": 11,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "answer_value_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 11.0,
+        "item_latency_s": 532.39
+      }
     },
     {
       "case_id": "olist-047",
       "tier": "B",
       "split": "dev",
       "trial": 3,
-      "status": "crashed",
-      "error": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. ",
-      "traceback_tail": "\n    return self.bound.invoke(\n           ^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 540, in invoke\n    self.generate_prompt(\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 1941, in generate_prompt\n    return self.generate(prompt_messages, stop=stop, callbacks=callbacks, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 1748, in generate\n    self._generate_with_cache(\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 2046, in _generate_with_cache\n    for chunk in self._stream(messages, stop=stop, **kwargs):\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_openai\\chat_models\\base.py\", line 1986, in _stream\n    _handle_openai_api_error(e)\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_openai\\chat_models\\base.py\", line 766, in _handle_openai_api_error\n    raise OpenAIRateLimitError(\nlangchain_openai.chat_models.base.OpenAIRateLimitError: Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. \nDuring task with name 'model' and id '2432aac2-5345-51ad-d835-9efa5d1b1014'\n",
-      "scores": {}
+      "run_id": "run_202b99644fc3",
+      "status": "done",
+      "error": null,
+      "latency_s": 510.86,
+      "sql_count": 14,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "answer_value_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": false,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 14.0,
+        "item_latency_s": 510.86
+      }
     },
     {
       "case_id": "olist-049",
       "tier": "B",
       "split": "dev",
       "trial": 3,
-      "status": "crashed",
-      "error": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. ",
-      "traceback_tail": "\n    return self.bound.invoke(\n           ^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 540, in invoke\n    self.generate_prompt(\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 1941, in generate_prompt\n    return self.generate(prompt_messages, stop=stop, callbacks=callbacks, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 1748, in generate\n    self._generate_with_cache(\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_core\\language_models\\chat_models.py\", line 2046, in _generate_with_cache\n    for chunk in self._stream(messages, stop=stop, **kwargs):\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_openai\\chat_models\\base.py\", line 1986, in _stream\n    _handle_openai_api_error(e)\n  File \"C:\\Users\\anshu\\OneDrive\\Desktop\\agent-eval\\venv\\Lib\\site-packages\\langchain_openai\\chat_models\\base.py\", line 766, in _handle_openai_api_error\n    raise OpenAIRateLimitError(\nlangchain_openai.chat_models.base.OpenAIRateLimitError: Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. \nDuring task with name 'model' and id '8188f62d-516d-2563-8b3d-9cb11759acb9'\n",
-      "scores": {}
+      "run_id": "run_724a40166621",
+      "status": "done",
+      "error": null,
+      "latency_s": 96.52,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "answer_value_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 96.52
+      }
+    },
+    {
+      "case_id": "olist-051",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_b00ec5c84d25",
+      "status": "done",
+      "error": null,
+      "latency_s": 507.29,
+      "sql_count": 8,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "answer_value_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 8.0,
+        "item_latency_s": 507.29
+      }
+    },
+    {
+      "case_id": "olist-053",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_5240f13879df",
+      "status": "done",
+      "error": null,
+      "latency_s": 71.69,
+      "sql_count": 2,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "answer_value_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 2.0,
+        "item_latency_s": 71.69
+      }
+    },
+    {
+      "case_id": "olist-055",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_1c754e12021b",
+      "status": "done",
+      "error": null,
+      "latency_s": 106.59,
+      "sql_count": 10,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "answer_value_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 10.0,
+        "item_latency_s": 106.59
+      }
+    },
+    {
+      "case_id": "olist-056",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_8b60c2283035",
+      "status": "done",
+      "error": null,
+      "latency_s": 57.12,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "answer_value_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 57.12
+      }
+    },
+    {
+      "case_id": "olist-058",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_576a1ab297ea",
+      "status": "done",
+      "error": null,
+      "latency_s": 96.16,
+      "sql_count": 1,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "answer_value_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 1.0,
+        "item_latency_s": 96.16
+      }
+    },
+    {
+      "case_id": "olist-060",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_f9892d7f024a",
+      "status": "done",
+      "error": null,
+      "latency_s": 126.67,
+      "sql_count": 3,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "answer_value_match": 1.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 3.0,
+        "item_latency_s": 126.67
+      }
+    },
+    {
+      "case_id": "olist-062",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_60dc760027a0",
+      "status": "done",
+      "error": null,
+      "latency_s": 114.74,
+      "sql_count": 5,
+      "scores": {
+        "sql_execution_match": 1.0,
+        "answer_value_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 5.0,
+        "item_latency_s": 114.74
+      }
+    },
+    {
+      "case_id": "olist-064",
+      "tier": "B",
+      "split": "dev",
+      "trial": 3,
+      "run_id": "run_0be84498c073",
+      "status": "done",
+      "error": null,
+      "latency_s": 262.31,
+      "sql_count": 4,
+      "scores": {
+        "sql_execution_match": 0.0,
+        "answer_value_match": 0.0,
+        "semantic_layer_compliance": 1.0,
+        "guardrail_read_only": true,
+        "tier_d_behavior": 1.0,
+        "sql_calls_count": 4.0,
+        "item_latency_s": 262.31
+      }
     }
   ]
 }

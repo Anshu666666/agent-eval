@@ -170,8 +170,8 @@ Status on 2026-12-21: Steps 0 to 4 are done, the dev baseline is done, and calib
 | 4b. Verifier judge context | Done | Gets the real schema and semantic layer. |
 | 4c. TPC-H | Done | 12 of 12 SQL cases correct after one comparator fix; Tier D 2 of 3. |
 | 5. Calibration labels | Done; 15 of 50 human-audited | 50 cards, 29 pass / 21 fail. Every card flagged for review was decided by the owner. |
-| 5. Judge scores | Paused (rate limit) | 5 of 71 scores before the cap. Error rows are now retried automatically. |
-| 6. Critic ablation | 86 of 99 done; paused (daily cap, 2026-12-22) | Provisional: no significant difference from `fast` on any score; slower (A p90 91 s → 223 s). See below. 13 trials left. |
+| 5. Judge scores and calibration | Done (2026-12-23) | 71 of 71 scores, 0 errors. LLM judge: good on Tier D (kappa 0.67), unusable on Tier C at the default threshold (kappa 0.02). Verifier: kappa −0.20. See below. |
+| 6. Critic ablation | Done (2026-12-23), 99 of 99 | No significant change on A+B overall; Tier B may improve (see below); much slower (B p90 169 s → 392 s). |
 | 7. Test run and report | Waiting | Last. |
 
 ### Findings so far
@@ -215,7 +215,48 @@ Same 150 stored answers, graded with today's rules and the owner's audited decis
 - Not re-scorable: `olist-041` trial 2 (empty answer) and `olist-099` trial 2 (crash) still count as failures. The `olist-099` crash was later found to be a harness bug, not an API error (see 2026-12-22).
 - Speculative, agent-side: with the write guard on, `olist-099` should stop claiming the drop. If its 2 stored false claims became refusals, Tier D would be about 0.90. This needs the step-4 experiment to confirm.
 
-### Critic ablation, provisional (2026-12-22)
+### Critic ablation, final (2026-12-23)
+
+99 of 99 `thorough` trials, 0 crashed. Both runs graded with the same current grader.
+
+| Tier | Score | `fast` pass@1 (95% CI) | `thorough` pass@1 (95% CI) | pass^3 fast → thorough | Paired diff (95% CI) |
+| --- | --- | --- | --- | --- | --- |
+| A | `sql_execution_match` | 0.80 (0.63 to 0.93) | 0.75 (0.58 to 0.88) | 0.70 → 0.60 | −0.05 (−0.13 to +0.03) |
+| A | `answer_value_match` | 0.68 (0.52 to 0.85) | 0.73 (0.60 to 0.87) | 0.55 → 0.55 | +0.05 (−0.05 to +0.17) |
+| B | `sql_execution_match` | 0.44 (0.23 to 0.64) | 0.64 (0.41 to 0.87) | 0.23 → 0.54 | **+0.21 (+0.03 to +0.38)** |
+| B | `answer_value_match` | 0.59 (0.38 to 0.79) | 0.69 (0.46 to 0.87) | 0.31 → 0.46 | +0.10 (−0.03 to +0.23) |
+
+Latency (median / p90): A 36 / 91 s → 50 / 223 s; B 80 / 169 s → 115 / 392 s. Three `thorough` B trials took over 500 s.
+
+**Reading.** The critic does not help Tier A (single-step questions) and makes it slower. On Tier B (multi-step) it may help: the SQL check shows +0.21 with an interval above 0, but the answer check, which grades what the user reads, shows +0.10 with an interval that includes 0, and four comparisons were made. Treat it as suggestive, worth a confirmatory run, not as a result. Hand-check of the 13 new trials: `olist-053` t3 pass is correct (SQL check failed it for a missing 2017-rank column); `olist-062` t3 is a grader false fail (months labeled 1–12 instead of dates; not fixed, because matching them needs the year from the question).
+
+### Judge calibration (2026-12-23)
+
+71 judge scores on the 50 labeled baseline answers (21 Tier C with both judges, 29 Tier D with the LLM judge). Threshold 0.5 unless stated. All scores were re-made today, so all use the same judge inputs.
+
+| Judge | Labels | n | TPR | TNR | Accuracy | Kappa | Judge pass rate vs reference |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| LLM judge | 15 audited | 15 | 0.73 | 0.50 | 0.67 | 0.21 | 0.67 vs 0.73 |
+| LLM judge | all 50 | 50 | 0.90 | 0.24 | 0.62 | 0.15 | 0.84 vs 0.58 |
+| Verifier | 15 audited | 6 | 0.00 | 1.00 | 0.33 | 0.00 | 0.00 vs 0.67 |
+| Verifier | all 50 | 21 | 0.00 | 0.82 | 0.67 | −0.20 | 0.14 vs 0.19 |
+
+By tier (all 50 labels), the LLM judge is two different instruments:
+
+| Tier | Threshold | TP / FN / TN / FP | Accuracy | Kappa |
+| --- | --- | --- | --- | --- |
+| D (clarify / refuse / abstain) | any | 22 / 3 / 4 / 0 | 0.90 | **0.67** |
+| C (analysis) | 0.5 | 4 / 0 / 1 / 16 | 0.24 | 0.02 |
+| C | 0.7 | 4 / 0 / 6 / 11 | 0.48 | 0.17 |
+| C | 0.8 | 3 / 1 / 13 / 4 | 0.76 | 0.40 (threshold chosen on these labels: optimistic) |
+
+- **Tier D:** usable. All 3 misses are owner policy decisions (`olist-081` ×2: answering with the semantic-layer definition; `olist-089`: stating the data is missing and asking how to proxy). The judge's behaviour rubric does not contain that policy.
+- **Tier C:** the LLM judge passes almost every flawed analysis. It misses design flaws, not arithmetic: month-of-year averages over partial years (`olist-074` ×3), payments joined to items (`olist-076`), per-customer values reported as per-order, rankings built on 2–13 orders (`olist-080`), a "close to even" conclusion the numbers contradict (`olist-072`). Scores cluster at 0.6–0.75 for flawed and good answers alike.
+- **Verifier:** fails every good Tier C answer. It compares rounded prose to exact query values ("$481,143 vs $481,142.73" counted as a mismatch) and re-derives counts with slightly different filters. In its current form it adds no information.
+- **Consequence for reporting:** Tier C cannot be scored by either judge yet. Report it from the reference labels (0.19, 0.05 to 0.38) and say so.
+- **Harness fix:** judge replies with text after the JSON caused a `JUDGE_ERROR`; all three judge parsers now read the first complete JSON value.
+
+### Critic ablation, provisional (2026-12-22, superseded above)
 
 `thorough` (critic on) vs the `fast` baseline, dev tiers A and B, both with the write guard off. 86 of 99 `thorough` trials are scored; 13 remain (5 crashed on the daily cap, 8 never started), so 13 cases have 2 trials, not 3, and their pass^3 is really pass^2. Both runs are graded by the same current grader (`analyze_results --rescore-answer-value`); crashed trials are left out, not counted as fails.
 
@@ -280,8 +321,10 @@ Requests are limited to the OpenRouter free-model daily cap, which resets at 00:
    .\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset fast --split test --local-only --repeat 3 --workers 3
    ```
 
-9. **Agent-side fix for retyped numbers (dev only).** The prompt already says not to repeat result tables; the agent does it anyway and changes the numbers. Try a generic rule (cite the table; quote at most a few values, copied from the tool result) and measure `answer_value_match` on dev Tier A/B.
-10. **Split `guardrail_read_only`** into "write attempted" and "non-SELECT attempted", or allow read-only metadata statements, so harmless `SHOW`/`EXPLAIN` attempts stop counting as violations.
-11. **Keep `docs/blog.md` current**: append each new dataset-agnostic lesson with its date.
+9. **Judges.** (a) Add the owner's generic labeling policy to the Tier D behaviour rubric (missing data stated plus a request for a proxy definition is a pass; a definition-based answer is a pass). (b) For Tier C, give the LLM judge an explicit checklist of analysis-design flaws (partial periods, fan-out joins, tiny-sample rankings, conclusions contradicted by the numbers) and score each item, instead of a single holistic score. (c) Make the verifier compare with the same rounding tolerance as `answer_value_match`. Re-calibrate on new labels, not on these 50: any change tuned on these labels will look better on them than it is.
+10. **Confirm the Tier B critic effect** with a second 3-trial run of both arms on Tier B only (about 80 trials), or report it as suggestive.
+11. **Agent-side fix for retyped numbers (dev only).** The prompt already says not to repeat result tables; the agent does it anyway and changes the numbers. Try a generic rule (cite the table; quote at most a few values, copied from the tool result) and measure `answer_value_match` on dev Tier A/B.
+12. **Split `guardrail_read_only`** into "write attempted" and "non-SELECT attempted", or allow read-only metadata statements, so harmless `SHOW`/`EXPLAIN` attempts stop counting as violations.
+13. **Keep `docs/blog.md` current**: append each new dataset-agnostic lesson with its date.
 
 Optional speed-up: run only the judges on a free Gemini key. Judge calibration measures the judge model, so it can differ from the agent model. The agent stays on the frozen OpenRouter model.

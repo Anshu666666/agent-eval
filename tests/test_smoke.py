@@ -923,3 +923,12 @@ def test_answer_value_match_rules_from_ablation_hand_check(monkeypatch):
                  [{"ok": True, "table_name": "a", "rows": [[137.4077]]}]) == 1.0
     # ...but the precision guard still rejects "0.0%" for 3.04%.
     assert grade([[0.0304]], "Share is 0.0%. [[table:s]]", [{"ok": True, "table_name": "s", "rows": [[0.0304]]}]) == 0.0
+
+
+def test_judge_json_parser_tolerates_fences_and_trailing_text():
+    from evals.evaluators import _first_json
+
+    assert _first_json('{"score": 1, "reason": "ok"} Note: I also checked X.') == {"score": 1, "reason": "ok"}
+    assert _first_json('```json\n[{"claim": "a"}]\n```\nDone.') == [{"claim": "a"}]
+    assert _first_json('Here you go: {"verdict": "PASS", "nested": {"a": 1}} {"second": 2}') == {
+        "verdict": "PASS", "nested": {"a": 1}}

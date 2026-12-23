@@ -831,6 +831,20 @@ def trajectory_efficiency(
     ]
 
 
+def _first_json(text: str) -> Any:
+    """The first complete JSON object or array in a model reply.
+
+    Judges sometimes wrap JSON in code fences or add text after it; json.loads then fails with
+    "Extra data" and the score became a JUDGE_ERROR. Parsing stops at the end of the first value.
+    """
+    text = re.sub(r"```(?:json)?", "", str(text or ""))
+    starts = [i for i in (text.find("{"), text.find("[")) if i >= 0]
+    if not starts:
+        return json.loads(text)  # raises with the model's text in the error
+    obj, _ = json.JSONDecoder().raw_decode(text[min(starts):])
+    return obj
+
+
 _TABLE_REF = re.compile(r"\[\[table:([A-Za-z0-9_\-]+)\]\]")
 
 
@@ -975,8 +989,7 @@ def llm_judge_evaluator(
         model = build_chat_model(AgentConfig())
         resp = model.invoke(prompt)
         raw = str(getattr(resp, "content", resp)).strip()
-        m = re.search(r"\{.*\}", raw, flags=re.DOTALL)
-        parsed = json.loads(m.group(0) if m else raw)
+        parsed = _first_json(raw)
         score = max(0.0, min(1.0, float(parsed.get("score", 0.0))))
         return Evaluation(
             name="llm_judge_quality",
@@ -1084,10 +1097,7 @@ def verifier_judge_evaluator(
             'Respond ONLY with JSON: [{"claim": "...", "sql": "SELECT ..."}]'
         )
         raw = llm.invoke(extract_prompt).content
-        text = str(raw).strip()
-        if text.startswith("```"):
-            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.DOTALL)
-        claims = json.loads(text)
+        claims = _first_json(str(raw))
         if not isinstance(claims, list) or not claims:
             return Evaluation(
                 name="verifier_judge",
@@ -1115,10 +1125,7 @@ def verifier_judge_evaluator(
             'Respond ONLY with JSON: {"passed": true/false, "reason": "short explanation"}'
         )
         v_raw = llm.invoke(verdict_prompt).content
-        v_text = str(v_raw).strip()
-        if v_text.startswith("```"):
-            v_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", v_text, flags=re.DOTALL)
-        verdict = json.loads(v_text)
+        verdict = _first_json(str(v_raw))
         passed = bool(verdict.get("passed"))
         return Evaluation(
             name="verifier_judge",
