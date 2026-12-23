@@ -149,8 +149,11 @@ owner audited 15 of the labels; the owner's decisions also settled every label f
 - **The verifier fails every good answer.** It compares rounded prose against exact values strictly.
 - Raising the threshold to 0.8 gives Tier C kappa 0.40, but that threshold was chosen on the same labels,
   so it is optimistic.
-- **Consequence:** Tier C is reported from human labels only. Judge v2 (policy rubric, design-flaw
-  checklist, verifier tolerance) must be calibrated on new labels: **PENDING**.
+- **Consequence:** Tier C is reported from human labels only.
+- **Judge v2** (built 2026-12-23, not yet measured): the policy goes into the Tier D rubric; Tier C gets
+  per-item verdicts on the rubric and on six analysis-design flaws instead of one holistic score; the
+  verifier gets rounding-aware tolerance and treats claims it could not reproduce as unverifiable. It
+  was designed on these 50 labels, so it is measured only on new labels from run R3: **PENDING**.
 
 Details: `docs/EVALUATION_PLAN.md`, "Judge calibration (2026-12-23)"; data in `reports/calibration/`.
 

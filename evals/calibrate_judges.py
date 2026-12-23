@@ -17,6 +17,11 @@ Usage:
     .\venv\Scripts\python.exe -m evals.calibrate_judges cards evals\results\<baseline>.json
     .\venv\Scripts\python.exe -m evals.calibrate_judges judge evals\results\<baseline>.json
     .\venv\Scripts\python.exe -m evals.calibrate_judges metrics
+    .\venv\Scripts\python.exe -m evals.calibrate_judges judge evals\results\<run>.json --version v2
+    .\venv\Scripts\python.exe -m evals.calibrate_judges metrics --results evals\results\<run>.json --by-tier
+
+Judge v2 (llm_judge_v2, verifier_judge_v2) was designed on the first 50 labels, so measure it only on
+labels of a later run: pass that run's results file to `metrics --results`.
 """
 
 from __future__ import annotations
@@ -120,8 +125,28 @@ def make_cards(results: Path) -> None:
     print(f"Wrote {n} cards to {CARDS_DIR}")
 
 
-def run_judges(results: Path) -> None:
-    from evals.evaluators import llm_judge_evaluator, verifier_judge_evaluator
+def _judges_for(version: str, tier: str) -> list[tuple[str, Any]]:
+    """(score name, evaluator) pairs to run for one answer. The verifier only checks Tier C claims."""
+    from evals.evaluators import (
+        llm_judge_evaluator,
+        llm_judge_v2_evaluator,
+        verifier_judge_evaluator,
+        verifier_judge_v2_evaluator,
+    )
+
+    judges: list[tuple[str, Any]] = []
+    if version in ("v1", "both"):
+        judges.append(("llm_judge", llm_judge_evaluator))
+        if tier == "C":
+            judges.append(("verifier_judge", verifier_judge_evaluator))
+    if version in ("v2", "both"):
+        judges.append(("llm_judge_v2", llm_judge_v2_evaluator))
+        if tier == "C":
+            judges.append(("verifier_judge_v2", verifier_judge_v2_evaluator))
+    return judges
+
+
+def run_judges(results: Path, version: str = "v1") -> None:
     from evals.store import get_eval_run
 
     cases = _case_map()
@@ -131,7 +156,7 @@ def run_judges(results: Path) -> None:
     JUDGE_SCORES.write_text("".join(json.dumps(r) + "\n" for r in kept), encoding="utf-8")
     done = {(r["run_id"], r["judge"]) for r in kept}
     items = list(_cd_items(results))
-    total = sum(1 + (cases[it["case_id"]]["tier"] == "C") for it in items)
+    total = sum(len(_judges_for(version, cases[it["case_id"]]["tier"])) for it in items)
     print(f"[judge] {len(done)} score(s) already saved, {total - len(done)} to go of {total}.", flush=True)
     n, errors_in_a_row, t0 = len(done), 0, time.monotonic()
     with JUDGE_SCORES.open("a", encoding="utf-8") as fh:
@@ -144,10 +169,7 @@ def run_judges(results: Path) -> None:
                 "interrupted": any(str(p).startswith("clarify:") for p in rec.get("agent_progress") or []),
                 "clarification": " | ".join(_clarification_lines(rec)),
             }
-            judges = [("llm_judge", llm_judge_evaluator)]
-            if case["tier"] == "C":
-                judges.append(("verifier_judge", verifier_judge_evaluator))
-            for name, fn in judges:
+            for name, fn in _judges_for(version, case["tier"]):
                 if (it["run_id"], name) in done:
                     continue
                 res = fn(input=case["input"], output=out, expected_output=case["expected_output"],
@@ -168,19 +190,26 @@ def run_judges(results: Path) -> None:
                     return
 
 
-def metrics(include_unaudited: bool, threshold: float) -> None:
+def metrics(include_unaudited: bool, threshold: float, results: Path | None = None, by_tier: bool = False) -> None:
     from evals.calibration import bootstrap_ci, calibration_metrics, rogan_gladen_correction
 
     labels = {r["run_id"]: r for r in _read_jsonl(LABELS) if include_unaudited or r.get("audited_by")}
+    if results is not None:  # only answers from this run, e.g. labels that played no part in a judge's design
+        keep = {it["run_id"] for it in _cd_items(results)}
+        labels = {k: v for k, v in labels.items() if k in keep}
     scores = _read_jsonl(JUDGE_SCORES)
-    report: dict[str, Any] = {"labels_used": len(labels)}
+    report: dict[str, Any] = {"labels_used": len(labels), "results_filter": str(results) if results else None,
+                              "threshold": threshold}
     overrides = [r for r in labels.values() if r.get("override")]
     report["human_override_rate"] = round(len(overrides) / len(labels), 4) if labels else None
-    for judge in sorted({s["judge"] for s in scores}):
+    groups = sorted({(s["judge"], s.get("tier") if by_tier else None) for s in scores},
+                    key=lambda g: (g[0], g[1] or ""))
+    for judge, tier in groups:
         pairs = [
             (labels[s["run_id"]]["label"] == "pass", float(s["value"]) >= threshold)
             for s in scores
-            if s["judge"] == judge and s["run_id"] in labels and not str(s.get("comment", "")).startswith("JUDGE_ERROR")
+            if s["judge"] == judge and s["run_id"] in labels and (tier is None or s.get("tier") == tier)
+            and not str(s.get("comment", "")).startswith("JUDGE_ERROR")
         ]
         if not pairs:
             continue
@@ -188,7 +217,7 @@ def metrics(include_unaudited: bool, threshold: float) -> None:
         y_pred = [p for _, p in pairs]
         m = calibration_metrics(y_true, y_pred)
         p_obs = sum(y_pred) / len(y_pred)
-        report[judge] = {
+        report[judge if tier is None else f"{judge} / tier {tier}"] = {
             "n": len(pairs),
             **m,
             "agreement_ci95": bootstrap_ci([t == p for t, p in pairs]),
@@ -202,19 +231,25 @@ def metrics(include_unaudited: bool, threshold: float) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("cards", "judge"):
-        sp = sub.add_parser(name)
-        sp.add_argument("results", type=Path)
+    cp = sub.add_parser("cards")
+    cp.add_argument("results", type=Path)
+    jp = sub.add_parser("judge")
+    jp.add_argument("results", type=Path)
+    jp.add_argument("--version", choices=["v1", "v2", "both"], default="v1",
+                    help="v1: llm_judge + verifier_judge (as calibrated 2026-12-23); v2: the revised judges.")
     mp = sub.add_parser("metrics")
     mp.add_argument("--include-unaudited", action="store_true")
     mp.add_argument("--threshold", type=float, default=0.5, help="Judge score >= threshold counts as pass.")
+    mp.add_argument("--results", type=Path, default=None,
+                    help="Only labels of answers in this results file (use for judge v2: new labels only).")
+    mp.add_argument("--by-tier", action="store_true", help="Report each judge separately per tier.")
     args = ap.parse_args()
     if args.cmd == "cards":
         make_cards(args.results)
     elif args.cmd == "judge":
-        run_judges(args.results)
+        run_judges(args.results, args.version)
     else:
-        metrics(args.include_unaudited, args.threshold)
+        metrics(args.include_unaudited, args.threshold, args.results, args.by_tier)
 
 
 if __name__ == "__main__":

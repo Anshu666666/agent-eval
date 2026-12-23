@@ -120,9 +120,9 @@
     "semantic_hash": ""
   },
   "evals/evaluators.py": {
-    "mtime": 1798042526.4087882,
-    "seen": 1798043109.91141,
-    "ast_hash": "42704cc9585a74f4f10a9167b808426e",
+    "mtime": 1798043261.9037914,
+    "seen": 1798043367.5797358,
+    "ast_hash": "7d2547077d2c95a353771b16011fcdf2",
     "semantic_hash": ""
   },
   "evals/gold_queries.py": {
@@ -1896,9 +1896,9 @@
     "semantic_hash": ""
   },
   "docs/context/03_eval_harness.md": {
-    "mtime": 1798042982.3878157,
-    "seen": 1798043109.91141,
-    "ast_hash": "968c0922d585445432413a79ad4e68eb",
+    "mtime": 1798043312.7833002,
+    "seen": 1798043367.580735,
+    "ast_hash": "653d69e258bc5f3f79a92fb2b545be23",
     "semantic_hash": ""
   },
   "docs/context/04_frontend_playground.md": {
@@ -2010,9 +2010,9 @@
     "semantic_hash": ""
   },
   "evals/calibrate_judges.py": {
-    "mtime": 1797922036.861542,
-    "seen": 1797922221.698019,
-    "ast_hash": "40f4a9c3f9b12292e871007ff323bd39",
+    "mtime": 1798043261.9047954,
+    "seen": 1798043367.5797358,
+    "ast_hash": "23c5efd2b4dd593b13aac022dd0f752f",
     "semantic_hash": ""
   },
   "evals/results/agent-v1-fast-20261220-203649.json": {
@@ -2376,9 +2376,9 @@
     "semantic_hash": ""
   },
   "docs/EVALUATION_PLAN.md": {
-    "mtime": 1798042959.911526,
-    "seen": 1798043109.91141,
-    "ast_hash": "ab6bc61974011a806bb1b3b023a234e5",
+    "mtime": 1798043357.1273918,
+    "seen": 1798043367.580735,
+    "ast_hash": "3584bebdda5f93fb1e9917e6206a8092",
     "semantic_hash": ""
   },
   "docs/blog.md": {
@@ -2436,15 +2436,21 @@
     "semantic_hash": ""
   },
   "docs/RUNBOOK.md": {
-    "mtime": 1798042834.7853565,
-    "seen": 1798043109.91141,
-    "ast_hash": "63008b15d953247a5ea00fcca1c6cc1e",
+    "mtime": 1798043357.2013907,
+    "seen": 1798043367.580735,
+    "ast_hash": "5ca52d7d390382e2841be4e5cc700fd7",
     "semantic_hash": ""
   },
   "reports/evaluation_report.md": {
-    "mtime": 1798042934.8531666,
-    "seen": 1798043109.9124062,
-    "ast_hash": "d880a24e9af23fe7ba905736a5d0d836",
+    "mtime": 1798043312.782298,
+    "seen": 1798043367.580735,
+    "ast_hash": "03d46c180184e33f4870f34e6dafa602",
+    "semantic_hash": ""
+  },
+  "tests/test_judge_v2.py": {
+    "mtime": 1798043285.5148542,
+    "seen": 1798043367.580735,
+    "ast_hash": "06f3560fe2e70a4291823d413f435908",
     "semantic_hash": ""
   },
   "playground/package-lock.json": {

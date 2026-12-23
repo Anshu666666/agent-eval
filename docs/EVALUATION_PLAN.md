@@ -157,7 +157,7 @@ The report (`reports/evaluation_report.md`) covers:
 
 ## Progress and results
 
-Status on 2026-12-23: Steps 0 to 6 are done (dev baseline, critic ablation 99 of 99, judge calibration 71 of 71). All code for the remaining runs is written and tested offline (53 tests pass): run budget, write-attempt guardrail, unsupported-action-claim check, cite-values prompt rule. What is left needs LLM calls and runs from `docs/RUNBOOK.md` (R1 to R4); the report draft is `reports/evaluation_report.md`.
+Status on 2026-12-23: Steps 0 to 6 are done (dev baseline, critic ablation 99 of 99, judge calibration 71 of 71). All code for the remaining runs, and judge v2, is written and tested offline (61 tests pass): run budget, write-attempt guardrail, unsupported-action-claim check, cite-values prompt rule. What is left needs LLM calls and runs from `docs/RUNBOOK.md` (R1 to R4); the report draft is `reports/evaluation_report.md`.
 
 | Step | Status | Result |
 | --- | --- | --- |
@@ -332,11 +332,15 @@ fixed in advance. In order:
    `reports/evaluation_report.md`. Nothing changes between R3 and R4.
 5. **Owner tasks:** label the R3 and R4 Tier C cards (Tier C has no usable automatic grader); audit more of
    the 50 dev labels if time allows.
-6. **Judge v2** (optional): (a) put the owner's generic labeling policy in the Tier D behaviour rubric;
-   (b) for Tier C, score a checklist of analysis-design flaws (partial periods, fan-out joins, tiny-sample
-   rankings, conclusions the numbers contradict) instead of one holistic score; (c) make the verifier use
-   `answer_value_match`'s rounding tolerance. Calibrate on the new R3 labels, never on the 50 used to find
-   the problems.
+6. **Judge v2: code done 2026-12-23, calibration waiting** (runbook J1). `llm_judge_v2`: (a) Tier D
+   behaviour rubrics state the owner's generic labeling policy; (b) Tier C asks for a verdict per rubric
+   item and per analysis-design flaw (partial periods, double counting, small groups, contradicted
+   conclusion, wrong unit or grain, prose-table mismatch) and passes only if every item is met and no flaw
+   is present; an incomplete reply is a `JUDGE_ERROR`, never a pass. `verifier_judge_v2`: rounding-aware
+   tolerance, and a claim it could not reproduce counts as unverifiable, not contradicted. v1 is unchanged
+   and stays the default (`calibrate_judges judge --version v1|v2|both`); `metrics --results <run>
+   --by-tier` measures on one run's labels per tier. Tests: `tests/test_judge_v2.py` (8). Calibrate on the
+   new R3 labels only, never on the 50 used to find the problems.
 7. **O1. Confirm the Tier B critic effect** (optional, about 80 trials), or report it as suggestive.
 8. **Keep `docs/blog.md` current.**
 

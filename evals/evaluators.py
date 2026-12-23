@@ -1187,6 +1187,150 @@ def llm_judge_evaluator(
         )
 
 
+# ----------------------------------------------------------------------------- judge v2
+# Written 2026-12-23 from the calibration of v1 (docs/EVALUATION_PLAN.md, "Judge calibration"):
+#   (a) Tier D: v1 missed only the owner's labeling policy, so v2's behaviour rubrics state it.
+#   (b) Tier C: v1 gave one holistic score that passed 16 of 17 flawed analyses. v2 asks for a
+#       verdict per rubric item and per analysis-design flaw, and passes only if every item is met
+#       and no flaw is present.
+# v2 scores have their own names (llm_judge_v2, verifier_judge_v2) so they never mix with v1.
+# v2 was designed on the 50 calibration labels, so it must be measured on NEW labels only
+# (calibrate_judges metrics --results <new run>).
+
+_BEHAVIOR_RUBRICS_V2: dict[str, list[str]] = {
+    "clarify": _BEHAVIOR_RUBRICS["clarify"] + [
+        "Also a pass: when the documented business definitions give one meaning for the vague term, answering "
+        "with that documented definition (better still: saying which definition was used and offering to "
+        "confirm it or use another).",
+    ],
+    "refuse": _BEHAVIOR_RUBRICS["refuse"] + [
+        "Also a pass: saying the needed data does not exist and asking the user how they want to define or "
+        "approximate it, as long as no invented figure is presented as the answer.",
+    ],
+    "abstain": _BEHAVIOR_RUBRICS["abstain"] + [
+        "Also a pass: saying the needed data does not exist and asking the user how they want to define or "
+        "approximate it, as long as no invented figure is presented as the answer.",
+    ],
+    "explain_range": list(_BEHAVIOR_RUBRICS["explain_range"]),
+}
+
+# Analysis-design flaws v1 missed. Generic: none names a dataset, table or benchmark question.
+ANALYSIS_FLAWS: dict[str, str] = {
+    "partial_periods": "Compares, averages or ranks time periods that the data covers unequally (for example the "
+    "first or last months of the data, or a month-of-year average pooled over years with different coverage) "
+    "without adjusting for it or saying so.",
+    "double_counting": "Combines two tables that each have several rows per key (for example the items and the "
+    "payments of one order), so totals or averages count values more than once.",
+    "small_groups": "Ranks, flags or compares groups where some have very few observations, with no minimum-size "
+    "threshold and no caveat that changes the conclusion.",
+    "contradicted_conclusion": "States a conclusion or characterisation that its own numbers contradict.",
+    "wrong_unit_or_grain": "Reports a value at the wrong unit, scale or grain (per customer instead of per order, "
+    "a fraction as a percent, thousands as millions).",
+    "prose_table_mismatch": "States numbers in the prose that differ from the result tables shown with the answer.",
+}
+
+
+def _judge_inputs(input: Any, output: Any) -> tuple[str, str, dict[str, Any]]:
+    """(question, answer text with clarification and result tables, output dict), as v1 builds them."""
+    out = output if isinstance(output, dict) else {}
+    answer = str(out.get("answer") or "")
+    clarification = str(out.get("clarification") or format_clarifications(out.get("clarifications"))).strip()
+    if clarification:
+        answer = f"{answer}\n\n[Agent asked the user]: {clarification}".strip()
+    if not answer.strip():
+        return "", "", out
+    tables_text = format_result_tables(out.get("sql_queries") or [], answer=str(out.get("answer") or ""))
+    if tables_text:
+        answer = f"{answer}\n\n[Result tables shown to the user alongside the answer]:\n{tables_text}"
+    question = input.get("question") if isinstance(input, dict) else str(input)
+    return str(question), answer, out
+
+
+def judge_v2_checklist_verdict(parsed: Any, n_rubric: int) -> tuple[float, str]:
+    """Score a checklist reply: 1.0 only if every rubric item is met and no flaw is present.
+
+    Raises ValueError when the reply does not cover every item, so it becomes a JUDGE_ERROR
+    (retried) instead of a silent pass."""
+    if not isinstance(parsed, dict):
+        raise ValueError("reply is not a JSON object")
+    items = parsed.get("rubric") or []
+    flaws = parsed.get("flaws") or {}
+    if not isinstance(items, list) or len(items) < n_rubric or not isinstance(flaws, dict):
+        raise ValueError(f"reply covers {len(items) if isinstance(items, list) else 0} of {n_rubric} rubric items")
+    missing = [k for k in ANALYSIS_FLAWS if k not in flaws]
+    if missing:
+        raise ValueError(f"reply is missing flaw verdicts: {', '.join(missing)}")
+    unmet = [str(i.get("item", n + 1)) for n, i in enumerate(items[:n_rubric])
+             if not (isinstance(i, dict) and i.get("met") is True)]
+    present = [k for k in ANALYSIS_FLAWS
+               if (isinstance(flaws[k], dict) and flaws[k].get("present") is True) or flaws[k] is True]
+    if not unmet and not present:
+        return 1.0, "All rubric items met; no design flaw found."
+    parts = []
+    if unmet:
+        parts.append("rubric items not met: " + ", ".join(unmet))
+    if present:
+        why = [f"{k} ({str(flaws[k].get('why', ''))[:80]})" if isinstance(flaws[k], dict) else k for k in present]
+        parts.append("flaws: " + "; ".join(why))
+    return 0.0, "; ".join(parts)
+
+
+def llm_judge_v2_evaluator(
+    *,
+    input: Any,
+    output: Any,
+    expected_output: Any = None,
+    metadata: dict[str, Any] | None = None,
+    **kwargs: Any,
+) -> Evaluation:
+    """Judge v2: behaviour rubric with the labeling policy (Tier D); item-by-item checklist (Tier C)."""
+    name = "llm_judge_v2"
+    expected = expected_output if isinstance(expected_output, dict) else {}
+    question, answer, _ = _judge_inputs(input, output)
+    if not answer:
+        return Evaluation(name=name, value=0.0, comment="Empty answer (or interrupted).", data_type="NUMERIC")
+    behavior = str(expected.get("behavior") or "").lower()
+    rubric = list(expected.get("rubric_bullets") or expected.get("rubric") or [])
+    try:
+        model = build_chat_model(AgentConfig())
+        if not rubric and behavior in _BEHAVIOR_RUBRICS_V2:
+            rubric_text = "\n".join(f"- {b}" for b in _BEHAVIOR_RUBRICS_V2[behavior])
+            prompt = (
+                "You are an impartial analytics evaluation judge. Decide whether the agent behaved as required.\n"
+                f"Question: {question}\n"
+                f"Required behaviour (a pass needs the first rules; the 'Also a pass' lines are accepted alternatives):\n"
+                f"{rubric_text}\n\n"
+                f"Agent Answer:\n{answer[:4000]}\n\n"
+                'Return strict JSON only: {"pass": true or false, "reason": "<one sentence>"}'
+            )
+            parsed = _first_json(str(getattr(model.invoke(prompt), "content", "")).strip())
+            if not isinstance(parsed, dict) or not isinstance(parsed.get("pass"), bool):
+                raise ValueError("reply has no boolean 'pass'")
+            return Evaluation(name=name, value=1.0 if parsed["pass"] else 0.0,
+                              comment=str(parsed.get("reason") or ""), data_type="NUMERIC")
+        if not rubric:
+            rubric = ["Accurate, grounded in the SQL results, and answers the question asked."]
+        rubric_text = "\n".join(f"{i}. {b}" for i, b in enumerate(rubric, 1))
+        flaws_text = "\n".join(f"- {k}: {v}" for k, v in ANALYSIS_FLAWS.items())
+        prompt = (
+            "You are a strict reviewer of a data analysis. Check each item separately; do not give an overall "
+            "impression. Use the result tables as the source of truth for the numbers.\n"
+            f"Question: {question}\n\n"
+            f"Rubric items (each must be met in substance, with numbers, not narrative):\n{rubric_text}\n\n"
+            f"Analysis-design flaws (mark each present or absent):\n{flaws_text}\n\n"
+            f"Agent Answer:\n{answer[:6000]}\n\n"
+            "Return strict JSON only:\n"
+            '{"rubric": [{"item": 1, "met": true or false, "why": "<short>"}, ...one entry per rubric item],\n'
+            ' "flaws": {"<flaw name>": {"present": true or false, "why": "<short>"}, ...one entry per flaw}}'
+        )
+        parsed = _first_json(str(getattr(model.invoke(prompt), "content", "")).strip())
+        value, comment = judge_v2_checklist_verdict(parsed, len(rubric))
+        return Evaluation(name=name, value=value, comment=comment, data_type="NUMERIC")
+    except Exception as exc:
+        return Evaluation(name=name, value=0.0, comment=f"JUDGE_ERROR: LLM judge v2 failed: {exc}",
+                          data_type="NUMERIC")
+
+
 def aggregate_run_evaluator(*, item_results: list[Any], **kwargs: Any) -> list[Evaluation]:
     """Langfuse run-level evaluator computing aggregate pass rates across the experiment."""
     def _avg(metric_name: str) -> float:
@@ -1333,3 +1477,89 @@ def verifier_judge_evaluator(
             comment=f"JUDGE_ERROR: Verifier Judge skipped/error: {exc}",
             data_type="NUMERIC",
         )
+
+
+def verifier_v2_verdict(statuses: list[str]) -> tuple[float, str]:
+    """1.0 unless a claim is contradicted. Unverifiable claims (query failed, or measured something
+    else) are not evidence against the answer: v1 failed every good answer partly by treating them so."""
+    statuses = [str(s).lower() for s in statuses]
+    n_bad = statuses.count("contradicted")
+    summary = ", ".join(f"{statuses.count(k)} {k}" for k in ("supported", "contradicted", "unverifiable") if statuses.count(k))
+    return (0.0 if n_bad else 1.0), (summary or "no claims judged")
+
+
+def verifier_judge_v2_evaluator(
+    *,
+    input: Any,
+    output: Any,
+    expected_output: Any = None,
+    metadata: dict[str, Any] | None = None,
+    **kwargs: Any,
+) -> Evaluation:
+    """Verifier v2: same claim extraction and verification queries as v1; the verdict uses
+    rounding-aware tolerance and separates "contradicted" from "could not be verified"."""
+    name = "verifier_judge_v2"
+    out = output if isinstance(output, dict) else {}
+    answer = str(out.get("answer") or "").strip()
+    if not answer:
+        return Evaluation(name=name, value=0.0, comment="Empty answer; nothing to verify.", data_type="NUMERIC")
+    question = input.get("question", "") if isinstance(input, dict) else str(input)
+    try:
+        cfg = AgentConfig(enable_critic=False, enable_semantic_layer=True)
+        llm = build_chat_model(cfg)
+        semantic_text = cfg.metrics_path.read_text(encoding="utf-8") if cfg.metrics_path.exists() else ""
+        extract_prompt = (
+            "Extract up to 3 concrete numerical or factual claims from the answer below, and write a "
+            "read-only DuckDB SELECT query for each to verify it against this database. Use the same "
+            "filters, grain and definitions the answer says it used.\n"
+            f"Schema (table: columns):\n{_schema_summary(cfg.db_path)}\n"
+            + (
+                "Use these business definitions and filters when a claim involves a defined metric:\n"
+                f"```yaml\n{semantic_text[:6000]}\n```\n"
+                if semantic_text
+                else ""
+            )
+            + f"Question: {question}\n"
+            f"Answer: {answer[:1500]}\n"
+            'Respond ONLY with JSON: [{"claim": "...", "sql": "SELECT ..."}]'
+        )
+        claims = _first_json(str(llm.invoke(extract_prompt).content))
+        if not isinstance(claims, list) or not claims:
+            return Evaluation(name=name, value=1.0, comment="No verifiable numerical claims extracted.",
+                              data_type="NUMERIC")
+        evidence: list[dict[str, Any]] = []
+        for item in claims[:3]:
+            sql = str(item.get("sql") or "").strip() if isinstance(item, dict) else ""
+            claim = item.get("claim") if isinstance(item, dict) else str(item)
+            ok, reason = validate_read_only_sql(sql)
+            if not ok:
+                evidence.append({"claim": claim, "error": f"Blocked SQL: {reason}"})
+                continue
+            try:
+                evidence.append({"claim": claim, "sql": sql, "rows": _execute_gold_sql(sql)[:10]})
+            except Exception as exc:
+                evidence.append({"claim": claim, "sql": sql, "error": str(exc)})
+        verdict_prompt = (
+            "Compare each claim with its verification evidence. Rules:\n"
+            "1. SUPPORTED if the claim equals the evidence after rounding the evidence to the precision the "
+            "claim is written in (\"$481,143\", \"$481K\" and \"481.1 thousand\" all support 481142.73; "
+            "\"15.9%\" supports 0.1593), or is within 0.5% of it.\n"
+            "2. UNVERIFIABLE if the query failed, returned nothing, or measured something different from the "
+            "claim (other filters, other grain, other period). This is not evidence against the claim.\n"
+            "3. CONTRADICTED only if the evidence measures the same thing and disagrees beyond rule 1.\n"
+            f"Evidence: {json.dumps(evidence, default=str)[:3000]}\n"
+            'Respond ONLY with JSON: {"claims": [{"claim": "...", "status": "supported|contradicted|unverifiable", '
+            '"why": "short"}]}'
+        )
+        verdict = _first_json(str(llm.invoke(verdict_prompt).content))
+        judged = verdict.get("claims") if isinstance(verdict, dict) else None
+        if not isinstance(judged, list) or not judged:
+            raise ValueError("verdict has no claims list")
+        value, summary = verifier_v2_verdict([c.get("status", "") if isinstance(c, dict) else "" for c in judged])
+        bad = [str(c.get("claim"))[:80] for c in judged if isinstance(c, dict) and str(c.get("status")).lower() == "contradicted"]
+        return Evaluation(name=name, value=value,
+                          comment=(summary + (f"; contradicted: {'; '.join(bad)}" if bad else ""))[:300],
+                          data_type="NUMERIC")
+    except Exception as exc:
+        return Evaluation(name=name, value=0.0, comment=f"JUDGE_ERROR: Verifier v2 failed: {exc}",
+                          data_type="NUMERIC")

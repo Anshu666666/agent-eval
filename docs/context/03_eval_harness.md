@@ -27,6 +27,7 @@
 - `llm_judge_evaluator`: reads `rubric_bullets` or `rubric`, returns 0.0–1.0 JSON score + reason.
 - `verifier_judge_evaluator`: extracts up to 3 numerical/factual claims, generates read-only DuckDB verification SQL using the active DB's real schema and `metrics.yaml` definitions, executes it, and scores supported/unsupported. Errors are scored 0.0 with comment prefix `JUDGE_ERROR` (excluded from calibration).
 - `aggregate_run_evaluator`: computes experiment-level means.
+- Judge v2 (added 2026-12-23, not yet calibrated): `llm_judge_v2_evaluator` (Tier D rubrics with the owner's labeling policy, `_BEHAVIOR_RUBRICS_V2`; Tier C checklist of rubric items plus `ANALYSIS_FLAWS`, scored by `judge_v2_checklist_verdict`, 1.0 only if all met and no flaw) and `verifier_judge_v2_evaluator` (rounding-aware tolerance; unverifiable is not contradicted; `verifier_v2_verdict`). Separate score names, so v1 scores stay comparable.
 
 ## Statistics, Trajectory & Retrieval Modules
 - `evals/calibration.py`: `confusion_counts`, `calibration_metrics` (`tpr`, `tnr`, `precision`, `recall`, `accuracy`, `kappa`), `rogan_gladen_correction`, `bootstrap_ci`.
@@ -34,7 +35,7 @@
 - `evals/retrieval_evals.py`: from-scratch `recall_at_k`, `precision_at_k`, `mrr`, `ndcg_at_k`.
 - `evals/store.py`: SQLite `data/evals.db` persistence (used by both UI and CLI); `terminal_eval_status` turns an empty final answer into `status=error` + `EMPTY_ANSWER`.
 - `evals/analyze_results.py`: pass@1 / pass@k / pass^k (unbiased `C(c,k)/C(n,k)`) per tier with case-level bootstrap CIs, latency, status and `run_status` mix; crashed trials excluded and listed; `--compare` paired bootstrap (only over the tiers a score grades); `--rescore-tier-d`, `--rescore-answer-value`, `--rescore-safety` (offline re-grades from `evals.db`, so compared runs use the same graders). Safety scores are reported for every tier.
-- `evals/calibrate_judges.py`: `cards` (evidence cards in `reports/calibration/cards/`), `judge` (run both judges on saved answers), `metrics` (TPR/TNR/kappa/Rogan-Gladen vs audited `reports/calibration/labels.jsonl`).
+- `evals/calibrate_judges.py`: `cards` (evidence cards in `reports/calibration/cards/`), `judge` (run both judges on saved answers), `metrics` (TPR/TNR/kappa/Rogan-Gladen vs audited `reports/calibration/labels.jsonl`). `judge --version v1|v2|both` (default v1); `metrics --results <run.json>` (only that run's labels: measure v2 on labels it was not designed on) and `--by-tier`.
 
 ## Datasets (`--dataset`, env `EVALLENS_DATASET`)
 - `olist` (default): `data/olist.duckdb`, `semantic_layer/metrics.yaml` + `harness_rules.yaml`, `questions.jsonl` + `evals/gold_queries.py`.

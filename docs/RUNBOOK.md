@@ -1,7 +1,7 @@
 # Runbook: the remaining runs (written 2026-12-23)
 
 Everything here needs LLM calls. All code, tests and offline analysis for these runs were finished on
-2026-12-23 (53 offline tests pass). Run the steps in order; each one says what it decides.
+2026-12-23 (61 offline tests pass). Run the steps in order; each one says what it decides.
 
 **Daily cap.** OpenRouter free models allow a fixed number of requests per day, reset at 00:00 UTC
 (05:30 IST). A trial uses about 8–12 requests (Tier D about 3–5), so roughly 80–120 trials fit in a
@@ -122,8 +122,17 @@ settings (guard off, no budget, no cite rule):
 Pre-registered reading: the effect is confirmed if the new run's paired `sql_execution_match`
 difference against the same `fast` baseline is above 0 with its interval above 0 again.
 
-**J1. Judge v2 re-calibration.** Needs new human labels (the R3 cards), not the 50 used to find
-the problems. See next step 9 in `docs/EVALUATION_PLAN.md`.
+**J1. Judge v2 calibration** (code done and tested offline on 2026-12-23; about 2–3 requests per
+answer). Needs new human labels: the R3 cards, labeled by the owner and written to
+`reports/calibration/labels.jsonl` with `audited_by: "human"`, never the 50 used to design v2.
+
+```powershell
+.\venv\Scripts\python.exe -m evals.calibrate_judges judge evals\results\<R3>.json --version both
+.\venv\Scripts\python.exe -m evals.calibrate_judges metrics --results evals\results\<R3>.json --by-tier
+```
+
+Pre-registered reading: v2 replaces v1 for a tier only if its kappa on the new labels is higher than
+v1's on the same labels. Tier C stays human-labeled unless v2 reaches kappa 0.6 or more there.
 
 ---
 
