@@ -158,6 +158,13 @@ the product contract: if the UI pauses only on the tool call, prose is a real (m
 the check, count how often it happens: here 1 of 60 trials, so the grader stayed as it was and the case was
 written down instead. *(2026-12-28.)*
 
+**3.15 An offline re-grade must see exactly what the live grader saw.** To keep result rows small, the results
+store kept only the first 50 rows of each query, plus the true row count. The live grader had seen the full
+200-row result; the offline re-grade saw 50 rows and failed a correct answer. The check that caught it: re-grade
+the new run offline and compare with its live scores, trial by trial. They must agree exactly; here 1 of 99
+differed. The fix re-runs a capped query read-only to restore the rows the agent's tool returned. Then
+re-run the comparison and confirm the fix did not move the baseline's numbers. *(2026-12-28.)*
+
 ## 4. LLM judges and calibration
 
 **4.1 The judge must see what the user saw.** The agent was told not to repeat result tables in its prose because

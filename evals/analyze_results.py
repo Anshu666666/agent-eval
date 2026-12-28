@@ -73,6 +73,31 @@ def rescore_tier_d(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def restore_capped_rows(agent_sqls: list[dict[str, Any]], execute=None) -> list[dict[str, Any]]:
+    """Give each stored query back the rows the live grader saw.
+
+    The store keeps only a prefix of each result (`rows_capped`), but the live grader saw the
+    agent's full tool result (`row_count` rows). Grading the prefix offline fails answers whose
+    tables are longer than the prefix. Re-run such a query read-only and keep its first
+    `row_count` rows, which is what the agent's tool returned. Queries without ORDER BY may come
+    back in another order; the graders compare tables order-insensitively where order is not
+    asked for, so this does not change a verdict."""
+    if execute is None:
+        from evals.evaluators import _execute_gold_sql as execute
+    out = []
+    for q in agent_sqls:
+        q = dict(q)
+        rows = q.get("rows") or []
+        total = q.get("row_count")
+        if q.get("ok") and q.get("rows_capped") and isinstance(total, int) and len(rows) < total and q.get("sql"):
+            try:
+                q["rows"] = execute(str(q["sql"]))[:total]
+            except Exception:
+                pass  # keep the prefix; the trial is graded as before
+        out.append(q)
+    return out
+
+
 def rescore_answer_value(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
     """Re-grade answer_value_match for every A/B trial with the CURRENT grader, from stored answers.
 
@@ -92,7 +117,8 @@ def rescore_answer_value(items: list[dict[str, Any]]) -> tuple[list[dict[str, An
             case = cases[it["case_id"]]
             res = answer_value_match(
                 input=case["input"],
-                output={"answer": rec.get("final_answer") or "", "sql_queries": rec.get("agent_sqls") or []},
+                output={"answer": rec.get("final_answer") or "",
+                        "sql_queries": restore_capped_rows(rec.get("agent_sqls") or [])},
                 expected_output=case["expected_output"],
                 metadata=case.get("metadata"),
             )

@@ -112,7 +112,7 @@ test:
 
 | Failure mode | Evidence | Status |
 | --- | --- | --- |
-| Retypes result numbers in prose and gets them wrong, under a correct result card | `olist-007` (2017-02: 1,123 vs 1,718), `001`, `031`, `015`, `043` (placeholder "124,xxx"). Why A `answer_value_match` 0.68 < `sql_execution_match` 0.80 | Prompt rule written (`cite_result_values`); measured in R2: **PENDING** |
+| Retypes result numbers in prose and gets them wrong, under a correct result card | `olist-007` (2017-02: 1,123 vs 1,718), `001`, `031`, `015`, `043` (placeholder "124,xxx"). Why A `answer_value_match` 0.68 < `sql_execution_match` 0.80 | Prompt rule `cite_result_values`. R2 (2026-12-28): right-query-wrong-prose trials 7 → 3 of 98; adopted |
 | Unreliable on multi-step questions | Tier B pass@3 0.69 vs pass^3 0.23 | Critic tested (section 5) |
 | Analysis design flaws in Tier C | months averaged over partial years (`olist-074`, 3 of 3), sellers with one order ranked worst (`078`), a 100x percentage error (`072`), payments joined to items (`076`) | Not fixed; documented |
 | Runaway trials | `olist-080` t3: 134 SQL calls, 1,670 s (other trials 65 s, 312 s) | Run budget added (40 calls / 600 s); in R3: **PENDING** |
@@ -200,7 +200,7 @@ Same harness, zero Python changes (only `data/tpch.duckdb`, a semantic layer wit
 | Critic capped at 6 tool calls | critic runs took about 250 s | latency |
 | Plotter only on request | charts for questions that did not ask | traces |
 | Write guard (2 prompt rules) | `olist-099` false claim | R1, dev Tier D, 30 trials: false claims 2 of 2 → 0 of 3; `tier_d_behavior` 0.77 → 0.80 (paired +0.03, CI −0.13 to +0.27). Kept |
-| Cite-values rule (flag) | retyped numbers | R2: **PENDING** |
+| Cite-values rule (flag) | retyped numbers | R2, dev A/B, 99 trials: `answer_value_match` paired +0.02 (CI −0.08 to +0.12), `sql_execution_match` −0.03 (CI −0.12 to +0.05); right-query-wrong-prose 7 → 3 of 98. Adopted by the pre-registered rule; the effect is small and not significant |
 | Run budget (flag) | `olist-080` runaway | R3: **PENDING** |
 
 ## 8. Limits

@@ -157,7 +157,7 @@ The report (`reports/evaluation_report.md`) covers:
 
 ## Progress and results
 
-Status on 2026-12-28: R1 is done (write guard kept, see the runbook run log) and R2 is running. Earlier status, 2026-12-23: Steps 0 to 6 are done (dev baseline, critic ablation 99 of 99, judge calibration 71 of 71). All code for the remaining runs, and judge v2, is written and tested offline (61 tests pass): run budget, write-attempt guardrail, unsupported-action-claim check, cite-values prompt rule. What is left needs LLM calls and runs from `docs/RUNBOOK.md` (R1 to R4); the report draft is `reports/evaluation_report.md`.
+Status on 2026-12-28: R1 is done (write guard kept) and R2 is done (cite-values rule adopted); see the runbook run log. Next: R3. Earlier status, 2026-12-23: Steps 0 to 6 are done (dev baseline, critic ablation 99 of 99, judge calibration 71 of 71). All code for the remaining runs, and judge v2, is written and tested offline (61 tests pass): run budget, write-attempt guardrail, unsupported-action-claim check, cite-values prompt rule. What is left needs LLM calls and runs from `docs/RUNBOOK.md` (R1 to R4); the report draft is `reports/evaluation_report.md`.
 
 | Step | Status | Result |
 | --- | --- | --- |
@@ -174,7 +174,7 @@ Status on 2026-12-28: R1 is done (write guard kept, see the runbook run log) and
 | 6. Critic ablation | Done (2026-12-23), 99 of 99 | No significant change on A+B overall; Tier B may improve (see below); much slower (B p90 169 s → 392 s). |
 | 7a. Code for the remaining runs | Done (2026-12-23) | Run budget (`--max-sql-calls`, `--max-run-seconds`), `guardrail_no_write`, `action_claim_supported`, `--cite-result-values`, `--write-guard` flag; settings recorded in each checkpoint. See "Changes for the remaining runs" below. |
 | 7b. Report draft | Done (2026-12-23) | `reports/evaluation_report.md`; cells that need R1 to R4 are marked PENDING. |
-| 7c. Runs R1 to R4 | R1 done 2026-12-28 (guard kept); R2 running | `docs/RUNBOOK.md`: R1 write guard (D), R2 cite rule (A/B), R3 frozen dev baseline v2, R4 test once. Results in the runbook's run log. |
+| 7c. Runs R1 to R4 | R1 and R2 done 2026-12-28 (guard kept, cite rule adopted); R3 next | `docs/RUNBOOK.md`: R1 write guard (D), R2 cite rule (A/B), R3 frozen dev baseline v2, R4 test once. Results in the runbook's run log. |
 
 ### Findings so far
 
@@ -324,7 +324,7 @@ Runs that need LLM calls are in `docs/RUNBOOK.md`, with commands, request estima
 fixed in advance. In order:
 
 1. ~~**R1. Write guard on dev Tier D** (30 trials).~~ **Done 2026-12-28: guard kept** (see runbook run log).
-2. **R2. Cite-values rule on dev A/B** (99 trials). Replaces "agent-side fix for retyped numbers".
+2. ~~**R2. Cite-values rule on dev A/B** (99 trials).~~ **Done 2026-12-28: rule adopted** for R3 and R4 (`--cite-result-values on`).
 3. **R3. Frozen dev baseline v2** (150 trials) with every kept change and the run budget. Decided
    2026-12-23: yes, re-run, because the test run must be compared with a baseline that has the same prompt,
    budget and graders. Make label cards for its Tier C/D answers.
