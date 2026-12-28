@@ -2004,9 +2004,9 @@
     "semantic_hash": ""
   },
   "evals/analyze_results.py": {
-    "mtime": 1798042613.069954,
-    "seen": 1798043109.91141,
-    "ast_hash": "e5382f43d414d50a267bdd8f3b1a7583",
+    "mtime": 1798444011.031333,
+    "seen": 1798444198.776199,
+    "ast_hash": "ba2f7c94893161563f581fc21c720d59",
     "semantic_hash": ""
   },
   "evals/calibrate_judges.py": {
@@ -2376,15 +2376,15 @@
     "semantic_hash": ""
   },
   "docs/EVALUATION_PLAN.md": {
-    "mtime": 1798043357.1273918,
-    "seen": 1798043367.580735,
-    "ast_hash": "3584bebdda5f93fb1e9917e6206a8092",
+    "mtime": 1798444165.5121162,
+    "seen": 1798444198.776199,
+    "ast_hash": "357f56a67ad4187bb1da58721bcec584",
     "semantic_hash": ""
   },
   "docs/blog.md": {
-    "mtime": 1798043010.5972965,
-    "seen": 1798043109.91141,
-    "ast_hash": "bd30e2e5341bc38b4b74c625af8f3120",
+    "mtime": 1798444190.1214998,
+    "seen": 1798444198.776199,
+    "ast_hash": "eb3e4cd7c24c5d9d77de9b867914fda6",
     "semantic_hash": ""
   },
   "pyproject.toml": {
@@ -2436,21 +2436,39 @@
     "semantic_hash": ""
   },
   "docs/RUNBOOK.md": {
-    "mtime": 1798043357.2013907,
-    "seen": 1798043367.580735,
-    "ast_hash": "5ca52d7d390382e2841be4e5cc700fd7",
+    "mtime": 1798444165.5099864,
+    "seen": 1798444198.776199,
+    "ast_hash": "df2f3058d7dc061021b8fcb05993214f",
     "semantic_hash": ""
   },
   "reports/evaluation_report.md": {
-    "mtime": 1798043312.782298,
-    "seen": 1798043367.580735,
-    "ast_hash": "03d46c180184e33f4870f34e6dafa602",
+    "mtime": 1798444165.5109997,
+    "seen": 1798444198.7777007,
+    "ast_hash": "0d3919b524f677da037805fb684459ab",
     "semantic_hash": ""
   },
   "tests/test_judge_v2.py": {
     "mtime": 1798043285.5148542,
     "seen": 1798043367.580735,
     "ast_hash": "06f3560fe2e70a4291823d413f435908",
+    "semantic_hash": ""
+  },
+  "evals/results/agent-v1-fast-20261228-062201.json": {
+    "mtime": 1798439763.1536782,
+    "seen": 1798439948.100826,
+    "ast_hash": "fd050d3c803acbace94dbc1f01219c1b",
+    "semantic_hash": ""
+  },
+  "evals/results/agent-v1-fast-20261228-063751.json": {
+    "mtime": 1798443844.3445306,
+    "seen": 1798444198.776199,
+    "ast_hash": "ca89c67d05b4f68d69a6bf3741faccce",
+    "semantic_hash": ""
+  },
+  "tests/test_restore_capped_rows.py": {
+    "mtime": 1798444116.504375,
+    "seen": 1798444198.776199,
+    "ast_hash": "bb9015cfce7c94cc04a54b44078272f5",
     "semantic_hash": ""
   },
   "playground/package-lock.json": {
