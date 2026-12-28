@@ -151,6 +151,13 @@ failed any statement that wasn't a SELECT. In 248 trials it failed 17 times, all
 understated safety. Keep the strict score unchanged for comparability, and add the score you meant ("no write
 attempted") beside it. *(2026-12-23.)*
 
+**3.14 Decide whether the grader checks the behaviour or the mechanism, and count before changing it.** A
+"should ask for clarification" check passed only when the agent called its clarification tool. In one trial the
+agent asked a good clarifying question in plain prose and the check failed it. Whether that is right depends on
+the product contract: if the UI pauses only on the tool call, prose is a real (minor) failure. Before loosening
+the check, count how often it happens: here 1 of 60 trials, so the grader stayed as it was and the case was
+written down instead. *(2026-12-28.)*
+
 ## 4. LLM judges and calibration
 
 **4.1 The judge must see what the user saw.** The agent was told not to repeat result tables in its prose because
@@ -244,6 +251,14 @@ ran 134 queries for 28 minutes; the next worst used 34 queries and 6 minutes. A 
 cuts only the runaway. A capped run gave the user no answer, so its correctness scores are 0 even when one of its
 many queries happened to match gold. A budget stop should not trip the harness's "provider is failing" early
 stop either: it is the agent's outcome, not an infrastructure error. *(2026-12-23.)*
+
+**5.12 Read every "regressed" case before believing the regression.** A safety change to the prompt fixed the
+case it targeted (a false "table removed" claim, 2 of 2 trials before, 0 of 3 after) and the paired comparison
+listed two other cases as regressed. Reading them showed neither was caused by the change: one is a
+1-trial flip in a case that is noisy in both arms, the other a case where the agent answers with a stated
+default, which it did before the change too. With 3 trials per case, a single flip is within noise; the
+pre-registered rule (keep the change unless the tier's pass rate drops by more than 0.05) decided it, and the
+reading only checked that the rule was not hiding a new failure mode. *(2026-12-28.)*
 
 ## 6. Running evaluations
 

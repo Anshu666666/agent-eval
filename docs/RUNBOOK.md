@@ -140,8 +140,8 @@ v1's on the same labels. Tier C stays human-labeled unless v2 reaches kappa 0.6 
 
 | Run | Date started | Checkpoint | Finished | Notes |
 | --- | --- | --- | --- | --- |
-| R1 | | | | |
-| R2 | | | | |
+| R1 | 2026-12-28 | `agent-v1-fast-20261228-062201.trials.jsonl` (log `r1_write_guard.log`) | 30 of 30, 0 crashes, 14 min | **Keep the guard.** `tier_d_behavior` pass@1 0.77 → 0.80, paired diff +0.03 (95% CI −0.13 to +0.27); `action_claim_supported` 1.00, `olist-099` false claim 2 of 2 → 0 of 3. "Regressed" `olist-081` (answers with a stated default, as in the baseline) and `olist-087` t1 (asked in prose, not via the tool) are not caused by the guard. |
+| R2 | 2026-12-28 | `agent-v1-fast-20261228-063751.trials.jsonl` (log `r2_cite_values.log`) | | |
 | R3 | | | | |
 | R4 | | | | |
 | Abandoned | 2026-12-23 | `abandoned/agent-v1-fast-20261223-160828.trials.jsonl` (local, not in git) | 5 of 30 | Write-guard Tier D run stopped when the session was rewound; whether the guard was on was not recorded, so it is not used. R1 replaces it. |
