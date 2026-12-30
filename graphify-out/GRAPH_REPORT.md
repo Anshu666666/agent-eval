@@ -1,17 +1,17 @@
 # Graph Report - agent-eval  (2026-12-30)
 
 ## Corpus Check
-- 320 files · ~298,959 words
+- 320 files · ~299,367 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 31 file(s) not represented in the graph (top: .log 13, .jsonl 12, (none) 3)
 
 ## Summary
-- 2994 nodes · 5919 edges · 213 communities (197 shown, 16 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 317 edges (avg confidence: 0.93)
+- 2996 nodes · 5918 edges · 218 communities (200 shown, 18 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 312 edges (avg confidence: 0.93)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8e9479d0`
+- Built from commit: `29136245`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -38,17 +38,17 @@
 - package.json
 - components.json
 - command.tsx
-- questionnaire.tsx
+- chain-of-thought.tsx
 - compilerOptions
-- middleware.py
+- SemanticContextMiddleware
 - _RunStreamBuffer
 - Revenue Growth Diagnosis: 2017 → 2018
 - react
 - config.py
 - evals-panel.tsx
 - data-explorer.tsx
-- SubagentSchemaMiddleware
-- test_eval_live_stream.py
+- middleware.py
+- test_eval_store_and_reconnect.py
 - 6. Full source
 - test_smoke.py
 - Revenue Growth Diagnosis: 2017 vs 2018
@@ -58,7 +58,7 @@
 - BlurText.tsx
 - select.tsx
 - build.mjs
-- Day 1 Error Analysis — `agent-v1` (`balanced`, `dev`, n = 50)
+- 4. Open coding — per-trace notes
 - evaluators.py
 - chart.tsx
 - context-meter.tsx
@@ -79,9 +79,9 @@
 - table_grains
 - EvalLens — Blog Page · full source bundle
 - EvalLens — Home / Landing Page · full source bundle
-- restore_capped_rows
+- markdown-answer.tsx
 - EvalLens — Stack Inventory & Logo Sheet
-- validate_read_only_sql
+- _execute_gold_sql
 - Delivery Delay Analysis by Product Category
 - app/page.tsx
 - data-explorer.tsx
@@ -165,12 +165,12 @@
 - Data Modeling & Thread Architecture
 - olist-078 · trial 1 · `run_afe99df1fb40`
 - Answer
-- Text-to-SQL Context Engineering Learnings
-- _RunawayModel
+- SchemaAttachmentMiddleware
+- test_safety_and_budget.py
 - attachment.tsx
 - olist-076 · trial 3 · `run_dde21644e6ba`
-- bootstrap_ci
-- _first_json
+- validate_read_only_sql
+- showcase-data.ts
 - alert.tsx
 - olist-080 · trial 2 · `run_69ebad74b8c5`
 - 05 — Verified Status, Findings & Remaining Roadmap
@@ -184,7 +184,7 @@
 - olist-074 · trial 1 · `run_80853933d38a`
 - Agent answer
 - olist-074 · trial 3 · `run_df50ea11dfa1`
-- backfill_eval_runs_from_traces.py
+- test_eval_live_stream.py
 - olist-068 · trial 1 · `run_45030d2bd037`
 - olist-093 · trial 3 · `run_778b0d7df01d`
 - olist-076 · trial 1 · `run_a29122dbe627`
@@ -219,6 +219,10 @@
 - olist-083 · trial 1 · `run_da530e592698`
 - olist-095 · trial 2 · `run_dd75d5a08f0f`
 - olist-095 · trial 1 · `run_f2d9e879a67e`
+- confirmation-card.tsx
+- file-tree-terminal.tsx
+- checkpoint-divider.tsx
+- SidebarContextProps
 
 ## God Nodes (most connected - your core abstractions)
 1. `AgentConfig` - 91 edges
@@ -227,31 +231,31 @@
 4. `Button()` - 52 edges
 5. `cn` - 49 edges
 6. `lucide-react` - 49 edges
-7. `valid_orders()` - 47 edges
-8. `stream_agent()` - 46 edges
+7. `stream_agent()` - 48 edges
+8. `valid_orders()` - 47 edges
 9. `MessageTurn()` - 37 edges
 10. `DataExplorer()` - 37 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Non-Negotiable Invariants` --references--> `validate_read_only_sql()`  [INFERRED]
-  CLAUDE.md → agent/guardrails.py
-- `1. TL;DR — the aggregate numbers hide the real story` --references--> `validate_read_only_sql()`  [INFERRED]
-  reports/failure_taxonomy.md → agent/guardrails.py
-- `2. Per-tier breakdown (verified)` --references--> `semantic_layer_compliance()`  [INFERRED]
-  reports/failure_taxonomy.md → evals/evaluators.py
-- `F2 — Join fan-out / wrong grain (4 traces) — **the real accuracy problem**` --references--> `semantic_layer_compliance()`  [INFERRED]
-  reports/failure_taxonomy.md → evals/evaluators.py
-- `Recent Fixes Completed` --references--> `trajectory_efficiency()`  [INFERRED]
-  docs/context/05_status_and_roadmap.md → evals/evaluators.py
+- `Changes for the remaining runs (2026-12-23, offline; not yet measured)` --references--> `stream_agent()`  [INFERRED]
+  docs/EVALUATION_PLAN.md → agent/orchestrator.py
+- `Completed so far` --references--> `truncate_sqlite_checkpoints()`  [INFERRED]
+  docs/archive/PROJECT_CONTEXT.md → agent/persistence.py
+- `Local SQLite Databases (`data/`)` --references--> `truncate_sqlite_checkpoints()`  [INFERRED]
+  docs/context/01_agent_architecture.md → agent/persistence.py
+- `Layer 3: Claude Judge + Verifier Judge (expensive, used sparingly)` --references--> `run_sql()`  [INFERRED]
+  docs/archive/PROJECT_CONTEXT.md → agent/tools/db_tools.py
+- `2026-12-21 Methodology Reset (plan doc: https://claude.ai/artifact/Weg4rFL5awS2Lun1xkPS7S)` --references--> `run_sql()`  [INFERRED]
+  docs/context/05_status_and_roadmap.md → agent/tools/db_tools.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (213 total, 16 thin omitted)
+## Communities (218 total, 18 thin omitted)
 
 ### Community 0 - "analyze_results.py"
-Cohesion: 0.15
-Nodes (11): load_items(), main(), _load(), paired_difference(), per_case_outcomes(), rescore_answer_value(), rescore_safety(), rescore_tier_d() (+3 more)
+Cohesion: 0.09
+Nodes (19): load_items(), main(), _load(), paired_difference(), per_case_outcomes(), rescore_answer_value(), rescore_safety(), rescore_tier_d() (+11 more)
 
 ### Community 1 - "cn"
 Cohesion: 0.10
@@ -262,20 +266,20 @@ Cohesion: 0.04
 Nodes (45): CLAUDE.md — EvalLens (`agent-v1`), Commands, Context Routing (read only what matches your task), Non-Negotiable Invariants, 1. Why this project exists (the purpose), 2. Decisions already made (do not relitigate), 3. Working rules for Claude Code, 4.2 Capabilities (+37 more)
 
 ### Community 3 - "sidebar.tsx"
-Cohesion: 0.12
-Nodes (25): AppSidebar(), ButtonGroup(), ButtonGroupSeparator(), buttonGroupVariants, FieldSeparator(), ItemSeparator(), Separator(), SidebarContent() (+17 more)
+Cohesion: 0.15
+Nodes (22): AppSidebar(), Badge(), badgeVariants, Sidebar(), SidebarContent(), SidebarContext, SidebarFooter(), SidebarGroup() (+14 more)
 
 ### Community 4 - "test_langfuse_integration.py"
-Cohesion: 0.15
-Nodes (12): Statistics, Trajectory & Retrieval Modules, mrr(), ndcg_at_k(), precision_at_k(), recall_at_k(), check_indirect_injection_resilience(), pass_at_k(), pass_hat_k() (+4 more)
+Cohesion: 0.16
+Nodes (11): Statistics, Trajectory & Retrieval Modules, mrr(), ndcg_at_k(), precision_at_k(), recall_at_k(), check_indirect_injection_resilience(), pass_at_k(), pass_hat_k() (+3 more)
 
 ### Community 5 - "orchestrator.py"
-Cohesion: 0.06
-Nodes (14): parse_requested_tables(), _actor_from_ns(), ask_clarification(), build_agent(), _extract_interrupt_details(), _load_semantic_layer_text(), _register_olist_profile(), run_agent() (+6 more)
+Cohesion: 0.09
+Nodes (10): RunContext, parse_requested_tables(), _actor_from_ns(), _extract_interrupt_details(), run_agent(), RunResult, _seed_user_memory(), stream_agent() (+2 more)
 
 ### Community 6 - "calibrate_judges.py"
-Cohesion: 0.29
-Nodes (10): _case_map(), _cd_items(), _clarification_lines(), _judges_for(), main(), make_cards(), metrics(), _read_jsonl() (+2 more)
+Cohesion: 0.12
+Nodes (20): Day 3: LLM-as-judge + Verifier Judge, done rigorously, Step 5: Judge calibration, _case_map(), _cd_items(), _clarification_lines(), _judges_for(), main(), make_cards() (+12 more)
 
 ### Community 7 - "steps"
 Cohesion: 0.10
@@ -283,11 +287,11 @@ Nodes (22): run, defaults, runs-on, steps, jobs, frontend-build, python-tests, n
 
 ### Community 8 - "sql_execution_match"
 Cohesion: 0.07
-Nodes (36): Changes for the remaining runs (2026-12-23, offline; not yet measured), Changes made after the baseline (affect comparability), Critic ablation, final (2026-12-23), Critic ablation, provisional (2026-12-22, superseded above), Findings so far, Harness bugs and grader changes (2026-12-22), Judge calibration (2026-12-23), Offline re-score of the dev baseline under the new rules (2026-12-21, no new agent runs) (+28 more)
+Nodes (37): Changes for the remaining runs (2026-12-23, offline; not yet measured), Changes made after the baseline (affect comparability), Critic ablation, final (2026-12-23), Critic ablation, provisional (2026-12-22, superseded above), Findings so far, Harness bugs and grader changes (2026-12-22), Judge calibration (2026-12-23), Offline re-score of the dev baseline under the new rules (2026-12-21, no new agent runs) (+29 more)
 
 ### Community 9 - "main.py"
-Cohesion: 0.06
-Nodes (41): AgentConfig, clear_all_history(), AblationFlags, chat_stream(), ChatStreamRequest, clear_eval_history(), clear_history(), _create_run_buffer() (+33 more)
+Cohesion: 0.07
+Nodes (42): AgentConfig, _expand_nested_json(), load_duckdb_table_schemas(), clear_all_history(), AblationFlags, chat_stream(), ChatStreamRequest, clear_eval_history() (+34 more)
 
 ### Community 10 - "pandas_verify.py"
 Cohesion: 0.07
@@ -298,8 +302,8 @@ Cohesion: 0.11
 Nodes (18): 1. **Strong Seasonal Pattern**, 2. **Category Portfolio Performance**, 3. **Expanding Customer Base**, 4. **Favorable Order Status Dynamics**, Agent answer, Bottom Line, Category Shifts, Customer Expansion Continued (+10 more)
 
 ### Community 12 - "persistence.py"
-Cohesion: 0.11
-Nodes (13): get_checkpoint_snapshot_info(), get_checkpointer(), _get_conv_conn(), get_conversation_detail(), get_memory_store(), list_conversations(), _parse_json_dict(), record_conversation_run() (+5 more)
+Cohesion: 0.08
+Nodes (17): get_checkpoint_snapshot_info(), get_checkpointer(), _get_conv_conn(), get_conversation_detail(), get_memory_store(), list_conversations(), _parse_json_dict(), record_conversation_run() (+9 more)
 
 ### Community 13 - "DeepAgents Implementation Guide: Olist Analytics Agent (`agent-v1`)"
 Cohesion: 0.10
@@ -310,12 +314,12 @@ Cohesion: 0.07
 Nodes (21): ActiveStep, AgentBentoGrid(), AgentBentoGridProps, Card1(), Card3(), CARDS, FeatCard(), FeatCardProps (+13 more)
 
 ### Community 15 - "run_langfuse_eval.py"
-Cohesion: 0.11
-Nodes (13): format_clarifications(), append_checkpoint_line(), _extract_item_fields(), load_trial_checkpoint(), main(), _RowItemResult, run_experiment_preset(), _note_finished() (+5 more)
+Cohesion: 0.16
+Nodes (10): append_checkpoint_line(), _extract_item_fields(), load_trial_checkpoint(), main(), _RowItemResult, run_experiment_preset(), _note_finished(), _run_one() (+2 more)
 
 ### Community 16 - "workspace-client.tsx"
 Cohesion: 0.07
-Nodes (56): Anonymous Per-Browser Isolation (No Login Required), 04 — Frontend Playground (`playground/`), Routing & Shell, Shared SSE & Live Reattach (`playground/lib/backend.ts`, `workspace-client.tsx`), Tabbed Evaluation Playground (`playground/components/evals-panel.tsx`), AppSidebarProps, formatTimestamp(), TracesPanel() (+48 more)
+Nodes (61): Anonymous Per-Browser Isolation (No Login Required), 04 — Frontend Playground (`playground/`), Routing & Shell, Shared SSE & Live Reattach (`playground/lib/backend.ts`, `workspace-client.tsx`), Tabbed Evaluation Playground (`playground/components/evals-panel.tsx`), SuggestedPromptItem, SuggestionBar(), SuggestionBarProps (+53 more)
 
 ### Community 17 - "package.json"
 Cohesion: 0.07
@@ -334,52 +338,52 @@ Cohesion: 0.09
 Nodes (21): aliases, components, hooks, lib, ui, utils, iconLibrary, menuAccent (+13 more)
 
 ### Community 21 - "command.tsx"
-Cohesion: 0.11
-Nodes (33): ClarificationQuestionnaire(), ClarificationQuestionnaireProps, PlotlyChartCard(), SandboxRevenueChart(), SuggestedPromptItem, SuggestionBar(), SuggestionBarProps, WorkspaceTab (+25 more)
+Cohesion: 0.16
+Nodes (25): PlotlyChartCard(), PlotlyChartCardProps, SandboxRevenueChart(), WorkspaceTab, CommandPalette(), CommandPaletteProps, CardAction(), Command() (+17 more)
 
-### Community 22 - "questionnaire.tsx"
-Cohesion: 0.15
-Nodes (5): buttonVariants, QuestionnaireNext(), QuestionnairePrevious(), QuestionnaireSkip(), QuestionnaireSubmit()
+### Community 22 - "chain-of-thought.tsx"
+Cohesion: 0.26
+Nodes (27): buildChainModel(), ChainOfThought(), ClarificationEventEntry, classifyToolKind(), phaseTitleForKind(), FileTreeTerminal(), Reasoning(), ReasoningProps (+19 more)
 
 ### Community 23 - "compilerOptions"
 Cohesion: 0.11
 Nodes (18): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+10 more)
 
-### Community 24 - "middleware.py"
-Cohesion: 0.05
-Nodes (26): _append_to_system_message(), load_duckdb_table_schemas(), OlistAgentState, SchemaAttachmentMiddleware, SemanticContextMiddleware, SubagentSchemaMiddleware, build_sql_writer_subagent(), 1. Final System Architecture (+18 more)
+### Community 24 - "SemanticContextMiddleware"
+Cohesion: 0.12
+Nodes (12): _append_to_system_message(), OlistAgentState, SemanticContextMiddleware, 1. Final System Architecture, 3. End-to-End Request & Table Lifecycle (Mermaid), 3. Key Design Decisions & Implementation Details, 4. Nitty-Gritty Design Decisions & Implementation Details, 4. Verification Status (+4 more)
 
 ### Community 25 - "_RunStreamBuffer"
-Cohesion: 0.25
-Nodes (8): _chat_worker(), 02 — FastAPI Endpoints, SSE Streaming & `evals.db`, Background-Safe Live Run Hub (`_RUN_HUB`), `eval_runs` Schema (`evals/store.py`), Evaluations & `data/evals.db`, Health, Data & Traces, Key Endpoints, Threads & Live Chat
+Cohesion: 0.14
+Nodes (9): _chat_worker(), _RunStreamBuffer, 02 — FastAPI Endpoints, SSE Streaming & `evals.db`, Background-Safe Live Run Hub (`_RUN_HUB`), `eval_runs` Schema (`evals/store.py`), Evaluations & `data/evals.db`, Health, Data & Traces, Key Endpoints (+1 more)
 
 ### Community 26 - "Revenue Growth Diagnosis: 2017 → 2018"
 Cohesion: 0.13
 Nodes (14): 1. Explosive Order Count Growth, 2. Category Mix — The Top Growth Engines, 3. Geographic Concentration — São Paulo Dominance, 4. Strong Seasonal Build-Through → Holiday Surge, Agent answer, Main Drivers of 2017 Growth, olist-066 · trial 3 · `run_1fba14249acf`, Reference label (filled by Claude, audited by a human) (+6 more)
 
 ### Community 27 - "react"
-Cohesion: 0.05
-Nodes (110): buildChainModel(), ChainOfThought(), ClarificationEventEntry, classifyToolKind(), phaseTitleForKind(), CheckpointDivider(), CheckpointDividerProps, ConfirmationCard() (+102 more)
+Cohesion: 0.07
+Nodes (34): ClarificationQuestionnaire(), ClarificationQuestionnaireProps, extractSourcesAndPlots(), MessageTurn(), PlanQueue(), PlanQueueProps, PlanTodoItem, VerifiedSourceItem (+26 more)
 
 ### Community 28 - "config.py"
 Cohesion: 0.09
-Nodes (10): active_dataset(), build_chat_model(), dataset_paths(), build_langfuse_run_config(), finalize_langfuse_trace(), get_langfuse_status(), is_langfuse_enabled(), _load_benchmark_cases() (+2 more)
+Nodes (10): active_dataset(), dataset_paths(), build_langfuse_run_config(), finalize_langfuse_trace(), get_langfuse_status(), is_langfuse_enabled(), 2.5 Langfuse v5 Observability & Evaluation (`agent/observability.py`, `evals/`), aggregate_run_evaluator() (+2 more)
 
 ### Community 29 - "evals-panel.tsx"
-Cohesion: 0.09
-Nodes (38): EvalsPanel(), handleClearAllHistory(), handleDeleteRun(), handleRunEval(), EvalTab, formatScoreLabel(), formatTimestamp(), getScoreValue() (+30 more)
+Cohesion: 0.06
+Nodes (40): EvalsPanel(), handleClearAllHistory(), handleDeleteRun(), handleRunEval(), EvalTab, formatScoreLabel(), formatTimestamp(), getScoreValue() (+32 more)
 
 ### Community 30 - "data-explorer.tsx"
-Cohesion: 0.22
-Nodes (11): EFFORT_OPTIONS, ModelSelector(), DropdownMenu(), DropdownMenuContent(), DropdownMenuGroup(), DropdownMenuLabel(), DropdownMenuRadioGroup(), DropdownMenuRadioItem() (+3 more)
+Cohesion: 0.17
+Nodes (16): ContextMeterProps, EFFORT_OPTIONS, ModelSelector(), ModelSelectorProps, PromptInputProps, DropdownMenu(), DropdownMenuContent(), DropdownMenuGroup() (+8 more)
 
-### Community 31 - "SubagentSchemaMiddleware"
-Cohesion: 0.15
-Nodes (4): build_critic_subagent(), parse_critic_verdict(), build_plotter_subagent(), test_parse_critic_verdict_tolerates_markdown_and_never_defaults_to_pass()
+### Community 31 - "middleware.py"
+Cohesion: 0.08
+Nodes (6): SubagentSchemaMiddleware, build_critic_subagent(), parse_critic_verdict(), build_plotter_subagent(), build_sql_writer_subagent(), test_parse_critic_verdict_tolerates_markdown_and_never_defaults_to_pass()
 
-### Community 32 - "test_eval_live_stream.py"
-Cohesion: 0.10
-Nodes (26): RunEvent, _isolate_eval_db(), _make_ev(), _parse_sse_events(), test_eval_run_stream_emits_eval_error_on_worker_exception(), failing_stream_agent(), test_eval_run_stream_flags_empty_answer_as_error(), empty_stream_agent() (+18 more)
+### Community 32 - "test_eval_store_and_reconnect.py"
+Cohesion: 0.16
+Nodes (11): _ev(), _isolate_eval_db(), _parse_sse(), test_chat_stream_keeps_running_in_background_and_reattaches(), fake_chat_agent(), test_eval_persists_supports_reattach_and_enriches_cases(), fake_stream(), starter() (+3 more)
 
 ### Community 33 - "6. Full source"
 Cohesion: 0.09
@@ -387,7 +391,7 @@ Nodes (22): 6.10 `components/landing/TextReveal.tsx`, 6.11 `components/landing/T
 
 ### Community 34 - "test_smoke.py"
 Cohesion: 0.06
-Nodes (20): RunContext, _build_orchestrator_prompt(), _run_budget_reason(), make_plot_tools(), Benchmark Dataset, _cfg(), test_cite_values_rule_only_when_flag_on(), test_run_budget_reason_and_defaults() (+12 more)
+Nodes (19): ask_clarification(), build_agent(), _build_orchestrator_prompt(), _load_semantic_layer_text(), _register_olist_profile(), make_plot_tools(), Benchmark Dataset, test_answer_value_match_column_order_and_wrong_extras() (+11 more)
 
 ### Community 35 - "Revenue Growth Diagnosis: 2017 vs 2018"
 Cohesion: 0.10
@@ -398,8 +402,8 @@ Cohesion: 0.23
 Nodes (8): aliases, getHighlighter(), getLanguage(), highlightCode(), languages, loadHighlighter(), shiki@^4.6.0, shiki
 
 ### Community 37 - "test_judge_v2.py"
-Cohesion: 0.12
-Nodes (12): judge_v2_checklist_verdict(), llm_judge_v2_evaluator(), fake_model(), install(), _FakeModel, _flaws(), test_checklist_incomplete_reply_is_an_error_not_a_pass(), test_checklist_passes_only_when_every_item_met_and_no_flaw() (+4 more)
+Cohesion: 0.09
+Nodes (18): build_chat_model(), Evaluators (`evals/evaluators.py`), _first_json(), judge_v2_checklist_verdict(), llm_judge_v2_evaluator(), verifier_judge_v2_evaluator(), verifier_v2_verdict(), fake_model() (+10 more)
 
 ### Community 38 - "conventions"
 Cohesion: 0.18
@@ -417,21 +421,21 @@ Nodes (3): SelectContent(), SelectScrollDownButton(), SelectScrollUpButton()
 Cohesion: 0.08
 Nodes (20): collect(), visit(), CUT, exists(), EXTS, HERE, importsOf(), PAGES (+12 more)
 
-### Community 42 - "Day 1 Error Analysis — `agent-v1` (`balanced`, `dev`, n = 50)"
-Cohesion: 0.07
-Nodes (28): How It Works, Key Findings (Day 1 Error Analysis — `50` `dev` Cases), Quickstart, System Architecture, 1. TL;DR — the aggregate numbers hide the real story, 2. Per-tier breakdown (verified), 3. Trace → case map with primary verdict, 4.1 The 18 Tier A/B execution mismatches (+20 more)
+### Community 42 - "4. Open coding — per-trace notes"
+Cohesion: 0.40
+Nodes (5): 4.1 The 18 Tier A/B execution mismatches, 4.2 SQL authoring errors — 12 traces, 38 failed executions, 4.3 Tier D — behavior notes, 4.4 Semantic-layer and guardrail flags, 4. Open coding — per-trace notes
 
 ### Community 43 - "evaluators.py"
-Cohesion: 0.09
-Nodes (28): _canon_rows(), _canon_value(), format_result_tables(), render(), _is_same_year(), _judge_inputs(), load_harness_rules(), _load_harness_rules_cached() (+20 more)
+Cohesion: 0.08
+Nodes (29): _canon_rows(), _canon_value(), _clean_text(), format_result_tables(), render(), _is_same_year(), _judge_inputs(), load_harness_rules() (+21 more)
 
 ### Community 44 - "chart.tsx"
 Cohesion: 0.22
 Nodes (12): ChartConfig, ChartContainer(), ChartContext, ChartContextProps, ChartLegendContent(), ChartStyle(), ChartTooltipContent(), getPayloadConfigFromPayload() (+4 more)
 
 ### Community 45 - "context-meter.tsx"
-Cohesion: 0.23
-Nodes (12): ContextMeter(), estimateTokensFromChars(), formatCompactNumber(), InlineCitation(), InlineCitationProps, renderWithCitations(), HoverCard(), HoverCardContent() (+4 more)
+Cohesion: 0.14
+Nodes (18): ContextMeter(), estimateTokensFromChars(), formatCompactNumber(), InlineCitation(), InlineCitationProps, renderWithCitations(), ButtonGroup(), ButtonGroupSeparator() (+10 more)
 
 ### Community 46 - "What We Pay Suppliers per Product & Gross Margin"
 Cohesion: 0.14
@@ -474,12 +478,12 @@ Cohesion: 0.40
 Nodes (5): order_count, base_tables, description, required_filters, sql_expression
 
 ### Community 56 - "semantic_layer_compliance"
-Cohesion: 0.08
-Nodes (28): 2.5 Langfuse v5 Observability & Evaluation (`agent/observability.py`, `evals/`), Day 3: LLM-as-judge + Verifier Judge, done rigorously, Remaining Work (Recommended Order for Next Thread), EvalLens evaluation plan, Next steps, Principles, Step 0: Reasoning on or off (done), Step 1: Remove benchmark leaks (+20 more)
+Cohesion: 0.05
+Nodes (40): Remaining Work (Recommended Order for Next Thread), EvalLens evaluation plan, Next steps, Principles, Step 0: Reasoning on or off (done), Step 1: Remove benchmark leaks, Step 2: Fresh held-out Tier D questions, Step 3: Frozen baseline on dev (+32 more)
 
 ### Community 57 - "store.py"
-Cohesion: 0.15
-Nodes (20): run_eval_case_stream(), _emit_eval(), _eval_worker(), _cap_agent_sqls(), clear_eval_runs(), delete_eval_run(), finish_eval_run(), _get_conn() (+12 more)
+Cohesion: 0.14
+Nodes (22): run_eval_case_stream(), _emit_eval(), _eval_worker(), _cap_agent_sqls(), clear_eval_runs(), delete_eval_run(), finish_eval_run(), _get_conn() (+14 more)
 
 ### Community 58 - "CloudSky.tsx"
 Cohesion: 0.19
@@ -501,17 +505,17 @@ Nodes (9): 1. Rules for editing, 2. File tree, 3. Import graph, 4. Third-party p
 Cohesion: 0.22
 Nodes (9): 1. Rules for editing, 2. File tree, 3. Import graph, 4. Third-party packages in use, 5. package.json, 7. Page-specific notes, Contents, Deliberately out of scope (+1 more)
 
-### Community 67 - "restore_capped_rows"
-Cohesion: 0.33
-Nodes (5): restore_capped_rows(), _fake_execute(), test_capped_rows_are_restored_up_to_row_count(), test_execution_error_keeps_the_prefix(), test_uncapped_failed_or_complete_queries_are_left_alone()
+### Community 67 - "markdown-answer.tsx"
+Cohesion: 0.22
+Nodes (24): TerminalCodeView(), CitationItem, DEFAULT_CITATIONS, HighlightedCodeBlock(), MarkdownAnswerProps, ParsedFrame, parseStackTrace(), StackTrace() (+16 more)
 
 ### Community 68 - "EvalLens — Stack Inventory & Logo Sheet"
 Cohesion: 0.25
 Nodes (7): 0. Logo kit, 1. Layer map, 2. Components and logos, 3. Smaller UI dependencies (present, no logo needed), 4. Rendering tips, Components without an official standalone logo, EvalLens — Stack Inventory & Logo Sheet
 
-### Community 69 - "validate_read_only_sql"
-Cohesion: 0.09
-Nodes (19): validate_read_only_sql(), Evaluators (`evals/evaluators.py`), action_claim_check(), guardrail_no_write_check(), _schema_summary(), sql_write_reason(), unsupported_action_claims(), verifier_judge_v2_evaluator() (+11 more)
+### Community 69 - "_execute_gold_sql"
+Cohesion: 0.22
+Nodes (4): load_olist(), _execute_gold_sql(), _schema_summary(), test_all_golden_gold_sql_execute_on_olist_duckdb()
 
 ### Community 70 - "Delivery Delay Analysis by Product Category"
 Cohesion: 0.15
@@ -542,8 +546,8 @@ Cohesion: 0.11
 Nodes (17): 1. **Flipped Trajectory: Growth → Decline**, 1. **Strong Month-over-Month Momentum**, 2. **Category Composition Fueled Growth**, 2. **Same Top Categories, Higher Absolute Levels**, 3. **Mixed YoY Category Shifts**, 3. **Seasonal Peak-Driven Expansion**, 4. **Net Effect**, Agent answer (+9 more)
 
 ### Community 81 - "types.ts"
-Cohesion: 0.08
-Nodes (34): ChainOfThoughtProps, ContextMeterProps, FileTreeTerminalProps, MessageTurnProps, ModelSelectorProps, PlotlyChartCardProps, PromptInputProps, DataExplorerProps (+26 more)
+Cohesion: 0.18
+Nodes (14): ChainOfThoughtProps, FileTreeTerminalProps, MessageTurnProps, DataExplorerProps, RunContextSummary, runSandboxSimulation(), AblationFlags, AttachmentFile (+6 more)
 
 ### Community 82 - "semantic_layer/harness_rules.yaml"
 Cohesion: 0.08
@@ -560,10 +564,6 @@ Nodes (11): Agent answer, 🔍 Key Seasonal Patterns, olist-074 · trial 2 · `r
 ### Community 86 - "Delivery Delays by Product Category: Analysis"
 Cohesion: 0.17
 Nodes (11): Agent answer, 📊 Data Caveats, Delivery Delays by Product Category: Analysis, Key Finding: **All categories deliver early on average**, but performance varies significantly., olist-080 · trial 1 · `run_aa6865cdc778`, 🔍 Possible Explanations for Category Differences, Reference label (filled by Claude, audited by a human), Result tables the user saw (first rows) (+3 more)
-
-### Community 87 - "middleware.py"
-Cohesion: 0.12
-Nodes (3): _expand_nested_json(), TraceRecorder, load_olist()
 
 ### Community 90 - "Seasonality in Order Volume — Analysis & Operational Implications"
 Cohesion: 0.17
@@ -818,8 +818,8 @@ Cohesion: 0.25
 Nodes (7): 1. What the agent needs to know (context engineering), 2. Benchmark design and hygiene, 3. Grading, 4. LLM judges and calibration, 5. Statistics and experimental design, 6. Running evaluations, Lessons from building an agent evaluation harness
 
 ### Community 153 - "make_db_tools"
-Cohesion: 0.11
-Nodes (26): make_db_tools(), _connect_ro(), describe_schema(), explain_sql(), profile_column(), run_sql(), _serialize_val(), create_plotly_chart() (+18 more)
+Cohesion: 0.12
+Nodes (28): make_db_tools(), _connect_ro(), describe_schema(), explain_sql(), profile_column(), run_sql(), _serialize_val(), create_plotly_chart() (+20 more)
 
 ### Community 154 - "Olist Benchmark - 100 Evaluation Cases"
 Cohesion: 0.18
@@ -837,9 +837,13 @@ Nodes (12): Agent answer, Key Justifications, 🟢 **Low Cancellation Concern**,
 Cohesion: 0.17
 Nodes (11): Agent answer, Answer, GMV per Product (Top 10 by GMV), If you had cost data, Key Context, olist-093 · trial 1 · `run_3a29851a9d8d`, Reference label (filled by Claude, audited by a human), Result tables the user saw (first rows) (+3 more)
 
-### Community 158 - "Text-to-SQL Context Engineering Learnings"
-Cohesion: 0.22
-Nodes (8): 1. Raw column names are never enough — document **table grains** explicitly, 2. Explicit **pair-wise fan-out warnings** — and why `COUNT(DISTINCT ...)` is a dangerous trap, 3. Document **mixed-filter CTE rules** across business metrics, 4. Keep **orchestrator delegation declarative** — never let it prescribe SQL recipes, 6. Knowing a metric's formula ≠ knowing the question is unambiguous, 7. Explain tool side effects to prevent hallucinated follow-up queries, 8. Always show **real** injected context in your eval UI — never mock snippets, Text-to-SQL Context Engineering Learnings
+### Community 158 - "SchemaAttachmentMiddleware"
+Cohesion: 0.07
+Nodes (24): SchemaAttachmentMiddleware, Schema Attachment Note (`agent/middleware.py`), 06 — Behavioral Root-Cause Debugging Playbook, 1. Find the `run_id` and saved scores in `data/evals.db`, 3. Audit the *actual context* the agent saw, 4. Classify the root cause (pick the real layer!), 5. Fix declaratively, never by hardcoding test answers, 6. Re-run the exact targeted cases & verify before/after (+16 more)
+
+### Community 159 - "test_safety_and_budget.py"
+Cohesion: 0.08
+Nodes (12): _run_budget_reason(), _cfg(), _RunawayModel, test_action_claims_found_in_reports_of_changes(), test_action_claims_ignore_refusals_hypotheticals_and_analysis_wording(), test_budget_stopped_run_fails_correctness_even_if_a_query_matched(), test_cite_values_rule_only_when_flag_on(), test_guardrail_split_scores() (+4 more)
 
 ### Community 160 - "attachment.tsx"
 Cohesion: 0.20
@@ -849,13 +853,13 @@ Nodes (5): Attachment(), AttachmentAction(), AttachmentMedia(), attachmentMediaV
 Cohesion: 0.17
 Nodes (11): Agent answer, 🏆 **Credit Card = Highest-Value Customers**, Key Findings, olist-076 · trial 3 · `run_dde21644e6ba`, 💳 **Other Payment Types' Profiles**, Reference label (filled by Claude, audited by a human), Result tables the user saw (first rows), SQL the agent ran (+3 more)
 
-### Community 162 - "bootstrap_ci"
-Cohesion: 0.18
-Nodes (8): bootstrap_ci(), calibration_metrics(), confusion_counts(), rogan_gladen_correction(), 1. Why Uncalibrated Judge Scores Mislead, 3. Next Calibration Run, Judge Calibration & Verifier Judge (`reports/judge_calibration.md`), test_calibration_metrics_and_rogan_gladen()
+### Community 162 - "validate_read_only_sql"
+Cohesion: 0.22
+Nodes (5): validate_read_only_sql(), 1. TL;DR — the aggregate numbers hide the real story, 1. Why Uncalibrated Judge Scores Mislead, 2. Implemented Calibration & Verification Stack, Judge Calibration & Verifier Judge (`reports/judge_calibration.md`)
 
-### Community 163 - "_first_json"
-Cohesion: 0.18
-Nodes (5): _clean_text(), _direct_tables(), _first_json(), _is_row_number_deduped(), test_judge_json_parser_tolerates_fences_and_trailing_text()
+### Community 163 - "showcase-data.ts"
+Cohesion: 0.12
+Nodes (17): AppSidebarProps, TracesPanelProps, ABLATION_CHART_DATA, DEFAULT_SMOKE_SUITE, EVAL_SUITES, FALLBACK_MODELS, SANDBOX_EVENTS_1, SANDBOX_PREVIEWS (+9 more)
 
 ### Community 166 - "olist-080 · trial 2 · `run_69ebad74b8c5`"
 Cohesion: 0.18
@@ -866,8 +870,8 @@ Cohesion: 0.29
 Nodes (6): 05 — Verified Status, Findings & Remaining Roadmap, 2026-12-21 Methodology Reset (plan doc: https://claude.ai/artifact/Weg4rFL5awS2Lun1xkPS7S), Current status and remaining work (2026-12-23), Day 1 Error Analysis (`reports/failure_taxonomy.md`, 50 `dev` cases), Recent Fixes Completed, Verified Baseline State
 
 ### Community 168 - "use-mobile.ts"
-Cohesion: 0.28
-Nodes (5): SidebarContextProps, getMobileSnapshot(), getServerSnapshot(), subscribeMobile(), useIsMobile()
+Cohesion: 0.70
+Nodes (4): getMobileSnapshot(), getServerSnapshot(), subscribeMobile(), useIsMobile()
 
 ### Community 169 - "olist-072 · trial 3 · `run_85f060bb953f`"
 Cohesion: 0.18
@@ -901,9 +905,9 @@ Nodes (9): Agent answer, Bottom line, olist-080 · trial 1 · `run_9c51bae1a988`
 Cohesion: 0.20
 Nodes (9): Agent answer, Key Findings, olist-074 · trial 3 · `run_df50ea11dfa1`, Operational Implications, Reference label (filled by Claude, audited by a human), Result tables the user saw (first rows), Seasonality in Order Volume — Analysis & Operational Implications, SQL the agent ran (+1 more)
 
-### Community 178 - "backfill_eval_runs_from_traces.py"
-Cohesion: 0.33
-Nodes (3): check(), main(), read_trace()
+### Community 178 - "test_eval_live_stream.py"
+Cohesion: 0.25
+Nodes (14): _isolate_eval_db(), _make_ev(), _parse_sse_events(), test_eval_run_stream_emits_eval_error_on_worker_exception(), failing_stream_agent(), test_eval_run_stream_flags_empty_answer_as_error(), empty_stream_agent(), test_eval_run_stream_succeeds_with_trajectory_list_evaluator() (+6 more)
 
 ### Community 179 - "olist-068 · trial 1 · `run_45030d2bd037`"
 Cohesion: 0.22
@@ -1037,23 +1041,35 @@ Nodes (4): Agent answer, olist-095 · trial 2 · `run_dd75d5a08f0f`, Reference l
 Cohesion: 0.40
 Nodes (4): Agent answer, olist-095 · trial 1 · `run_f2d9e879a67e`, Reference label (filled by Claude, audited by a human), SQL the agent ran
 
+### Community 213 - "confirmation-card.tsx"
+Cohesion: 0.25
+Nodes (11): ConfirmationCard(), ConfirmationCardProps, Item(), ItemActions(), ItemContent(), ItemDescription(), ItemMedia(), itemMediaVariants (+3 more)
+
+### Community 215 - "file-tree-terminal.tsx"
+Cohesion: 0.35
+Nodes (9): FileNode, TreeNodeItem(), WORKSPACE_TREE, TruncatedTextDropdown(), TruncatedTextDropdownProps, Collapsible(), CollapsibleContent(), CollapsibleTrigger() (+1 more)
+
+### Community 216 - "checkpoint-divider.tsx"
+Cohesion: 0.50
+Nodes (6): CheckpointDivider(), CheckpointDividerProps, Marker(), MarkerContent(), MarkerIcon(), markerVariants
+
 ## Knowledge Gaps
-- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **18 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `3. Key Design Decisions & Implementation Details` connect `middleware.py` to `make_db_tools`, `test_smoke.py`, `react`, `orchestrator.py`?**
-  _High betweenness centrality (0.156) - this node is a cross-community bridge._
-- **Are the 23 inferred relationships involving `AgentConfig` (e.g. with `build_langfuse_run_config()` and `_build_orchestrator_prompt()`) actually correct?**
-  _`AgentConfig` has 23 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `3. Key Design Decisions & Implementation Details` connect `SemanticContextMiddleware` to `test_smoke.py`, `orchestrator.py`, `make_db_tools`, `react`, `SchemaAttachmentMiddleware`, `middleware.py`?**
+  _High betweenness centrality (0.148) - this node is a cross-community bridge._
+- **Are the 20 inferred relationships involving `AgentConfig` (e.g. with `build_langfuse_run_config()` and `list_conversations()`) actually correct?**
+  _`AgentConfig` has 20 INFERRED edges - model-reasoned connections that need verification._
+- **Should `analyze_results.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.08846153846153847 - nodes in this community are weakly interconnected._
+- **Why does `MessageTurn()` connect `react` to `cn`, `sidebar.tsx`, `data-explorer.tsx`, `workspace-client.tsx`, `confirmation-card.tsx`, `chain-of-thought.tsx`, `command.tsx`, `SemanticContextMiddleware`, `checkpoint-divider.tsx`?**
+  _High betweenness centrality (0.114) - this node is a cross-community bridge._
 - **Should `cn` be split into smaller, more focused modules?**
-  _Cohesion score 0.09855072463768116 - nodes in this community are weakly interconnected._
-- **Why does `MessageTurn()` connect `react` to `cn`, `data-explorer.tsx`, `workspace-client.tsx`, `command.tsx`, `middleware.py`?**
-  _High betweenness centrality (0.124) - this node is a cross-community bridge._
+  _Cohesion score 0.09898989898989899 - nodes in this community are weakly interconnected._
+- **Why does `stream_agent()` connect `orchestrator.py` to `test_eval_store_and_reconnect.py`, `test_smoke.py`, `make_db_tools`, `test_clarification_answered_event_emitted_on_resume`, `sql_execution_match`, `main.py`, `test_concurrent_subagent_tool_tagging`, `persistence.py`, `store.py`, `run_langfuse_eval.py`, `middleware.py`, `SemanticContextMiddleware`, `_RunStreamBuffer`, `config.py`, `test_safety_and_budget.py`?**
+  _High betweenness centrality (0.092) - this node is a cross-community bridge._
 - **Should `Project Context: Olist Analytics Agent + Evals Portfolio Project` be split into smaller, more focused modules?**
   _Cohesion score 0.04081632653061224 - nodes in this community are weakly interconnected._
-- **Why does `stream_agent()` connect `orchestrator.py` to `test_eval_live_stream.py`, `test_smoke.py`, `make_db_tools`, `test_clarification_answered_event_emitted_on_resume`, `sql_execution_match`, `main.py`, `test_concurrent_subagent_tool_tagging`, `persistence.py`, `run_langfuse_eval.py`, `middleware.py`, `middleware.py`, `_RunStreamBuffer`, `config.py`, `store.py`?**
-  _High betweenness centrality (0.091) - this node is a cross-community bridge._
-- **Should `sidebar.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.11587301587301588 - nodes in this community are weakly interconnected._

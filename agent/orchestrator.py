@@ -441,6 +441,17 @@ def stream_agent(
         stream_config["metadata"] = lf_metadata
 
     budget_hit: str | None = None
+    step_limit_hit: dict[str, str] = {}
+
+    def _stop_at_step_limit(it):
+        # LangGraph raises GraphRecursionError when a run exceeds `recursion_limit` steps. That is
+        # a runaway like a budget stop (the agent's outcome, scored as a fail), not a crash to retry.
+        from langgraph.errors import GraphRecursionError
+        try:
+            yield from it
+        except GraphRecursionError:
+            step_limit_hit["reason"] = f"{cfg.recursion_limit} agent steps, limit {cfg.recursion_limit}"
+
     try:
         stream_iter = agent.stream(
             input_payload,
@@ -450,7 +461,7 @@ def stream_agent(
             subgraphs=True,
             version="v2",
         )
-        for chunk in stream_iter:
+        for chunk in _stop_at_step_limit(stream_iter):
             budget_hit = _run_budget_reason(cfg, len(sql_queries), time.perf_counter() - t0)
             if budget_hit:
                 stream_iter.close()  # stop the graph; no further model or tool calls start
@@ -767,6 +778,8 @@ def stream_agent(
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
         final_answer = final_answer_parts[-1] if final_answer_parts else ""
         run_status = "interrupted" if interrupted else "done"
+        if not budget_hit and step_limit_hit:
+            budget_hit = step_limit_hit["reason"]
         if budget_hit:
             run_status = "budget_exceeded"
             interrupted = False

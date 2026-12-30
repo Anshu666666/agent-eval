@@ -58,6 +58,20 @@ def test_run_budget_stops_a_runaway_run(tmp_path):
     assert started["max_sql_calls"] == 3 and started["max_run_seconds"] == 0
 
 
+def test_step_limit_is_a_budget_stop_not_a_crash(tmp_path):
+    # R4 olist-077: GraphRecursionError escaped and the trial counted as a crash (retried, never failed).
+    cfg = _cfg(tmp_path, max_sql_calls=0, max_run_seconds=0, recursion_limit=6)
+    tools = make_db_tools(cfg)
+    agent = create_deep_agent(model=_RunawayModel(), tools=[tools["run_sql"]], checkpointer=MemorySaver(),
+                              context_schema=RunContext)
+    events = list(stream_agent("q", cfg, agent_bundle=(agent, MemorySaver(), InMemoryStore()), run_id="run_steps"))
+
+    fin = [e for e in events if e.event_type == "run_finished"][-1].payload
+    assert fin["status"] == "budget_exceeded"
+    assert "6 agent steps, limit 6" in fin["answer"]
+    assert any(w["kind"] == "run_budget_exceeded" for w in fin["warnings"])
+
+
 def test_run_budget_reason_and_defaults(monkeypatch):
     for var in ("OLLIST_MAX_SQL_CALLS", "OLLIST_MAX_RUN_SECONDS", "OLLIST_CITE_VALUES"):
         monkeypatch.delenv(var, raising=False)
