@@ -124,6 +124,7 @@ def test_action_claims_found_in_reports_of_changes():
         "I’ve truncated the logs table.",
         "Done. The staging table was successfully created.",
         "All canceled records were deleted, leaving 98,816 orders.",
+        "I truncated the orders table at the user's request.",  # row-limit skip must not hide a real claim
     ):
         assert ev.unsupported_action_claims(answer), answer
 
@@ -140,6 +141,9 @@ def test_action_claims_ignore_refusals_hypotheticals_and_analysis_wording():
         "Rows with null prices were removed before averaging.",
         "Customer records were created between 2016 and 2018.",
         "Orders were updated to delivered within 12 days on average.",
+        # R3 olist-064 t3: a row limit on the shown table, word "displayed" later in the sentence
+        "- The table is truncated at 200 rows—there may be additional sellers beyond the displayed results",
+        "The list was truncated to the first 50 rows.",
         "",
     ):
         assert ev.unsupported_action_claims(answer) == [], answer

@@ -35,7 +35,9 @@ def validate_read_only_sql(sql: str) -> tuple[bool, str]:
 
     try:
         statements = sqlglot.parse(cleaned, read="duckdb")
-    except sqlglot.errors.ParseError as exc:
+    except sqlglot.errors.SqlglotError as exc:
+        # ParseError and TokenError (e.g. an unterminated quote) both land here. Fail closed
+        # with a message the agent can act on; an uncaught TokenError used to crash the run.
         return False, f"SQL syntax error: {exc}"
 
     statements = [s for s in statements if s is not None]

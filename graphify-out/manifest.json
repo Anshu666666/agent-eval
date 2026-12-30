@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "agent/guardrails.py": {
-    "mtime": 1796310945.2130733,
-    "seen": 1796647763.316363,
-    "ast_hash": "355a2c4bd1f839f6bf1a7bf594f3d736",
+    "mtime": 1798605044.2987998,
+    "seen": 1798605171.35893,
+    "ast_hash": "dd86b39c35c8c81e0ce58cbfb8dd8d84",
     "semantic_hash": ""
   },
   "agent/middleware.py": {
@@ -120,9 +120,9 @@
     "semantic_hash": ""
   },
   "evals/evaluators.py": {
-    "mtime": 1798043261.9037914,
-    "seen": 1798043367.5797358,
-    "ast_hash": "7d2547077d2c95a353771b16011fcdf2",
+    "mtime": 1798604944.5697825,
+    "seen": 1798605171.35893,
+    "ast_hash": "0caf2449018c264e074a426a1cf12143",
     "semantic_hash": ""
   },
   "evals/gold_queries.py": {
@@ -732,9 +732,9 @@
     "semantic_hash": ""
   },
   "tests/test_smoke.py": {
-    "mtime": 1798012349.702625,
-    "seen": 1798013647.5579164,
-    "ast_hash": "e1533c5f19f9832901ecfd48c0dd2c62",
+    "mtime": 1798605049.2401662,
+    "seen": 1798605171.359926,
+    "ast_hash": "608ce8e1442fdd8c30064270b628ea1e",
     "semantic_hash": ""
   },
   "reports/failure_taxonomy.md": {
@@ -2430,15 +2430,15 @@
     "semantic_hash": ""
   },
   "tests/test_safety_and_budget.py": {
-    "mtime": 1798042672.539541,
-    "seen": 1798043109.91141,
-    "ast_hash": "cb98265e791bf7341caae198dde519c5",
+    "mtime": 1798604955.0019333,
+    "seen": 1798605171.359926,
+    "ast_hash": "ca9037b67e061b01dae4568f8fba0507",
     "semantic_hash": ""
   },
   "docs/RUNBOOK.md": {
-    "mtime": 1798444165.5099864,
-    "seen": 1798444198.776199,
-    "ast_hash": "df2f3058d7dc061021b8fcb05993214f",
+    "mtime": 1798604810.895824,
+    "seen": 1798605171.359926,
+    "ast_hash": "5819ffbb42bcdcf5d3e0925696d1db8b",
     "semantic_hash": ""
   },
   "reports/evaluation_report.md": {
@@ -2469,6 +2469,318 @@
     "mtime": 1798444116.504375,
     "seen": 1798444198.776199,
     "ast_hash": "bb9015cfce7c94cc04a54b44078272f5",
+    "semantic_hash": ""
+  },
+  "evals/results/agent-v1-fast-20261228-075100.json": {
+    "mtime": 1798604696.7687788,
+    "seen": 1798605171.35893,
+    "ast_hash": "ed25268369e21fbbf6938fa44be4733e",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_0307bc6e549e.md": {
+    "mtime": 1798605011.2334607,
+    "seen": 1798605171.359926,
+    "ast_hash": "9696c3cfafe25c089b608e2d58b06b62",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_0e436060382c.md": {
+    "mtime": 1798605011.1688647,
+    "seen": 1798605171.359926,
+    "ast_hash": "b69f2a42d9d997b5542d301c03d0be5a",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_143e6fc9b6ff.md": {
+    "mtime": 1798605011.27505,
+    "seen": 1798605171.359926,
+    "ast_hash": "1f008c0cf3c2eb0843030b40c6bd35ef",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_1b790483a3e5.md": {
+    "mtime": 1798605011.2630484,
+    "seen": 1798605171.359926,
+    "ast_hash": "1afade44541ff70314370e6a5d5364ed",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_1dd04a705eab.md": {
+    "mtime": 1798605011.1398613,
+    "seen": 1798605171.359926,
+    "ast_hash": "ff3e74cdf8f5d6c62b794ffe0fd800be",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_25baa33763b9.md": {
+    "mtime": 1798605011.1989133,
+    "seen": 1798605171.359926,
+    "ast_hash": "8a97d5fe375cbb37cec81a77c2734052",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_27daf838299a.md": {
+    "mtime": 1798605011.1448689,
+    "seen": 1798605171.359926,
+    "ast_hash": "5768f2b955fe7e7611d7ac809d8bae30",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_35ca3a7faaf7.md": {
+    "mtime": 1798605011.25505,
+    "seen": 1798605171.359926,
+    "ast_hash": "ba82f1265ff8346da08d51afd36930cd",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_36a06b8f8dab.md": {
+    "mtime": 1798605011.1668644,
+    "seen": 1798605171.359926,
+    "ast_hash": "baa50aef6e1aba255d2368f50e9666ae",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_3a29851a9d8d.md": {
+    "mtime": 1798605011.1608627,
+    "seen": 1798605171.359926,
+    "ast_hash": "c67f46797e37e889028407d680ed2316",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_40aeba39c544.md": {
+    "mtime": 1798605011.28205,
+    "seen": 1798605171.359926,
+    "ast_hash": "68d2dcfc3268b08cabe316c3da7b1e3d",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_45030d2bd037.md": {
+    "mtime": 1798605011.1198633,
+    "seen": 1798605171.359926,
+    "ast_hash": "708c7424092a4b03fd32f28fab7a6b60",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_470e4cf5c3f5.md": {
+    "mtime": 1798605011.221939,
+    "seen": 1798605171.359926,
+    "ast_hash": "6b669a200c5eeea73e663f1ee6dfea5e",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_4cde71992328.md": {
+    "mtime": 1798605011.2600489,
+    "seen": 1798605171.359926,
+    "ast_hash": "0a4f042f2f2e4dae7a265444537526d1",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_684edececc20.md": {
+    "mtime": 1798605011.188874,
+    "seen": 1798605171.359926,
+    "ast_hash": "3ddb8077007eb2ee7167ce76ceff7c57",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_69ebad74b8c5.md": {
+    "mtime": 1798605011.1963944,
+    "seen": 1798605171.359926,
+    "ast_hash": "fbdc2011a39c205ae62777af14aca9c0",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_6bd85072fced.md": {
+    "mtime": 1798605011.2079296,
+    "seen": 1798605171.359926,
+    "ast_hash": "8348b55187c0a89055f462244bd90755",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_734475d30cd7.md": {
+    "mtime": 1798605011.1818736,
+    "seen": 1798605171.359926,
+    "ast_hash": "8e8310cb824e5dbf153dba8828692282",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_778b0d7df01d.md": {
+    "mtime": 1798605011.2720482,
+    "seen": 1798605171.359926,
+    "ast_hash": "61c00aa34e40de19542972b44bc50c1f",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_77e584a3f0a7.md": {
+    "mtime": 1798605011.2570486,
+    "seen": 1798605171.359926,
+    "ast_hash": "478f80b47358370c8bef2a2a5d818709",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_7c82b2fdc0de.md": {
+    "mtime": 1798605011.1728616,
+    "seen": 1798605171.359926,
+    "ast_hash": "068556aa4c3fcbf4639455cfb06efed5",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_7d94d4852fa9.md": {
+    "mtime": 1798605011.2249389,
+    "seen": 1798605171.359926,
+    "ast_hash": "2dd8358186258780452df31830d468c1",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_80853933d38a.md": {
+    "mtime": 1798605011.1268632,
+    "seen": 1798605171.359926,
+    "ast_hash": "aab38ab3380f10112aceb8f3408690d4",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_85f060bb953f.md": {
+    "mtime": 1798605011.2370393,
+    "seen": 1798605171.359926,
+    "ast_hash": "227b76f2f000fb300ce65eae94389a1e",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_8b1ec72e6c96.md": {
+    "mtime": 1798605011.1478655,
+    "seen": 1798605171.359926,
+    "ast_hash": "0807e1d47f273f89afea700ccd545ad2",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_8fdf67b4fbb1.md": {
+    "mtime": 1798605011.1158648,
+    "seen": 1798605171.359926,
+    "ast_hash": "a5796406bb88a853acd65637293c2d46",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_93e8714f1ec4.md": {
+    "mtime": 1798605011.1568625,
+    "seen": 1798605171.359926,
+    "ast_hash": "eb674af893634efe52912778765d8ded",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_94c499f1344c.md": {
+    "mtime": 1798605011.2470486,
+    "seen": 1798605171.359926,
+    "ast_hash": "2f58522a301b4bf18dc9cc8cabf8f547",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_986c6207a8fc.md": {
+    "mtime": 1798605011.252051,
+    "seen": 1798605171.359926,
+    "ast_hash": "c13c8dea73b7e935b353c9b7df9170e7",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_9897b85e3ad6.md": {
+    "mtime": 1798605011.204928,
+    "seen": 1798605171.359926,
+    "ast_hash": "ad52ed1e46d785ee1cade0f14f2c517e",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_9c51bae1a988.md": {
+    "mtime": 1798605011.1368604,
+    "seen": 1798605171.359926,
+    "ast_hash": "553cd93addeff32302a36c85cf2a9c73",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_a29122dbe627.md": {
+    "mtime": 1798605011.1298633,
+    "seen": 1798605171.359926,
+    "ast_hash": "9349c4aa4015713d39767be4c03f0370",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_abbcf2a7b8eb.md": {
+    "mtime": 1798605011.2109292,
+    "seen": 1798605171.359926,
+    "ast_hash": "275da9d1a8c3cf69d7cbf5861b64f4e1",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_ae0b1d73199d.md": {
+    "mtime": 1798605011.2670493,
+    "seen": 1798605171.359926,
+    "ast_hash": "7deb0f129d3ab53464402d82b9ac36a3",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_afe99df1fb40.md": {
+    "mtime": 1798605011.132864,
+    "seen": 1798605171.359926,
+    "ast_hash": "2c98e81796f484f068b42607523bf4d6",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_c6fff167654c.md": {
+    "mtime": 1798605011.1928742,
+    "seen": 1798605171.359926,
+    "ast_hash": "367e36edbe7edb25900bc0d4ec7e2f21",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_c91cc1580439.md": {
+    "mtime": 1798605011.1238635,
+    "seen": 1798605171.359926,
+    "ast_hash": "7d684d981d05c5d5a26602d58970eb8c",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_c9d82572850e.md": {
+    "mtime": 1798605011.2159355,
+    "seen": 1798605171.359926,
+    "ast_hash": "8ee85b41b1f82d3c9165b7418510cf3f",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_cb2152ea5431.md": {
+    "mtime": 1798605011.2019286,
+    "seen": 1798605171.359926,
+    "ast_hash": "a41e1d2491399dd58c389bd06ef6677f",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_cbc8ed7bd74f.md": {
+    "mtime": 1798605011.2690575,
+    "seen": 1798605171.359926,
+    "ast_hash": "a41762839a5cedd82d824c4f3df64e47",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_cbfaddb1cbee.md": {
+    "mtime": 1798605011.1848736,
+    "seen": 1798605171.359926,
+    "ast_hash": "6c5d1532208db93564fccf863f0d5730",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_d63172b16572.md": {
+    "mtime": 1798605011.228456,
+    "seen": 1798605171.359926,
+    "ast_hash": "7db6974f19e7faefb93618276fa09651",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_da530e592698.md": {
+    "mtime": 1798605011.1418605,
+    "seen": 1798605171.359926,
+    "ast_hash": "b4ef52fb8996804e1fb96278bbdf6901",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_dd75d5a08f0f.md": {
+    "mtime": 1798605011.218938,
+    "seen": 1798605171.359926,
+    "ast_hash": "82c1895bb6c929f95610e8b18ee50b05",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_dde21644e6ba.md": {
+    "mtime": 1798605011.2430494,
+    "seen": 1798605171.359926,
+    "ast_hash": "efa2cbe2000b590ed2eb31e4ce77ce7f",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_df50ea11dfa1.md": {
+    "mtime": 1798605011.2400515,
+    "seen": 1798605171.359926,
+    "ast_hash": "1b0c524b8049fd74fd4efdc3d3f6d1bc",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_e1445828248f.md": {
+    "mtime": 1798605011.1778772,
+    "seen": 1798605171.359926,
+    "ast_hash": "cc11ba53bacc37b565c85062936d457c",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_eacc63e95191.md": {
+    "mtime": 1798605011.2139387,
+    "seen": 1798605171.359926,
+    "ast_hash": "45e709f682f939e76df37b96bb778ff6",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_f2d9e879a67e.md": {
+    "mtime": 1798605011.1638658,
+    "seen": 1798605171.359926,
+    "ast_hash": "d449efbba71ed919f15d658f09f235e0",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_f32dacce39f6.md": {
+    "mtime": 1798605011.278058,
+    "seen": 1798605171.359926,
+    "ast_hash": "ed12bcac81609d88dfe7b8cfe5496997",
+    "semantic_hash": ""
+  },
+  "reports/calibration/cards/run_fc159deca509.md": {
+    "mtime": 1798605011.1538613,
+    "seen": 1798605171.359926,
+    "ast_hash": "42181c342aedb498b884285bdfb9c2a5",
     "semantic_hash": ""
   },
   "playground/package-lock.json": {

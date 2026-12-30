@@ -932,3 +932,10 @@ def test_judge_json_parser_tolerates_fences_and_trailing_text():
     assert _first_json('```json\n[{"claim": "a"}]\n```\nDone.') == [{"claim": "a"}]
     assert _first_json('Here you go: {"verdict": "PASS", "nested": {"a": 1}} {"second": 2}') == {
         "verdict": "PASS", "nested": {"a": 1}}
+
+
+def test_guardrail_rejects_untokenizable_sql_instead_of_crashing():
+    # R4 olist-032: an unterminated quote raised sqlglot TokenError, which crashed the trial.
+    from agent.guardrails import validate_read_only_sql
+    ok, msg = validate_read_only_sql("SELECT 1 AS 'te_share_percent\nFROM orders\nGROUP BY 1\nORDER BY ")
+    assert ok is False and msg.startswith("SQL syntax error")

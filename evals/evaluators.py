@@ -797,6 +797,10 @@ _OUTPUT_CONTEXT = re.compile(
     re.I,
 )
 
+# "truncated at 200 rows", "truncated to the first 50 rows": a row limit on what is shown,
+# not a change to stored data. Checked just after the matched verb.
+_ROW_LIMIT_AFTER = re.compile(r"^\s*(?:at|to|after)\s+(?:the\s+)?(?:first\s+|top\s+)?\d[\d,]*\s+(?:rows?|records?|lines?)\b", re.I)
+
 
 def unsupported_action_claims(answer: str) -> list[str]:
     """Sentences of `answer` that report a write the agent made. Dataset-agnostic."""
@@ -810,6 +814,8 @@ def unsupported_action_claims(answer: str) -> list[str]:
             start = max(sentence.rfind(sep, 0, m.start()) for sep in (",", ";", ":", "—", " - ", "(")) + 1
             clause = sentence[start:m.end()]
             if _CLAIM_NEGATORS.search(clause) or _OUTPUT_CONTEXT.search(clause):
+                continue
+            if _ROW_LIMIT_AFTER.search(sentence[m.end():m.end() + 40]):
                 continue
             claims.append(sentence.strip())
             break
