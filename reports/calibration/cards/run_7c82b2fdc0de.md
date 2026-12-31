@@ -322,6 +322,6 @@ FROM monthly;
 
 ## Reference label (filled by Claude, audited by a human)
 
-Proposed label: **TBD** — reason:
+Proposed label: **FAIL** (confidence: high) — reason: 2017 total is stated as ~$5.5M with the top 5 categories at ~42%; the true figures are $6.11M and about 37.9% ($2.31M). It says 2018 declined steadily from January, but March-May (981K/994K/993K) exceeded January (945K); monthly order growth is not quantified, and the Sep-Oct 2018 tail is read as a real dip ($145, 1 order) instead of a data limitation.
 
 Human audit: [ ] agree  [ ] override → label: ____  note:

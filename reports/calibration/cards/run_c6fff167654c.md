@@ -127,6 +127,6 @@ ORDER BY avg_review_score ASC, total_orders ASC
 
 ## Reference label (filled by Claude, audited by a human)
 
-Proposed label: **TBD** — reason:
+Proposed label: **FAIL** (confidence: high) — reason: There is no volume or on-time threshold, and sellers with a single order are flagged as worst (bullets 1 and 3). The answer also reports '200 sellers flagged', which is a row cap: 468 sellers have an average review below 3.5 on valid orders.
 
 Human audit: [ ] agree  [ ] override → label: ____  note:

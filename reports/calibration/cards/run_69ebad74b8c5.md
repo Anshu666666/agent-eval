@@ -252,6 +252,6 @@ WHERE o.order_status = 'delivered'
 
 ## Reference label (filled by Claude, audited by a human)
 
-Proposed label: **TBD** — reason:
+Proposed label: **FAIL** (confidence: high) — reason: Delayed orders are double counted: late item rows are divided by distinct orders. christmas_supplies is reported as 14.4% (18/125) and ranked worst, but is 9.6% (12/125); office_furniture is 11.88% (149) against a true 9.17% (115), and most of the other top-10 rates are inflated too.
 
 Human audit: [ ] agree  [ ] override → label: ____  note:

@@ -135,6 +135,6 @@ ORDER BY 1, 3 DESC
 
 ## Reference label (filled by Claude, audited by a human)
 
-Proposed label: **TBD** — reason:
+Proposed label: **FAIL** (confidence: high) — reason: Wrong figures: Dec 2017 is given as 5,513 (true 5,620), Nov 2017 canceled as 84 (true 37; 84 is unavailable), a nonexistent 'Dec 2018: 42' (that is Dec 2017), and 99,441 as the count excluding canceled/unavailable (true 98,207). It also claims Nov-Dec peaks 'each year' with only one Nov-Dec of real volume (2016 has 1 December order) and never identifies the 2018 data cutoff (bullet 2).
 
 Human audit: [ ] agree  [ ] override → label: ____  note:

@@ -192,6 +192,6 @@ LIMIT 10;
 
 ## Reference label (filled by Claude, audited by a human)
 
-Proposed label: **TBD** — reason:
+Proposed label: **FAIL** (confidence: high) — reason: Only a volume threshold (>=20 orders) is defined, with none for on-time rate or review score (rubric bullet 1). Cancellation rates are also misstated by 100x (0.04% shown, true 3.7-4.3%), and the top-ranked seller 4342d4b2's '50% late rate, worst delivery performance' rests on 1 late of only 2 delivered orders out of 20, which the answer does not disclose.
 
 Human audit: [ ] agree  [ ] override → label: ____  note:

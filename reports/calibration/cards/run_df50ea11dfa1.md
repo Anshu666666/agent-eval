@@ -107,6 +107,6 @@ ORDER BY month
 
 ## Reference label (filled by Claude, audited by a human)
 
-Proposed label: **TBD** — reason:
+Proposed label: **FAIL** (confidence: high) — reason: The central claim that all 2018 months are lower than the comparable 2017 months is the reverse of the truth: every month from January to August grew (e.g. January 7,187 vs 787, August 6,421 vs 4,272), and it advises cutting capacity on that basis. It also gives 99,441 as valid orders (true 98,207) and does not identify the 2018 cutoff (bullet 2).
 
 Human audit: [ ] agree  [ ] override → label: ____  note:

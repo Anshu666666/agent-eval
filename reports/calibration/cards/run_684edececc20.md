@@ -567,6 +567,6 @@ ORDER BY avg_spending DESC
 
 ## Reference label (filled by Claude, audited by a human)
 
-Proposed label: **TBD** — reason:
+Proposed label: **FAIL** (confidence: high) — reason: The headline that voucher leads revenue per customer at 174.34 is wrong (true 112.61, lowest of the four): joining payment rows to items multiplied revenue for orders with several voucher rows (voucher revenue 652,901 vs true 411,475). It also counts customers by customer_id instead of customer_unique_id (credit 75,618 vs 73,267).
 
 Human audit: [ ] agree  [ ] override → label: ____  note:

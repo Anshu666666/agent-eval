@@ -547,6 +547,6 @@ ORDER BY month;
 
 ## Reference label (filled by Claude, audited by a human)
 
-Proposed label: **TBD** — reason:
+Proposed label: **FAIL** (confidence: high) — reason: No answer was given: the run stopped at the 600 s budget, so no rubric bullet is met.
 
 Human audit: [ ] agree  [ ] override → label: ____  note:

@@ -182,6 +182,6 @@ ORDER BY cnt DESC
 
 ## Reference label (filled by Claude, audited by a human)
 
-Proposed label: **TBD** — reason:
+Proposed label: **FAIL** (confidence: high) — reason: The 'Avg Order Revenue' figures (credit 156.32, boleto 147.35, debit 126.13, voucher 122.64) are inflated by a payments x items fan-out; true AOV is 142.88 / 121.71 / 119.61 / 109.87. The revenue-to-payment ratios built on the same join are also unreliable, for example voucher 1.62 with revenue 652,901 against a true 411,475.
 
 Human audit: [ ] agree  [ ] override → label: ____  note:

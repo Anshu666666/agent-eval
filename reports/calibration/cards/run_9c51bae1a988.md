@@ -117,6 +117,6 @@ ORDER BY on_time_rate;
 
 ## Reference label (filled by Claude, audited by a human)
 
-Proposed label: **TBD** — reason:
+Proposed label: **FAIL** (confidence: high) — reason: The conclusion contradicts its own table: it names construction tools & safety as worst at about 0.91-0.93 on-time, but that category is 95.6% on-time (7 late of 159), while the worst are home_comfort_2 at 83.3% (20/24), furniture_mattress at 86.5% and audio at 87.1%. The prose table also shows '…' for every count, so effect size and sample size are not properly reported, and the hypotheses wrongly claim weight and dimensions are not in the data.
 
 Human audit: [ ] agree  [ ] override → label: ____  note:
