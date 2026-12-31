@@ -353,18 +353,29 @@ def _prose_table_contradictions(gold: list[list[Any]], answer: str) -> list[str]
         cells = [c.strip(" *_`~") for c in m.group(1).split("|")]
         if not cells or set(cells[0]) <= set("-: "):
             continue
-        key = str(_canon_value(cells[0])).lower()
-        gold_nums = by_key.get(key)
-        if gold_nums is None:
+        # Match the row by the first cell that names a gold row, not only the first cell: tables often
+        # lead with a rank column ("| 4 | **AC** (Acre) | 40.07 |"). Markdown and a trailing
+        # parenthetical gloss are ignored. Only gold text/date values are keys.
+        key_idx, gold_nums = None, None
+        for idx, cell in enumerate(cells):
+            for cand in (cell, re.sub(r"\s*\([^)]*\)\s*$", "", cell).strip(" *_`~")):
+                hit = by_key.get(str(_canon_value(cand)).lower())
+                if hit is not None:
+                    key_idx, gold_nums, key_text = idx, hit, cand.strip(" *_`~")
+                    break
+            if key_idx is not None:
+                break
+        if key_idx is None:
             continue
-        shown = [n for c in cells[1:] for n in _prose_numbers(c.replace("$", ""))]
+        shown = [n for i, c in enumerate(cells) if i != key_idx for n in _prose_numbers(c.replace("$", ""))
+                 if not (i < key_idx and re.fullmatch(r"\d+", c))]  # a leading rank is not a value
         if not shown or not gold_nums:
             continue
         agrees = any(_stated_in_prose(g, shown) for g in gold_nums if g != 0) or (
             any(g == 0 for g in gold_nums) and any(v == 0 for v, _, _ in shown)  # "0.0%" for a gold 0
         )
         if not agrees:
-            bad.append(cells[0])
+            bad.append(key_text)
     return bad
 
 

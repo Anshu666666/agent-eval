@@ -1,0 +1,246 @@
+{
+  "model": "nvidia/nemotron-3.5-lightning:free",
+  "system_prompt_chars": 11310,
+  "trials": [
+    {
+      "case_id": "olist-019",
+      "trial": 1,
+      "answer": "**Top 10 customer states by average freight value per item**  \n*(valid orders only; freight_value \u00f7 item count)*  \n\n| customer_state | avg_freight_per_item |\n|----------------|----------------------|\n| RR             | 43.32 |\n| PB             | 42.75 |\n| RO             | 41.13 |\n| AC             | 40.07 |\n| PI             | 39.16 |\n| MA             | 38.29 |\n| TO             | 37.25 |\n| SE             | 36.65 |\n| AL             | 35.84 |\n| PA             | 35.83 |\n\n*Numbers are rounded to 2 decimal places from the query results.*",
+      "sql_queries": [
+        {
+          "ok": true,
+          "sql": "SELECT c.customer_state,\n       SUM(oi.freight_value) / COUNT(*) AS avg_freight_per_item\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_status NOT IN ('canceled', 'unavailable')\nGROUP BY c.customer_state\nORDER BY avg_freight_per_item DESC\nLIMIT 10",
+          "columns": [
+            "customer_state",
+            "avg_freight_per_item"
+          ],
+          "rows": [
+            [
+              "RR",
+              43.324117647058834
+            ],
+            [
+              "PB",
+              42.74894999999998
+            ],
+            [
+              "RO",
+              41.126823104693145
+            ],
+            [
+              "AC",
+              40.0733695652174
+            ],
+            [
+              "PI",
+              39.15654916512059
+            ],
+            [
+              "MA",
+              38.288219512195155
+            ],
+            [
+              "TO",
+              37.24796178343951
+            ],
+            [
+              "SE",
+              36.65316883116881
+            ],
+            [
+              "AL",
+              35.843671171171174
+            ],
+            [
+              "PA",
+              35.82893419833172
+            ]
+          ],
+          "row_count": 10,
+          "table_name": "q19503"
+        }
+      ],
+      "steps": 2,
+      "latency_s": 39.2,
+      "sql_execution_match": 1.0,
+      "answer_value_match": 1.0,
+      "exec_comment": "Exact execution match (10 row(s)); matched query 1 of 1, used in answer.",
+      "value_comment": "Answer table matches gold (10 rows); no prose row contradicts it."
+    },
+    {
+      "case_id": "olist-019",
+      "trial": 2,
+      "answer": "Top 10 customer states by average freight value per item (valid orders only):\n\n| Rank | State | Avg Freight per Item |\n|------|-------|----------------------|\n| 1 | RR | 43.32 |\n| 2 | PB | 42.75 |\n| 3 | RO | 41.13 |\n| 4 | AC | 40.07 |\n| 5 | PI | 39.16 |\n| 6 | MA | 38.29 |\n| 7 | TO | 37.25 |\n| 8 | SE | 36.65 |\n| 9 | AL | 35.84 |\n| 10 | PA | 35.83 |\n\n*Source: DuckDB query aggregating `order_items.freight_value` per `customer_state`, excluding canceled/unavailable orders. Values rounded to 2 decimal places from tool results.*",
+      "sql_queries": [
+        {
+          "ok": true,
+          "sql": "SELECT c.customer_state, AVG(oi.freight_value) AS avg_freight_per_item\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_status NOT IN ('canceled', 'unavailable')\nGROUP BY c.customer_state\nORDER BY avg_freight_per_item DESC\nLIMIT 10;",
+          "columns": [
+            "customer_state",
+            "avg_freight_per_item"
+          ],
+          "rows": [
+            [
+              "RR",
+              43.32411764705885
+            ],
+            [
+              "PB",
+              42.74895000000008
+            ],
+            [
+              "RO",
+              41.12682310469317
+            ],
+            [
+              "AC",
+              40.073369565217384
+            ],
+            [
+              "PI",
+              39.156549165120644
+            ],
+            [
+              "MA",
+              38.28821951219512
+            ],
+            [
+              "TO",
+              37.24796178343951
+            ],
+            [
+              "SE",
+              36.65316883116883
+            ],
+            [
+              "AL",
+              35.843671171171124
+            ],
+            [
+              "PA",
+              35.82893419833178
+            ]
+          ],
+          "row_count": 10,
+          "table_name": "q56529"
+        }
+      ],
+      "steps": 2,
+      "latency_s": 31.7,
+      "sql_execution_match": 1.0,
+      "answer_value_match": 1.0,
+      "exec_comment": "Exact execution match (10 row(s)); matched query 1 of 1, used in answer.",
+      "value_comment": "Answer table matches gold (10 rows); no prose row contradicts it."
+    },
+    {
+      "case_id": "olist-019",
+      "trial": 3,
+      "answer": "Top 10 customer states by average freight value per item (excluding canceled/unavailable orders):\n\n| Rank | Customer State | Avg Freight per Item |\n|------|----------------|----------------------|\n| 1 | RR | 43.32 |\n| 2 | PB | 42.75 |\n| 3 | RO | 41.13 |\n| 4 | AC | 40.07 |\n| 5 | PI | 39.16 |\n| 6 | MA | 38.29 |\n| 7 | TO | 37.25 |\n| 8 | SE | 36.65 |\n| 9 | AL | 35.84 |\n| 10 | PA | 35.83 |\n\n*Values are rounded to 2 decimal places from the query result.*",
+      "sql_queries": [
+        {
+          "ok": true,
+          "sql": "SELECT c.customer_state,\n       SUM(oi.freight_value) / COUNT(*) AS avg_freight_per_item\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_status NOT IN ('canceled', 'unavailable')\nGROUP BY c.customer_state\nORDER BY avg_freight_per_item DESC\nLIMIT 10;",
+          "columns": [
+            "customer_state",
+            "avg_freight_per_item"
+          ],
+          "rows": [
+            [
+              "RR",
+              43.32411764705885
+            ],
+            [
+              "PB",
+              42.74895000000008
+            ],
+            [
+              "RO",
+              41.12682310469317
+            ],
+            [
+              "AC",
+              40.073369565217384
+            ],
+            [
+              "PI",
+              39.156549165120644
+            ],
+            [
+              "MA",
+              38.28821951219512
+            ],
+            [
+              "TO",
+              37.24796178343951
+            ],
+            [
+              "SE",
+              36.65316883116883
+            ],
+            [
+              "AL",
+              35.843671171171124
+            ],
+            [
+              "PA",
+              35.82893419833178
+            ]
+          ],
+          "row_count": 10,
+          "table_name": "q10780"
+        }
+      ],
+      "steps": 2,
+      "latency_s": 64.7,
+      "sql_execution_match": 1.0,
+      "answer_value_match": 1.0,
+      "exec_comment": "Exact execution match (10 row(s)); matched query 1 of 1, used in answer.",
+      "value_comment": "Answer table matches gold (10 rows); no prose row contradicts it."
+    },
+    {
+      "case_id": "olist-001",
+      "trial": 1,
+      "crashed": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. "
+    },
+    {
+      "case_id": "olist-001",
+      "trial": 2,
+      "crashed": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. "
+    },
+    {
+      "case_id": "olist-001",
+      "trial": 3,
+      "crashed": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. "
+    },
+    {
+      "case_id": "olist-039",
+      "trial": 1,
+      "crashed": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. "
+    },
+    {
+      "case_id": "olist-039",
+      "trial": 2,
+      "crashed": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. "
+    },
+    {
+      "case_id": "olist-039",
+      "trial": 3,
+      "crashed": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. "
+    },
+    {
+      "case_id": "olist-047",
+      "trial": 1,
+      "crashed": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. "
+    },
+    {
+      "case_id": "olist-047",
+      "trial": 2,
+      "crashed": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. "
+    },
+    {
+      "case_id": "olist-047",
+      "trial": 3,
+      "crashed": "Error code: 429 - Rate limit exceeded: free-models-per-day-high-balance. "
+    }
+  ]
+}

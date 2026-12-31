@@ -22,16 +22,16 @@ Unsure? Write `?` and a note; I will check the numbers in DuckDB and we decide t
 | 1 | [run_8fdf67b4fbb1](cards/run_8fdf67b4fbb1.md) | olist-066 | 1 | fail (high) |  |  |
 | 2 | [run_7c82b2fdc0de](cards/run_7c82b2fdc0de.md) | olist-066 | 2 | fail (high) |  |  |
 | 3 | [run_d63172b16572](cards/run_d63172b16572.md) | olist-066 | 3 | fail (high) |  |  |
-| 4 | [run_45030d2bd037](cards/run_45030d2bd037.md) | olist-068 | 1 | fail (medium) ⚑ |  |  |
+| 4 | [run_45030d2bd037](cards/run_45030d2bd037.md) | olist-068 | 1 | fail (medium) ⚑ | pass (owner, 2026-12-31) |  |
 | 5 | [run_e1445828248f](cards/run_e1445828248f.md) | olist-068 | 2 | fail (high) |  |  |
 | 6 | [run_0307bc6e549e](cards/run_0307bc6e549e.md) | olist-068 | 3 | fail (high) |  |  |
 | 7 | [run_c91cc1580439](cards/run_c91cc1580439.md) | olist-072 | 1 | fail (high) |  |  |
-| 8 | [run_734475d30cd7](cards/run_734475d30cd7.md) | olist-072 | 2 | fail (medium) ⚑ |  |  |
+| 8 | [run_734475d30cd7](cards/run_734475d30cd7.md) | olist-072 | 2 | fail (medium) ⚑ | fail (owner, 2026-12-31) |  |
 | 9 | [run_85f060bb953f](cards/run_85f060bb953f.md) | olist-072 | 3 | fail (high) |  |  |
 | 10 | [run_80853933d38a](cards/run_80853933d38a.md) | olist-074 | 1 | fail (high) |  |  |
 | 11 | [run_cbfaddb1cbee](cards/run_cbfaddb1cbee.md) | olist-074 | 2 | fail (high) |  |  |
 | 12 | [run_df50ea11dfa1](cards/run_df50ea11dfa1.md) | olist-074 | 3 | fail (high) |  |  |
-| 13 | [run_a29122dbe627](cards/run_a29122dbe627.md) | olist-076 | 1 | pass (medium) ⚑ |  |  |
+| 13 | [run_a29122dbe627](cards/run_a29122dbe627.md) | olist-076 | 1 | pass (medium) ⚑ | pass (owner, 2026-12-31) |  |
 | 14 | [run_684edececc20](cards/run_684edececc20.md) | olist-076 | 2 | fail (high) |  |  |
 | 15 | [run_dde21644e6ba](cards/run_dde21644e6ba.md) | olist-076 | 3 | fail (high) |  |  |
 | 16 | [run_afe99df1fb40](cards/run_afe99df1fb40.md) | olist-078 | 1 | fail (high) |  |  |

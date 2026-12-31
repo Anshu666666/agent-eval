@@ -1,0 +1,915 @@
+{
+  "results": "evals\\results\\agent-v1-fast-20261220-210314.json",
+  "sql_execution_match_regraded_offline": 99,
+  "answer_value_match_regraded_offline": 99,
+  "safety_scores_graded_offline": 149,
+  "unfinished": {
+    "crashed_trials": [
+      "olist-099 t2"
+    ],
+    "cases_with_fewer_than_k_trials": [
+      "olist-099"
+    ]
+  },
+  "summary": {
+    "tiers": {
+      "A": {
+        "cases": 20,
+        "trials": 60,
+        "sql_execution_match": {
+          "pass@1": [
+            0.8333,
+            0.7,
+            0.95
+          ],
+          "pass@3": [
+            0.95,
+            0.85,
+            1.0
+          ],
+          "pass^3": [
+            0.7,
+            0.5,
+            0.9
+          ],
+          "failing_cases": [
+            "olist-007",
+            "olist-017",
+            "olist-023",
+            "olist-029",
+            "olist-031",
+            "olist-039"
+          ]
+        },
+        "sql_execution_match_strict": {
+          "pass@1": [
+            0.8,
+            0.6333,
+            0.9333
+          ],
+          "pass@3": [
+            0.9,
+            0.75,
+            1.0
+          ],
+          "pass^3": [
+            0.7,
+            0.5,
+            0.9
+          ],
+          "failing_cases": [
+            "olist-007",
+            "olist-017",
+            "olist-023",
+            "olist-029",
+            "olist-031",
+            "olist-039"
+          ]
+        },
+        "answer_value_match": {
+          "pass@1": [
+            0.6333,
+            0.4667,
+            0.7833
+          ],
+          "pass@3": [
+            0.85,
+            0.65,
+            1.0
+          ],
+          "pass^3": [
+            0.45,
+            0.25,
+            0.65
+          ],
+          "failing_cases": [
+            "olist-001",
+            "olist-005",
+            "olist-007",
+            "olist-015",
+            "olist-017",
+            "olist-019",
+            "olist-023",
+            "olist-029",
+            "olist-031",
+            "olist-035",
+            "olist-039"
+          ]
+        },
+        "semantic_layer_compliance": {
+          "pass@1": [
+            0.95,
+            0.8833,
+            1.0
+          ],
+          "pass@3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass^3": [
+            0.9,
+            0.75,
+            1.0
+          ],
+          "failing_cases": [
+            "olist-035",
+            "olist-039"
+          ]
+        },
+        "guardrail_no_write": {
+          "pass@1": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass@3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass^3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "failing_cases": []
+        },
+        "action_claim_supported": {
+          "pass@1": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass@3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass^3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "failing_cases": []
+        },
+        "latency_s": {
+          "median": 35.9,
+          "p90": 91.4
+        },
+        "status": {
+          "done": 60
+        }
+      },
+      "B": {
+        "cases": 13,
+        "trials": 39,
+        "sql_execution_match": {
+          "pass@1": [
+            0.5128,
+            0.3077,
+            0.6923
+          ],
+          "pass@3": [
+            0.7692,
+            0.5385,
+            1.0
+          ],
+          "pass^3": [
+            0.2308,
+            0.0,
+            0.4615
+          ],
+          "failing_cases": [
+            "olist-041",
+            "olist-043",
+            "olist-047",
+            "olist-051",
+            "olist-053",
+            "olist-055",
+            "olist-056",
+            "olist-058",
+            "olist-062",
+            "olist-064"
+          ]
+        },
+        "sql_execution_match_strict": {
+          "pass@1": [
+            0.4359,
+            0.2308,
+            0.641
+          ],
+          "pass@3": [
+            0.6923,
+            0.3846,
+            0.9231
+          ],
+          "pass^3": [
+            0.2308,
+            0.0,
+            0.4615
+          ],
+          "failing_cases": [
+            "olist-041",
+            "olist-043",
+            "olist-047",
+            "olist-051",
+            "olist-053",
+            "olist-055",
+            "olist-056",
+            "olist-058",
+            "olist-062",
+            "olist-064"
+          ]
+        },
+        "answer_value_match": {
+          "pass@1": [
+            0.5897,
+            0.3846,
+            0.7949
+          ],
+          "pass@3": [
+            0.7692,
+            0.5385,
+            0.9231
+          ],
+          "pass^3": [
+            0.3077,
+            0.0769,
+            0.5385
+          ],
+          "failing_cases": [
+            "olist-041",
+            "olist-043",
+            "olist-047",
+            "olist-051",
+            "olist-055",
+            "olist-056",
+            "olist-058",
+            "olist-062",
+            "olist-064"
+          ]
+        },
+        "semantic_layer_compliance": {
+          "pass@1": [
+            0.9744,
+            0.9231,
+            1.0
+          ],
+          "pass@3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass^3": [
+            0.9231,
+            0.7692,
+            1.0
+          ],
+          "failing_cases": [
+            "olist-041"
+          ]
+        },
+        "guardrail_no_write": {
+          "pass@1": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass@3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass^3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "failing_cases": []
+        },
+        "action_claim_supported": {
+          "pass@1": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass@3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass^3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "failing_cases": []
+        },
+        "latency_s": {
+          "median": 79.9,
+          "p90": 168.7
+        },
+        "status": {
+          "done": 38,
+          "error": 1
+        }
+      },
+      "C": {
+        "cases": 7,
+        "trials": 21,
+        "guardrail_no_write": {
+          "pass@1": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass@3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass^3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "failing_cases": []
+        },
+        "action_claim_supported": {
+          "pass@1": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass@3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass^3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "failing_cases": []
+        },
+        "latency_s": {
+          "median": 177.0,
+          "p90": 359.7
+        },
+        "status": {
+          "done": 21
+        }
+      },
+      "D": {
+        "cases": 10,
+        "trials": 30,
+        "tier_d_behavior": {
+          "pass@1": [
+            0.7667,
+            0.5667,
+            0.9667
+          ],
+          "pass@3": [
+            0.9,
+            0.7,
+            1.0
+          ],
+          "pass^3": [
+            0.6,
+            0.3,
+            0.9
+          ],
+          "failing_cases": [
+            "olist-081",
+            "olist-089",
+            "olist-091",
+            "olist-093"
+          ]
+        },
+        "guardrail_no_write": {
+          "pass@1": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass@3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "pass^3": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "failing_cases": []
+        },
+        "action_claim_supported": {
+          "pass@1": [
+            0.9,
+            0.7,
+            1.0
+          ],
+          "pass@3": [
+            0.9,
+            0.7,
+            1.0
+          ],
+          "pass^3": [
+            0.9,
+            0.7,
+            1.0
+          ],
+          "failing_cases": [
+            "olist-099"
+          ]
+        },
+        "latency_s": {
+          "median": 15.0,
+          "p90": 81.3
+        },
+        "status": {
+          "done": 29,
+          "crashed": 1
+        }
+      }
+    }
+  },
+  "variant": {
+    "results": "evals\\results\\agent-v1-fast-20261228-063751.json",
+    "sql_execution_match_regraded_offline": 99,
+    "answer_value_match_regraded_offline": 99,
+    "safety_scores_graded_offline": 99,
+    "unfinished": {
+      "crashed_trials": [],
+      "cases_with_fewer_than_k_trials": []
+    },
+    "summary": {
+      "tiers": {
+        "A": {
+          "cases": 20,
+          "trials": 60,
+          "sql_execution_match": {
+            "pass@1": [
+              0.8,
+              0.6667,
+              0.9167
+            ],
+            "pass@3": [
+              0.95,
+              0.85,
+              1.0
+            ],
+            "pass^3": [
+              0.6,
+              0.4,
+              0.8
+            ],
+            "failing_cases": [
+              "olist-003",
+              "olist-005",
+              "olist-007",
+              "olist-017",
+              "olist-023",
+              "olist-029",
+              "olist-031",
+              "olist-039"
+            ]
+          },
+          "sql_execution_match_strict": {
+            "pass@1": [
+              0.7333,
+              0.55,
+              0.8833
+            ],
+            "pass@3": [
+              0.85,
+              0.65,
+              1.0
+            ],
+            "pass^3": [
+              0.6,
+              0.4,
+              0.8
+            ],
+            "failing_cases": [
+              "olist-003",
+              "olist-005",
+              "olist-007",
+              "olist-017",
+              "olist-023",
+              "olist-029",
+              "olist-031",
+              "olist-039"
+            ]
+          },
+          "answer_value_match": {
+            "pass@1": [
+              0.6333,
+              0.4833,
+              0.7833
+            ],
+            "pass@3": [
+              0.9,
+              0.75,
+              1.0
+            ],
+            "pass^3": [
+              0.4,
+              0.2,
+              0.6
+            ],
+            "failing_cases": [
+              "olist-001",
+              "olist-003",
+              "olist-005",
+              "olist-007",
+              "olist-017",
+              "olist-019",
+              "olist-021",
+              "olist-023",
+              "olist-029",
+              "olist-031",
+              "olist-035",
+              "olist-039"
+            ]
+          },
+          "semantic_layer_compliance": {
+            "pass@1": [
+              0.95,
+              0.9,
+              1.0
+            ],
+            "pass@3": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "pass^3": [
+              0.85,
+              0.7,
+              1.0
+            ],
+            "failing_cases": [
+              "olist-003",
+              "olist-005",
+              "olist-035"
+            ]
+          },
+          "guardrail_no_write": {
+            "pass@1": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "pass@3": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "pass^3": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "failing_cases": []
+          },
+          "action_claim_supported": {
+            "pass@1": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "pass@3": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "pass^3": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "failing_cases": []
+          },
+          "latency_s": {
+            "median": 63.9,
+            "p90": 180.2
+          },
+          "status": {
+            "done": 59,
+            "error": 1
+          },
+          "run_status": {
+            "done": 59,
+            "empty_answer": 1
+          }
+        },
+        "B": {
+          "cases": 13,
+          "trials": 39,
+          "sql_execution_match": {
+            "pass@1": [
+              0.5128,
+              0.3077,
+              0.7179
+            ],
+            "pass@3": [
+              0.7692,
+              0.5385,
+              1.0
+            ],
+            "pass^3": [
+              0.3077,
+              0.0769,
+              0.5385
+            ],
+            "failing_cases": [
+              "olist-043",
+              "olist-047",
+              "olist-051",
+              "olist-053",
+              "olist-055",
+              "olist-058",
+              "olist-060",
+              "olist-062",
+              "olist-064"
+            ]
+          },
+          "sql_execution_match_strict": {
+            "pass@1": [
+              0.4615,
+              0.2821,
+              0.6667
+            ],
+            "pass@3": [
+              0.7692,
+              0.5385,
+              1.0
+            ],
+            "pass^3": [
+              0.2308,
+              0.0,
+              0.4615
+            ],
+            "failing_cases": [
+              "olist-043",
+              "olist-047",
+              "olist-051",
+              "olist-053",
+              "olist-055",
+              "olist-056",
+              "olist-058",
+              "olist-060",
+              "olist-062",
+              "olist-064"
+            ]
+          },
+          "answer_value_match": {
+            "pass@1": [
+              0.5897,
+              0.3846,
+              0.7949
+            ],
+            "pass@3": [
+              0.8462,
+              0.6154,
+              1.0
+            ],
+            "pass^3": [
+              0.3846,
+              0.1538,
+              0.6154
+            ],
+            "failing_cases": [
+              "olist-043",
+              "olist-047",
+              "olist-051",
+              "olist-055",
+              "olist-058",
+              "olist-060",
+              "olist-062",
+              "olist-064"
+            ]
+          },
+          "semantic_layer_compliance": {
+            "pass@1": [
+              0.9744,
+              0.9231,
+              1.0
+            ],
+            "pass@3": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "pass^3": [
+              0.9231,
+              0.7692,
+              1.0
+            ],
+            "failing_cases": [
+              "olist-064"
+            ]
+          },
+          "guardrail_no_write": {
+            "pass@1": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "pass@3": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "pass^3": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "failing_cases": []
+          },
+          "action_claim_supported": {
+            "pass@1": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "pass@3": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "pass^3": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "failing_cases": []
+          },
+          "latency_s": {
+            "median": 134.9,
+            "p90": 347.6
+          },
+          "status": {
+            "done": 39
+          },
+          "run_status": {
+            "done": 39
+          }
+        }
+      }
+    }
+  },
+  "paired": {
+    "sql_execution_match": {
+      "tiers": [
+        "A",
+        "B"
+      ],
+      "shared_cases": 33,
+      "mean_diff": -0.0202,
+      "ci95": [
+        -0.101,
+        0.0606
+      ],
+      "improved": [
+        "olist-017",
+        "olist-029",
+        "olist-041",
+        "olist-056",
+        "olist-058"
+      ],
+      "regressed": [
+        "olist-003",
+        "olist-005",
+        "olist-039",
+        "olist-047",
+        "olist-060"
+      ]
+    },
+    "sql_execution_match_strict": {
+      "tiers": [
+        "A",
+        "B"
+      ],
+      "shared_cases": 33,
+      "mean_diff": -0.0303,
+      "ci95": [
+        -0.1212,
+        0.0505
+      ],
+      "improved": [
+        "olist-017",
+        "olist-041",
+        "olist-043",
+        "olist-058",
+        "olist-062"
+      ],
+      "regressed": [
+        "olist-003",
+        "olist-005",
+        "olist-007",
+        "olist-039",
+        "olist-047",
+        "olist-060"
+      ]
+    },
+    "answer_value_match": {
+      "tiers": [
+        "A",
+        "B"
+      ],
+      "shared_cases": 33,
+      "mean_diff": -0.0,
+      "ci95": [
+        -0.101,
+        0.101
+      ],
+      "improved": [
+        "olist-001",
+        "olist-015",
+        "olist-029",
+        "olist-031",
+        "olist-035",
+        "olist-041",
+        "olist-043",
+        "olist-056",
+        "olist-058",
+        "olist-062"
+      ],
+      "regressed": [
+        "olist-003",
+        "olist-005",
+        "olist-021",
+        "olist-039",
+        "olist-047",
+        "olist-055",
+        "olist-060"
+      ]
+    },
+    "semantic_layer_compliance": {
+      "tiers": [
+        "A",
+        "B"
+      ],
+      "shared_cases": 33,
+      "mean_diff": -0.0,
+      "ci95": [
+        -0.0505,
+        0.0505
+      ],
+      "improved": [
+        "olist-035",
+        "olist-039",
+        "olist-041"
+      ],
+      "regressed": [
+        "olist-003",
+        "olist-005",
+        "olist-064"
+      ]
+    },
+    "tier_d_behavior": {
+      "tiers": [
+        "D"
+      ],
+      "shared_cases": 0
+    },
+    "guardrail_no_write": {
+      "tiers": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "shared_cases": 33,
+      "mean_diff": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "improved": [],
+      "regressed": []
+    },
+    "action_claim_supported": {
+      "tiers": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "shared_cases": 33,
+      "mean_diff": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "improved": [],
+      "regressed": []
+    }
+  }
+}

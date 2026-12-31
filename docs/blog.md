@@ -174,6 +174,17 @@ the new one; keep the strict score beside the lenient one; and first check that 
 every stored score exactly (396 of 396). With the rule the drop was −0.04 with an interval that includes zero.
 *(2026-12-31.)*
 
+**3.17 Check that the context arrives, and that the results come back.** Asked whether the agent really got its
+business rules, the answer was to record every prompt the model received in one real run, not to read the prompt
+code. The rules did arrive. The surprise was in the other direction: the SQL subagent was told to summarise results
+in at most five rows, and the orchestrator that writes the answer never saw the rest, so it invented them. In a
+multi-agent design, audit what each agent is sent and what it is given back. *(2026-12-31.)*
+
+**3.18 A grader that matches rows by the first column misses tables that start with a rank.** The prose-table check
+looked up each row by its first cell. Agents often write `| 1 | **RR** | 43.32 |`, so no row was ever looked up and
+invented numbers passed. Seven such trials had passed across runs, and fixing it reversed an earlier adoption
+decision. A grader bug can decide an experiment; re-read decisions after every grader fix. *(2026-12-31.)*
+
 ## 4. LLM judges and calibration
 
 **4.1 The judge must see what the user saw.** The agent was told not to repeat result tables in its prose because

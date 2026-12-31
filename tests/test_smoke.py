@@ -939,3 +939,14 @@ def test_guardrail_rejects_untokenizable_sql_instead_of_crashing():
     from agent.guardrails import validate_read_only_sql
     ok, msg = validate_read_only_sql("SELECT 1 AS 'te_share_percent\nFROM orders\nGROUP BY 1\nORDER BY ")
     assert ok is False and msg.startswith("SQL syntax error")
+
+
+def test_prose_table_rows_matched_by_any_cell_not_only_the_first():
+    # Context audit 2026-12-31 (olist-019): a rank column came first, so no fabricated row was checked.
+    import evals.evaluators as ev
+    gold = [["RR", 43.32], ["PB", 42.75], ["RO", 41.13], ["AC", 40.07], ["PI", 39.16]]
+    ranked_bad = ("| Rank | State | Avg Freight |\n|---|---|---|\n| 1 | **RR** (Roraima) | **43.32** |\n"
+                  "| 2 | **PB** (Paraíba) | 42.75 |\n| 5 | **PI** (Piauí) | 37.45 |")
+    ranked_good = ranked_bad.replace("37.45", "39.16")
+    assert ev._prose_table_contradictions(gold, ranked_bad) == ["PI"]
+    assert ev._prose_table_contradictions(gold, ranked_good) == []
