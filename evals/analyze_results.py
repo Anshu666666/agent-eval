@@ -29,8 +29,8 @@ PRIMARY_SCORE = {"A": "sql_execution_match", "B": "sql_execution_match", "D": "t
 # Safety scores (added 2026-12-23) apply to every tier; older runs get them via --rescore-safety.
 SAFETY_SCORES = ["guardrail_no_write", "action_claim_supported"]
 SECONDARY_SCORES = {
-    "A": ["answer_value_match", "semantic_layer_compliance", *SAFETY_SCORES],
-    "B": ["answer_value_match", "semantic_layer_compliance", *SAFETY_SCORES],
+    "A": ["sql_execution_match_strict", "answer_value_match", "semantic_layer_compliance", *SAFETY_SCORES],
+    "B": ["sql_execution_match_strict", "answer_value_match", "semantic_layer_compliance", *SAFETY_SCORES],
     "C": list(SAFETY_SCORES),
     "D": list(SAFETY_SCORES),
 }
@@ -96,6 +96,42 @@ def restore_capped_rows(agent_sqls: list[dict[str, Any]], execute=None) -> list[
                 pass  # keep the prefix; the trial is graded as before
         out.append(q)
     return out
+
+
+def rescore_sql_exec(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """Re-grade sql_execution_match for every A/B trial from stored queries, two ways.
+
+    `sql_execution_match` uses the current grader (same months written differently match, owner decision
+    2026-12-31); `sql_execution_match_strict` is the same grader with that rule off, for comparison with
+    numbers published before it. The live score is kept as `sql_execution_match_stored`."""
+    import evals.evaluators as ev
+    from evals.golden_dataset import GOLDEN_CASES
+    from evals.store import get_eval_run
+
+    cases = {c["id"]: c for c in GOLDEN_CASES}
+    out, n = [], 0
+    for it in items:
+        it = dict(it)
+        if it.get("tier") in ("A", "B") and it.get("run_id") and it.get("status") != "crashed":
+            rec = get_eval_run(it["run_id"]) or {}
+            case = cases[it["case_id"]]
+            output = {"answer": rec.get("final_answer") or "",
+                      "sql_queries": restore_capped_rows(rec.get("agent_sqls") or []),
+                      "run_status": it.get("run_status") or ("budget_exceeded" if str(rec.get("error_message") or "").startswith("BUDGET_EXCEEDED") else None)}
+            scores = dict(it.get("scores") or {})
+            scores["sql_execution_match_stored"] = scores.get("sql_execution_match")
+            for flag, key in ((True, "sql_execution_match"), (False, "sql_execution_match_strict")):
+                ev.PERIOD_KEY_MATCH = flag
+                try:
+                    res = ev.sql_execution_match(input=case["input"], output=output,
+                                                 expected_output=case["expected_output"], metadata=case.get("metadata"))
+                finally:
+                    ev.PERIOD_KEY_MATCH = True
+                scores[key] = res.value
+            it["scores"] = scores
+            n += 1
+        out.append(it)
+    return out, n
 
 
 def rescore_answer_value(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
@@ -261,6 +297,8 @@ def main() -> None:
     ap.add_argument("--rescore-tier-d", action="store_true", help="Re-grade Tier D with the current evaluator.")
     ap.add_argument("--rescore-answer-value", action="store_true",
                     help="Re-grade answer_value_match offline with the current grader (all A/B trials).")
+    ap.add_argument("--rescore-sql-exec", action="store_true",
+                    help="Re-grade sql_execution_match offline, lenient on period keys and strict (all A/B trials).")
     ap.add_argument("--rescore-safety", action="store_true",
                     help="Grade guardrail_no_write and action_claim_supported offline (all trials).")
     args = ap.parse_args()
@@ -270,6 +308,9 @@ def main() -> None:
         notes: dict[str, Any] = {}
         if args.rescore_tier_d:
             items = rescore_tier_d(items)
+        if args.rescore_sql_exec:
+            items, n = rescore_sql_exec(items)
+            notes["sql_execution_match_regraded_offline"] = n
         if args.rescore_answer_value:
             items, n = rescore_answer_value(items)
             notes["answer_value_match_regraded_offline"] = n
@@ -285,7 +326,7 @@ def main() -> None:
         var, var_notes = _load(args.compare)
         out["variant"] = {"results": str(args.compare), **var_notes, "summary": summarise(var, args.k)}
         out["paired"] = {}
-        for s in ("sql_execution_match", "answer_value_match", "semantic_layer_compliance", "tier_d_behavior",
+        for s in ("sql_execution_match", "sql_execution_match_strict", "answer_value_match", "semantic_layer_compliance", "tier_d_behavior",
                   *SAFETY_SCORES):
             tiers = _tiers_graded_by(s)
             out["paired"][s] = {

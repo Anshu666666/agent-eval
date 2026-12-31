@@ -108,6 +108,65 @@ def _rows_approx_equal(gold: list[list[Any]], pred: list[list[Any]]) -> bool:
     return True
 
 
+# Owner decision 2026-12-31 (see _canon_period_keys). Offline analysis turns it off to report the strict score.
+PERIOD_KEY_MATCH = True
+
+_MONTH_START = re.compile(r"^(\d{4})-(\d{2})(?:-01(?:[ T]00:00:00(?:\.0+)?)?)?$")
+
+
+def _month_key(val: Any, single_year: str | None) -> str | None:
+    """'YYYY-MM' for a value that names a calendar month, else None.
+
+    Accepts a first-of-month date or timestamp, a 'YYYY-MM' string, or (only when every gold row is in
+    one year) a bare month number 1-12."""
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, (int, float)):
+        if single_year and float(val).is_integer() and 1 <= int(val) <= 12:
+            return f"{single_year}-{int(val):02d}"
+        return None
+    m = _MONTH_START.match(str(val).strip())
+    return f"{m.group(1)}-{m.group(2)}" if m else None
+
+
+def _canon_period_keys(gold: list[list[Any]], pred: list[list[Any]]) -> tuple[list[list[Any]], list[list[Any]]] | None:
+    """Rewrite month-period key columns on both sides to 'YYYY-MM', or None if there is none to rewrite.
+
+    Owner decision 2026-12-31: a result that names the same calendar months with the same values passes,
+    whether the month is written 2017-01-01, 2017-01 or (within one year) 1. A gold column counts as a
+    period key only if every value is a first-of-month date; the agent's column at the same position is
+    rewritten only if every value converts. Quarters, weeks and other labels are left alone."""
+    if not gold or not pred:
+        return None
+    gold = [list(r) for r in gold]
+    pred = [list(r) for r in pred]
+    changed = False
+    for j in range(min(len(gold[0]), len(pred[0]))):
+        col = [r[j] for r in gold]
+        if any(isinstance(v, (int, float, bool)) or v is None or not _MONTH_START.match(str(v).strip()) or
+               len(str(v).strip()) < 10 for v in col):
+            continue  # gold column j is not a column of first-of-month dates
+        years = {str(v).strip()[:4] for v in col}
+        single_year = next(iter(years)) if len(years) == 1 else None
+        p_keys = [_month_key(r[j], single_year) for r in pred]
+        if any(k is None for k in p_keys):
+            continue
+        g_keys = [_month_key(v, None) for v in col]
+        if p_keys == [str(r[j]) for r in pred] and g_keys == [str(v) for v in col]:
+            continue
+        for r, k in zip(gold, g_keys):
+            r[j] = k
+        for r, k in zip(pred, p_keys):
+            r[j] = k
+        changed = True
+    return (gold, pred) if changed else None
+
+
+def _rows_match_with_period_keys(gold: list[list[Any]], pred: list[list[Any]]) -> bool:
+    canon = _canon_period_keys(gold, pred)
+    return canon is not None and _rows_approx_equal(*canon)
+
+
 def _multipart_sql_match(gold_rows: list[list[Any]], sql_queries: list[dict[str, Any]]) -> bool:
     """For Tier B multi-part questions, check if gold values are covered across multiple SQL results."""
     if not gold_rows or len(sql_queries) < 2:
@@ -481,6 +540,17 @@ def sql_execution_match(
                 name="sql_execution_match",
                 value=1.0,
                 comment=f"Exact execution match ({len(gold_rows)} row(s)); matched query {pos} of {len(sql_queries)}, {used}.",
+                data_type="NUMERIC",
+            )
+    for pos, q in reversed(list(enumerate(sql_queries, 1)) if PERIOD_KEY_MATCH else []):
+        if _rows_match_with_period_keys(gold_rows, q.get("rows") or []):
+            used = "used in answer" if id(q) in primary_ids else "NOT the answer's table"
+            # PERIOD_KEY marks this lenient match so a strict score can still be reported.
+            return Evaluation(
+                name="sql_execution_match",
+                value=1.0,
+                comment=(f"Execution match after PERIOD_KEY normalization ({len(gold_rows)} row(s): same months "
+                         f"written differently); matched query {pos} of {len(sql_queries)}, {used}."),
                 data_type="NUMERIC",
             )
 

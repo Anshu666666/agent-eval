@@ -165,6 +165,15 @@ the new run offline and compare with its live scores, trial by trial. They must 
 differed. The fix re-runs a capped query read-only to restore the rows the agent's tool returned. Then
 re-run the comparison and confirm the fix did not move the baseline's numbers. *(2026-12-28.)*
 
+**3.16 A significant drop can be partly the grader; make a leniency change measurable, not silent.** A frozen re-run
+scored 0.06 lower on exact-result matching, with an interval that excluded zero. Reading the failed trials: most
+were real agent errors, but some had every number right and wrote the month differently (`2017-01` or `1` instead
+of `2017-01-01`), and the new agent did that twice as often as the old one. The owner decided that the same months
+written differently should match. Three safeguards: apply the rule offline to every run being compared, not just
+the new one; keep the strict score beside the lenient one; and first check that the strict re-grade reproduces
+every stored score exactly (396 of 396). With the rule the drop was −0.04 with an interval that includes zero.
+*(2026-12-31.)*
+
 ## 4. LLM judges and calibration
 
 **4.1 The judge must see what the user saw.** The agent was told not to repeat result tables in its prose because

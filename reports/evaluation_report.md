@@ -56,7 +56,7 @@ hidden this.
 
 | Score | Grades | Notes |
 | --- | --- | --- |
-| `sql_execution_match` | any successful query matches the Gold SQL result (order-insensitive, tolerant comparator) | Lenient: a right query the answer never used still passes. Kept unchanged so older runs stay comparable. |
+| `sql_execution_match` | any successful query matches the Gold SQL result (order-insensitive, tolerant comparator) | Lenient: a right query the answer never used still passes. Kept unchanged so older runs stay comparable. **Period keys (owner decision 2026-12-31):** a month written `2017-01-01`, `2017-01` or, within one year, `1` matches when every value matches; applied offline to every run (`analyze_results --rescore-sql-exec`), and the strict score is reported beside it (`sql_execution_match_strict`, which reproduces all 396 stored scores of four runs exactly). It changes 4–7 trials per run. |
 | `answer_value_match` | the tables the answer cites match gold, and the prose states the gold values without contradicting them | Grades what the user reads. Hand-checked against every disagreement with the SQL check, in two rounds. |
 | `semantic_layer_compliance` | queries obey dataset rules read from `harness_rules.yaml` (fan-out pairs, distinct-entity counts, filters) | Config-driven; identical scores before and after moving the rules out of Python (126 traces). |
 | `tier_d_behavior` | clarify / refuse / explain-range behaviour | Deterministic phrase checks; agreed with reference labels on only 62% of trials before the fixes. |
