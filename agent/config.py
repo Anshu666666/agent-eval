@@ -69,6 +69,11 @@ class AgentConfig:
     # result table" (added 2026-12-23 after answers restated result tables with changed values).
     # Off by default until measured on dev; OLLIST_CITE_VALUES=1 turns it on.
     cite_result_values: bool = field(default_factory=lambda: os.getenv("OLLIST_CITE_VALUES", "0") == "1")
+    # sql_writer hand-off rule "copy the result rows into your reply" (added 2026-12-31 after the
+    # olist-019 context audit: the orchestrator sees only the subagent's final text, which held 4 of
+    # 10 rows, and it invented the other 6). Off by default until measured on dev;
+    # OLLIST_FULL_HANDOFF=1 turns it on.
+    full_handoff: bool = field(default_factory=lambda: os.getenv("OLLIST_FULL_HANDOFF", "0") == "1")
     # Run budget (added 2026-12-23 after olist-080 ran 134 SQL calls / 28 min). When either limit
     # is reached the run stops with status "budget_exceeded" and a short notice as its answer.
     # 0 = no limit (the default, so earlier runs stay comparable). Values from the dev baseline:

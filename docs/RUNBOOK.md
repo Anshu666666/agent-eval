@@ -161,3 +161,19 @@ v1's on the same labels. Tier C stays human-labeled unless v2 reaches kappa 0.6 
 - **Raw-API baseline** (`scripts/raw_baseline.py`): same model, same semantic layer and schemas, one plain tool
   loop. Day 1 finished 3 of 12 trials (`olist-019`: 3 of 3 pass) before the cap. Re-run the other 9:
   `.\venv\Scripts\python.exe -m scripts.raw_baseline olist-001 olist-039 olist-047 --trials 3`
+
+## R5. Full hand-off, dev Tiers A and B (99 trials, about 1,000 requests, so 1 day; after R4)
+
+Planned 2026-12-31 from the `olist-019` context audit. Prompt-only change behind `--full-handoff on`
+(env `OLLIST_FULL_HANDOFF=1`, off by default, so R3/R4 settings are unchanged):
+- `sql_writer`: instead of "summary only, no tables over 5 rows", return each result table's rows exactly as
+  `run_sql` gave them (first 25 + last 5 when over 30), its grain, and the filters applied.
+- Orchestrator: one added rule, "state only values a subagent reply gave you; ask `sql_writer` again if one is missing".
+
+Command (the R2 case set, same flags as R3 plus the switch):
+`.\venv\Scripts\python.exe -m evals.run_langfuse_eval --preset fast --split dev --tiers A B --local-only --repeat 3 --workers 3 --write-guard on --cite-result-values on --full-handoff on --max-sql-calls 40 --max-run-seconds 600`
+
+**Decision rule (written before the run):** compare paired with R3 on the 33 shared cases, all rescores on.
+Adopt if paired `answer_value_match` > 0 **and** paired `sql_execution_match` does not fall below −0.05.
+Also report: trials whose answer states a row or value missing from the query results (prose contradictions),
+latency and tokens per trial. R4 (test) stays a measurement of the R3 configuration; R5 is dev only.

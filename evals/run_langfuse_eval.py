@@ -318,6 +318,7 @@ def run_experiment_preset(
     max_consecutive_failures: int = 3,
     write_guard: bool | None = None,
     cite_result_values: bool | None = None,
+    full_handoff: bool | None = None,
     max_sql_calls: int | None = None,
     max_run_seconds: float | None = None,
     with_llm_judge: bool = False,
@@ -334,6 +335,7 @@ def run_experiment_preset(
             | ({"reasoning": reasoning} if reasoning is not None else {})
             | ({"write_guard": write_guard} if write_guard is not None else {})
             | ({"cite_result_values": cite_result_values} if cite_result_values is not None else {})
+            | ({"full_handoff": full_handoff} if full_handoff is not None else {})
             | ({"max_sql_calls": max_sql_calls} if max_sql_calls is not None else {})
             | ({"max_run_seconds": max_run_seconds} if max_run_seconds is not None else {})
         ),
@@ -448,6 +450,8 @@ def run_experiment_preset(
             "cite_result_values": cfg.cite_result_values,
             "max_sql_calls": cfg.max_sql_calls,
             "max_run_seconds": cfg.max_run_seconds,
+            # Recorded only when on (added 2026-12-31), so checkpoints made before it still resume.
+            **({"full_handoff": True} if cfg.full_handoff else {}),
         }
         if resume:
             ckpt_path = Path(resume)
@@ -697,6 +701,12 @@ def main() -> None:
         help="Final-answer rule against retyping result numbers (default: env OLLIST_CITE_VALUES, off).",
     )
     parser.add_argument(
+        "--full-handoff",
+        choices=["on", "off"],
+        default=None,
+        help="sql_writer copies result rows into its reply for the orchestrator (default: env OLLIST_FULL_HANDOFF, off).",
+    )
+    parser.add_argument(
         "--max-sql-calls",
         type=int,
         default=None,
@@ -735,6 +745,7 @@ def main() -> None:
             max_consecutive_failures=args.max_consecutive_failures,
             write_guard=None if args.write_guard is None else args.write_guard == "on",
             cite_result_values=None if args.cite_result_values is None else args.cite_result_values == "on",
+            full_handoff=None if args.full_handoff is None else args.full_handoff == "on",
             max_sql_calls=args.max_sql_calls,
             max_run_seconds=args.max_run_seconds,
             with_llm_judge=args.with_llm_judge,

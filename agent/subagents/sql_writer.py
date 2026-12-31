@@ -43,11 +43,28 @@ Return:
 """
 
 
+SUMMARY_ONLY_RULE = "- The `table_name`, `csv_path`, column names, `row_count`, and a 2–3 bullet summary of key findings. Do **NOT** dump full tables (>5 rows) into your text response — the full table is already saved in VFS and shown in the UI.\n"
+
+FULL_HANDOFF_RULE = """- **Hand-off (CRITICAL): the orchestrator sees ONLY your final text.** It cannot see `run_sql` results, so any value you leave out it cannot state correctly. For every Result Table give:
+  - its `table_name`, `csv_path`, `row_count`, and the grain (what one row is, e.g. "one row per customer state");
+  - the filters and business rules you applied (e.g. which order statuses were excluded, the date range, the revenue definition);
+  - its rows copied into a Markdown table **exactly as `run_sql` returned them**: same columns, same order, same values, never retyped or recomputed. If it has more than 30 rows, copy the first 25 and the last 5 and write `(<N> rows omitted)` between them;
+  - the direct answer to the brief in one sentence, using values from those rows.
+"""
+
+
 def build_sql_writer_subagent(
-    db_tools: dict[str, Any], semantic_text: str = ""
+    db_tools: dict[str, Any], semantic_text: str = "", *, full_handoff: bool = False
 ) -> dict[str, Any]:
-    """Build the sql_writer SubAgent config."""
+    """Build the sql_writer SubAgent config.
+
+    full_handoff=True swaps the "summary only, no tables over 5 rows" output rule for one that
+    copies the result rows into the reply, since the orchestrator never sees the tool results.
+    """
     prompt = SQL_WRITER_BASE_PROMPT
+    if full_handoff:
+        assert prompt.count(SUMMARY_ONLY_RULE) == 1
+        prompt = prompt.replace(SUMMARY_ONLY_RULE, FULL_HANDOFF_RULE)
     if semantic_text:
         prompt += (
             "\n\n## One-Shot SQL Mode (Semantic Layer Active)\n"

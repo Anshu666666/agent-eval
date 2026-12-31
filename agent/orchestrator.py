@@ -157,6 +157,10 @@ def _build_orchestrator_prompt(config: AgentConfig, semantic_text: str) -> str:
             "- **MANDATORY `[[table:<table_name>]]` pills:** Whenever you refer to a Result Table or Thought Table in your final answer, you MUST reference it inline using `[[table:<table_name>]]` **without backticks** (e.g. `As shown in [[table:top5_states_revenue_2018]], ...`, NEVER `` `[[table:...]]` ``) so the user can click it to scroll and highlight the table.",
         ]
     )
+    if config.full_handoff:
+        parts.append(
+            "- **State only values you were given:** every row, name, and number in your final answer must appear in a subagent's reply in this conversation. If a value you need is missing, call `sql_writer` again for it; never estimate, extrapolate, or fill in rows yourself."
+        )
     if config.cite_result_values:
         parts.extend(
             [
@@ -208,7 +212,7 @@ def build_agent(
     semantic_text = _load_semantic_layer_text(cfg)
 
     subagents: list[dict[str, Any]] = [
-        build_sql_writer_subagent(db_tools, semantic_text),
+        build_sql_writer_subagent(db_tools, semantic_text, full_handoff=cfg.full_handoff),
     ]
 
     if cfg.enable_critic:
@@ -373,6 +377,7 @@ def stream_agent(
                 "max_tokens": cfg.max_tokens,
                 "write_guard": cfg.write_guard,
                 "cite_result_values": cfg.cite_result_values,
+                "full_handoff": cfg.full_handoff,
                 "max_sql_calls": cfg.max_sql_calls,
                 "max_run_seconds": cfg.max_run_seconds,
             },

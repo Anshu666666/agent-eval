@@ -194,3 +194,30 @@ def test_cite_values_rule_only_when_flag_on():
     assert "Copy numbers, never retype them" not in off
     assert "Copy numbers, never retype them" in on and "State the answer, cite the detail" in on
     assert on.startswith(off)  # the flag only appends; the baseline prompt is unchanged
+
+
+# ---------------------------------------------------------------- full hand-off prompt flag
+
+def test_full_handoff_flag_changes_only_the_handoff_rules():
+    from agent.subagents.sql_writer import (
+        FULL_HANDOFF_RULE, SQL_WRITER_BASE_PROMPT, SUMMARY_ONLY_RULE, build_sql_writer_subagent,
+    )
+    tools = make_db_tools(AgentConfig())
+    off = build_sql_writer_subagent(tools, "")["system_prompt"]
+    on = build_sql_writer_subagent(tools, "", full_handoff=True)["system_prompt"]
+    assert off == SQL_WRITER_BASE_PROMPT and SUMMARY_ONLY_RULE in off  # default prompt untouched
+    assert SUMMARY_ONLY_RULE not in on and FULL_HANDOFF_RULE in on
+    assert on.replace(FULL_HANDOFF_RULE, SUMMARY_ONLY_RULE) == off  # nothing else changed
+
+    o_off = _build_orchestrator_prompt(AgentConfig(full_handoff=False), "")
+    o_on = _build_orchestrator_prompt(AgentConfig(full_handoff=True), "")
+    assert "State only values you were given" not in o_off and "State only values you were given" in o_on
+    assert o_on.replace(next("\n" + l for l in o_on.splitlines() if "State only values" in l), "") == o_off
+
+
+def test_full_handoff_off_keeps_old_checkpoints_resumable():
+    import inspect
+    import evals.run_langfuse_eval as runner
+    src = inspect.getsource(runner.run_experiment_preset)
+    # The meta key exists only when the flag is on, so R4's checkpoint (made without it) still matches.
+    assert '**({"full_handoff": True} if cfg.full_handoff else {})' in src

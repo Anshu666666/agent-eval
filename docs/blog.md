@@ -47,6 +47,12 @@ result confirms". *(2026-12-21, `olist-099`.)*
 **1.10 Reasoning-heavy models need a large output budget.** Hidden reasoning tokens count against `max_tokens`. A
 budget sized for visible text can truncate the run to an empty answer with no error. *(2026-12-20.)*
 
+**1.11 A subagent's reply is the whole hand-off.** In most multi-agent frameworks the parent sees only the
+subagent's final message, not its tool results. A "keep it short, the full table is in the UI" rule then leaves
+the agent that writes the answer without the data it must state, and a weak model fills the gap by inventing
+rows. Record what each agent actually receives before trusting the design, and make the reply carry the rows,
+filters and grain the parent needs. *(2026-12-31, `olist-019` context audit; the fix is measured as R5.)*
+
 ## 2. Benchmark design and hygiene
 
 **2.1 The leakage test: would a data engineer write this down without seeing the benchmark?** Domain knowledge
